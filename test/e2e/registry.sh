@@ -38,14 +38,18 @@ SVC=localhost:7070/api/v1/projects/shop/environments/production/services/hello
 api -X PUT "$SVC" -d '{"image":"@registry/shop/hello:v1","command":["httpd","-f","-p","8080","-h","/etc"],"ports":[{"container":8080}],"resources":{"cpu":0.05,"memory":16}}' >/dev/null
 for _ in $(seq 1 60); do api "$SVC/tasks" | grep -q '"state":"running"' && break; sleep 2; done
 api "$SVC/tasks" | grep -q '"state":"running"' || { api "$SVC/tasks"; fail "task from @registry did not start"; }
-x $E2E-ctl docker image inspect 127.0.0.1:5000/shop/hello:v1 >/dev/null || fail "image was not pulled from the registry"
-echo "  ✓ node pulled @registry/shop/hello:v1 with a controller-minted token (no docker login)"
+# The revision pins the tag's digest, and the node pulls exactly that: it has
+# the image under the digest, not under the tag.
+DIGEST=$(echo "$img" | grep -o '"tag":"v1","digest":"sha256:[a-f0-9]*"' | cut -d'"' -f8)
+x $E2E-ctl docker image inspect "127.0.0.1:5000/shop/hello@$DIGEST" >/dev/null || fail "image was not pulled from the registry by its digest $DIGEST"
+echo "  ✓ node pulled @registry/shop/hello:v1, pinned to its digest, with a controller-minted token (no docker login)"
 
 echo "== registry events"
 for _ in $(seq 1 20); do api "localhost:7070/api/v1/registry/events?repository=shop/hello" | grep -q '"action":"pull"' && break; sleep 1; done
 ev=$(api "localhost:7070/api/v1/registry/events?repository=shop/hello")
 echo "$ev" | grep -q '"action":"push","repository":"shop/hello","tag":"v1"' || fail "push event missing: $ev"
-echo "$ev" | grep -q '"action":"pull","repository":"shop/hello","tag":"v1"[^}]*"actor":"node"' || fail "node pull event missing: $ev"
+# A pull by digest carries no tag.
+echo "$ev" | grep -q "\"action\":\"pull\",\"repository\":\"shop/hello\",\"tag\":\"\",\"digest\":\"$DIGEST\",\"actor\":\"node\"" || fail "node pull event missing: $ev"
 img=$(api "localhost:7070/api/v1/registry/images?repository=shop/hello")
 echo "$img" | grep -q '"pulls":[1-9]' || fail "pull count missing: $img"
 echo "$img" | grep -q '"lastPulledAt":"20' || fail "last pulled missing: $img"
@@ -54,7 +58,7 @@ api localhost:7070/api/v1/registry/repositories | grep -q '"lastPushedAt":"20[^"
 pulls=$(echo "$img" | grep -o '"pulls":[0-9]*' | head -1)
 api "localhost:7070/api/v1/registry/images?repository=shop/hello" | grep -q "$pulls" || fail "browsing the registry counted as a pull"
 synctl() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" $E2E-ctl /opt/sc/synctl "$@"; }
-synctl registry events shop/hello </dev/null | grep -q 'PULL.*shop/hello:v1.*node' || fail "synctl registry events"
+synctl registry events shop/hello </dev/null | grep -q "PULL.*shop/hello@${DIGEST:0:19}.*node" || fail "synctl registry events"
 echo "  ✓ push and node pull recorded; pulls, last pulled and in use by on the image"
 
 echo "== pre-pull"
@@ -72,7 +76,7 @@ echo "== upstream credentials"
 # The same registry by host name instead of @registry: an upstream for the
 # node, which has no docker login.
 UP=localhost:7070/api/v1/projects/shop/environments/production/services/plain
-x $E2E-ctl docker rmi -f 127.0.0.1:5000/shop/hello:v1 >/dev/null 2>&1 || true # left from the @registry deploy
+x $E2E-ctl docker rmi -f "127.0.0.1:5000/shop/hello@$DIGEST" >/dev/null 2>&1 || true # left from the @registry deploy
 api -X PUT "$UP" -d '{"image":"127.0.0.1:5000/shop/hello:v1","command":["sleep","3600"],"resources":{"cpu":0.05,"memory":16}}' >/dev/null
 for _ in $(seq 1 30); do api "$UP/tasks" | grep -qi 'unauthorized\|denied\|authentication' && break; sleep 1; done
 api "$UP/tasks" | grep -qi 'unauthorized\|denied\|authentication' || { api "$UP/tasks"; fail "an anonymous pull should be refused"; }

@@ -65,7 +65,10 @@ SIM_PID=$!
 sleep 1
 api $P/cloud-providers -d "{\"name\":\"sim\",\"type\":\"webhook\",\"config\":{\"url\":\"http://$GW:7099\"}}" | grep -q '"type":"webhook"' || fail "add provider"
 api $P/cloud-providers | grep -q "$GW" && true
-api $P/node-pools -d '{"name":"auto","provider":"sim","min":0,"max":2,"spec":{"region":"local","type":"dind","image":"syncloud-e2e-node","nodeCpu":1,"nodeMemoryMiB":1024,"autoscale":true,"pendingAfter":10,"scaleInAfter":30,"joinTimeout":300}}' | grep -q '"name":"auto"' || fail "create pool"
+# A fake server is a container that reports this machine's CPU and memory use,
+# so the thresholds are at their limits: whatever else runs here, an empty
+# server counts as underused and none is added for headroom.
+api $P/node-pools -d '{"name":"auto","provider":"sim","min":0,"max":2,"spec":{"region":"local","type":"dind","image":"syncloud-e2e-node","nodeCpu":1,"nodeMemoryMiB":1024,"autoscale":true,"headroom":100,"scaleInBelow":99,"pendingAfter":10,"scaleInAfter":30,"joinTimeout":300}}' | grep -q '"name":"auto"' || fail "create pool"
 api -X PUT $SVC/batch -d "$(web 1 ',"placement":{"pools":["auto"]}')" >/dev/null
 for _ in $(seq 1 60); do api $P/node-pools | grep -q '"name":"auto-[a-z0-9]*","status":"ready"' && break; sleep 3; done
 api $P/node-pools | grep -q '"name":"auto-[a-z0-9]*","status":"ready"' || fail "no node joined the pool: $(api $P/node-pools | head -c 1500) $(cat /tmp/cloudsim-$$.log)"

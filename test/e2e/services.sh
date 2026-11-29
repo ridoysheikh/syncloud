@@ -21,6 +21,7 @@ wait_for() { # description, condition
   local d=$1; shift
   for _ in $(seq 1 60); do "$@" && return 0; sleep 2; done
   echo "--- tasks:"; tasks | head -c 3000; echo
+  echo "--- health:"; api localhost:7070/api/v1/health/services | head -c 3000; echo
   fail "timed out: $d"
 }
 
@@ -40,13 +41,18 @@ for ip in $(tasks | grep -o '"ip":"10\.91\.[0-9.]*"' | cut -d'"' -f4); do
 done
 echo "  ✓ every task answers on its mesh IP"
 
-# Traefik on the controller balances the default hostname over all tasks.
-seen=""
-for _ in $(seq 1 30); do
-  h=$(x $E2E-ctl curl -fs -H 'Host: web-production-shop.localhost' http://127.0.0.1:8080/hostname || true)
-  [ -n "$h" ] && seen="$seen $h"
+# Traefik on the controller balances the default hostname over all tasks. It
+# polls the controller for routes, so it may not have all three yet.
+for _ in $(seq 1 15); do
+  seen=""
+  for _ in $(seq 1 30); do
+    h=$(x $E2E-ctl curl -fs -H 'Host: web-production-shop.localhost' http://127.0.0.1:8080/hostname || true)
+    [ -n "$h" ] && seen="$seen $h"
+  done
+  distinct=$(echo $seen | tr ' ' '\n' | sort -u | grep -c . || true)
+  [ "$distinct" -eq 3 ] && break
+  sleep 1
 done
-distinct=$(echo $seen | tr ' ' '\n' | sort -u | grep -c . || true)
 [ "$distinct" -eq 3 ] || fail "Traefik reached $distinct distinct tasks, want 3 (responses: $seen)"
 api "$SVC" | grep -q '"endpoints":\["http://web-production-shop.localhost:8080"\]' || fail "service endpoint missing"
 echo "  ✓ Traefik routes web-production-shop.localhost to all 3 tasks across nodes"

@@ -51,11 +51,12 @@ HOOK=$(echo "$src" | grep -o '"webhookPath":"[^"]*"' | cut -d'"' -f4)
 SECRET=$(echo "$src" | grep -o '"webhookSecret":"[^"]*"' | cut -d'"' -f4)
 echo "  ✓ repository checked (ls-remote) and connected; a missing one is refused"
 
-# wait_build SHA STATUS: until the build of SHA reaches STATUS.
+# wait_build SHA STATUS [IMAGE]: until the build of SHA (of those, the one
+# making IMAGE) reaches STATUS.
 wait_build() {
-  local b
+  local b only=${3:+\"image\":\"$3\"}
   for _ in $(seq 1 150); do
-    b=$(api "$SVC/builds" | grep -o "{[^{}]*\"sha\":\"$1\"[^{}]*}" || true)
+    b=$(api "$SVC/builds" | grep -o "{[^{}]*\"sha\":\"$1\"[^{}]*}" | grep -F -- "$only" || true)
     echo "$b" | grep -q "\"status\":\"$2\"" && { echo "$b"; return; }
     echo "$b" | grep -q '"status":"\(succeeded\|failed\|skipped\)"' && break
     sleep 2
@@ -126,10 +127,17 @@ wait_serving "@registry/shop/web:${SHA2:0:12}" two
 echo "  ✓ a failing build is reported and not deployed"
 
 echo "== redeploy and rebuild"
-api -X POST "$SVC/builds" -d "{\"sha\":\"$SHA1\"}" >/dev/null 2>&1 && fail "the same commit was built twice"
 api -X POST "localhost:7070/api/v1/builds/$BUILD1/deploy" >/dev/null
 wait_serving "@registry/shop/web:${SHA1:0:12}" one
-echo "  ✓ an earlier build redeployed by hand; a commit is never built twice"
+echo "  ✓ an earlier build redeployed by hand"
+# Building a built commit again by hand is a rebuild with an image tag of its
+# own, so the earlier image stays deployable.
+REBUILT="@registry/shop/web:${SHA1:0:12}-r1"
+api -X POST "$SVC/builds" -d "{\"sha\":\"$SHA1\"}" | grep -q "\"image\":\"$REBUILT\"" || fail "a rebuild did not get its own image tag"
+wait_build "$SHA1" succeeded "$REBUILT" >/dev/null
+wait_serving "$REBUILT" one
+api "localhost:7070/api/v1/registry/images?repository=shop/web" | grep -q "\"tag\":\"${SHA1:0:12}\"" || fail "the earlier image is gone"
+echo "  ✓ a rebuild by hand gets its own tag (-r1) and deploys; the earlier image stays"
 
 echo "== watch paths"
 # hook: a signed push webhook, which makes the controller check the repository now.
