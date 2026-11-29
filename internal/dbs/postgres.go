@@ -60,6 +60,9 @@ type PostgresSpec struct {
 	Replication *PgReplicationSpec `json:"replication,omitempty"`
 	// Backup turns on WAL archiving and base backups to S3 (Phase 13c).
 	Backup *PgBackupSpec `json:"backup,omitempty"`
+	// BackupOff: backups were turned off on purpose, so the recovery
+	// storage is not used by default (Phase 29b).
+	BackupOff bool `json:"backupOff,omitempty"`
 }
 
 func (s *Spec) normalizePostgres() error {
@@ -220,7 +223,8 @@ type patroniStatus struct {
 		State string `json:"state"`
 		Sync  string `json:"sync_state"`
 	} `json:"replication"`
-	Pending bool `json:"pending_restart"`
+	Pending  bool   `json:"pending_restart"`
+	SystemID string `json:"database_system_identifier"`
 }
 
 var patroniHTTP = &http.Client{Timeout: 3 * time.Second}
@@ -246,6 +250,8 @@ func (m *Manager) probePostgres(ctx context.Context, d store.Database, st State,
 	now := m.now()
 	leader, leaderIP := -1, ""
 	var leaderLoc int64
+	leaderSystem := ""
+	var foreign *store.DatabaseMember // a primary of another database system
 	status := map[string]patroniStatus{}
 	for _, mb := range members {
 		if mb.Kind != KindData || mb.IP == "" || mb.State != store.TaskRunning {
@@ -261,8 +267,8 @@ func (m *Manager) probePostgres(ctx context.Context, d store.Database, st State,
 		status[mb.ID] = s
 		switch s.Role {
 		case "primary", "master":
-			if s.State == "running" {
-				leader, leaderIP, leaderLoc = mb.Ordinal, mb.IP, s.Xlog.Location
+			if s.State == "running" && !foreignCluster(st, s.SystemID) {
+				leader, leaderIP, leaderLoc, leaderSystem = mb.Ordinal, mb.IP, s.Xlog.Location, s.SystemID
 			}
 			l.Role = "master"
 		default:
@@ -270,6 +276,12 @@ func (m *Manager) probePostgres(ctx context.Context, d store.Database, st State,
 		}
 		if s.State != "running" {
 			l.Error = "postgres " + s.State
+		}
+		if foreignCluster(st, s.SystemID) {
+			l.Error = "this is not the database's data (another system identifier)"
+			if l.Role == "master" {
+				foreign = &mb
+			}
 		}
 		m.setLive(mb.ID, l)
 	}
@@ -295,6 +307,19 @@ func (m *Manager) probePostgres(ctx context.Context, d store.Database, st State,
 		_ = m.st.SetDatabaseState(ctx, d.ID, encode(st))
 		m.publish(ctx, d.ID)
 		m.changed()
+	}
+	if leader >= 0 {
+		m.finishRebuild(ctx, d.ID, sec, leaderIP)
+		m.thaw(ctx, d)
+	}
+	switch {
+	case leader >= 0:
+		m.clearDataMissing(d.ID)
+	case foreign != nil:
+		m.markDataMissing(ctx, d, *foreign, "the primary is a new, empty database system, not this database: restore it from a backup")
+	}
+	if observeLeader(&st, leader, leaderSystem) {
+		_ = m.st.SetDatabaseState(ctx, d.ID, encode(st))
 	}
 	if leader >= 0 && !st.Bootstrapped {
 		if err := pgBootstrap(ctx, d, sec, leaderIP); err != nil {
@@ -371,8 +396,9 @@ func pgBootstrap(ctx context.Context, d store.Database, sec Secrets, leaderIP st
 	return nil
 }
 
-// pgSwitchover asks the leader's Patroni to hand over to the best replica.
-func (m *Manager) pgSwitchover(ctx context.Context, d store.Database, sec Secrets) error {
+// pgSwitchover asks the leader's Patroni to hand over to a replica: the
+// candidate, or the best one ("").
+func (m *Manager) pgSwitchover(ctx context.Context, d store.Database, sec Secrets, candidate string) error {
 	st := parseState(d.State)
 	members, err := m.st.DatabaseMembers(ctx, d.ID)
 	if err != nil {
@@ -382,7 +408,11 @@ func (m *Manager) pgSwitchover(ctx context.Context, d store.Database, sec Secret
 		if mb.Kind != KindData || mb.Ordinal != st.Primary || mb.IP == "" {
 			continue
 		}
-		body, _ := json.Marshal(map[string]string{"leader": memberName(mb)})
+		ask := map[string]string{"leader": memberName(mb)}
+		if candidate != "" {
+			ask["candidate"] = candidate
+		}
+		body, _ := json.Marshal(ask)
 		req, _ := http.NewRequestWithContext(ctx, "POST", fmt.Sprintf("http://%s/switchover", addr(mb.IP, patroniPort)), bytes.NewReader(body))
 		req.SetBasicAuth(adminUser, sec.RestPassword)
 		req.Header.Set("Content-Type", "application/json")

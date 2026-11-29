@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"time"
@@ -16,9 +17,24 @@ type backupSettings struct {
 	// (on the host: syncloud-controller recovery-key rotate). The key
 	// itself is never served.
 	RecoveryKeySetAt *time.Time `json:"recoveryKeySetAt"`
+	// InsideCluster: the storage is on this cluster, so it is lost with it.
+	InsideCluster bool `json:"insideCluster"`
+	// Standby is why this controller writes nothing outside ("" when it does).
+	Standby string `json:"standby,omitempty"`
+	// Carry is what a person keeps off the servers, with the recovery key
+	// and the secret access key, to rebuild the cluster.
+	Carry *carry `json:"carry,omitempty"`
 }
 
-func (s *Server) backupSettings() backupSettings {
+type carry struct {
+	URL         string `json:"url"`
+	Region      string `json:"region,omitempty"`
+	Bucket      string `json:"bucket"`
+	Prefix      string `json:"prefix,omitempty"`
+	AccessKeyID string `json:"accessKeyId"`
+}
+
+func (s *Server) backupSettings(ctx context.Context) backupSettings {
 	out := backupSettings{Status: s.backups.Status()}
 	if s.secrets != nil {
 		if at := s.secrets.RecoveryKeySetAt(); !at.IsZero() {
@@ -27,6 +43,27 @@ func (s *Server) backupSettings() backupSettings {
 	}
 	if c, ok := s.backups.Config(); ok {
 		out.Configured, out.Config = true, &c
+		out.InsideCluster = backup.InsideCluster(c.Endpoint, s.nodeAddresses(ctx))
+		out.Standby, _ = s.backups.Standby()
+		out.Carry = &carry{URL: c.Endpoint, Region: c.Region, Bucket: c.Bucket, Prefix: c.Prefix, AccessKeyID: c.AccessKeyID}
+	}
+	return out
+}
+
+// nodeAddresses are the nodes' public addresses (their mesh endpoints).
+func (s *Server) nodeAddresses(ctx context.Context) []string {
+	if s.store == nil {
+		return nil
+	}
+	nets, err := s.store.ListNodeNetworks(ctx)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, n := range nets {
+		if n.Endpoint != "" {
+			out = append(out, n.Endpoint)
+		}
 	}
 	return out
 }
@@ -39,9 +76,9 @@ func (s *Server) requireBackups(w http.ResponseWriter) bool {
 	return true
 }
 
-func (s *Server) handleGetBackupConfig(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleGetBackupConfig(w http.ResponseWriter, r *http.Request) {
 	if s.requireBackups(w) {
-		writeJSON(w, http.StatusOK, s.backupSettings())
+		writeJSON(w, http.StatusOK, s.backupSettings(r.Context()))
 	}
 }
 
@@ -59,7 +96,7 @@ func (s *Server) handleSetBackupConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	u, _ := currentUser(r.Context())
 	s.audit(r, u.ID, "backups:SetConfig", "srn:syncloud:settings/backups", map[string]any{"endpoint": c.Endpoint, "bucket": c.Bucket})
-	writeJSON(w, http.StatusOK, s.backupSettings())
+	writeJSON(w, http.StatusOK, s.backupSettings(r.Context()))
 }
 
 func (s *Server) handleDeleteBackupConfig(w http.ResponseWriter, r *http.Request) {

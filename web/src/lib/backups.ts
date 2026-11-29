@@ -13,6 +13,8 @@ export interface BackupConfig {
   secretAccessKey?: string;
   intervalMinutes: number;
   retain: number;
+  /** Also the newest backup of each of the last N days (-1 none). */
+  retainDays?: number;
 }
 
 export interface BackupStatus {
@@ -29,6 +31,18 @@ export interface BackupSettings {
   status: BackupStatus;
   /** When the recovery key was made or last rotated; the key is never served. */
   recoveryKeySetAt: string | null;
+  /** The storage is on this cluster, so it is lost with it. */
+  insideCluster: boolean;
+  /** Why this controller writes nothing outside, when it does not. */
+  standby?: string;
+  /** What to keep off the servers, with the secret and the recovery key. */
+  carry?: {
+    url: string;
+    region?: string;
+    bucket: string;
+    prefix?: string;
+    accessKeyId: string;
+  };
 }
 
 export const backupQuery = queryOptions({

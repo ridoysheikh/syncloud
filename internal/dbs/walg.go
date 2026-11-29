@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ridoysheikh/syncloud/internal/backup"
 	"io"
 	"net/url"
 	"regexp"
@@ -55,9 +56,10 @@ type PgBackupSpec struct {
 }
 
 var (
-	bucketRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
-	s3PrefixRE  = regexp.MustCompile(`^[A-Za-z0-9!_.*'()/-]{1,200}$`)
-	errNoBackup = errors.New("backups are not configured for this database")
+	bucketRE      = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
+	s3PrefixRE    = regexp.MustCompile(`^[A-Za-z0-9!_.*'()/-]{1,200}$`)
+	errNoBackup   = errors.New("backups are not configured for this database")
+	errNoRecovery = errors.New("no recovery storage: set up the controller's backups with an S3 connection first")
 )
 
 func (b *PgBackupSpec) normalize() error {
@@ -100,6 +102,11 @@ func backupPrefix(d store.Database, b *PgBackupSpec) string {
 	return "syncloud-pg/" + d.ID
 }
 
+// sameArchive reports whether two backup settings write to the same place.
+func sameArchive(d store.Database, a, b *PgBackupSpec) bool {
+	return b != nil && a.Endpoint == b.Endpoint && a.Bucket == b.Bucket && backupPrefix(d, a) == backupPrefix(d, b)
+}
+
 // PgRestore asks for a new cluster restored from another one's archive.
 type PgRestore struct {
 	// From is the source database (name). It is never changed.
@@ -107,6 +114,9 @@ type PgRestore struct {
 	// Archive restores from a WAL-G archive written outside SynCloud
 	// instead (From is then empty).
 	Archive *PgArchive `json:"archive,omitempty"`
+	// Kept restores from the backup of a deleted database (its ID in
+	// synctl db kept) instead.
+	Kept string `json:"kept,omitempty"`
 	// Backup is a base backup name; default the newest one that finished
 	// before TargetTime (or the newest).
 	Backup string `json:"backup,omitempty"`
@@ -176,7 +186,7 @@ func (m *Manager) walgEnv(ctx context.Context, d store.Database, spec Spec, st S
 		for k, v := range s3Env(a) {
 			env[k] = v
 		}
-		env["WALG_S3_PREFIX"] = "s3://" + b.Bucket + "/" + backupPrefix(d, b)
+		env["WALG_S3_PREFIX"] = "s3://" + b.Bucket + "/" + liveArchive(d, b)
 		env["WALG_LIBSODIUM_KEY"] = sec.WalgKey
 	}
 	if r := st.Restore; r != nil {
@@ -272,7 +282,7 @@ const backupRetry = time.Hour
 // backupTick starts due base backups and gives up on lost runs.
 func (m *Manager) backupTick(ctx context.Context, d store.Database) {
 	spec, err := parseSpec(d.Spec)
-	if err != nil || spec.Postgres == nil || spec.Postgres.Backup == nil || d.Deleting {
+	if err != nil || spec.Postgres == nil || spec.Postgres.Backup == nil || d.Deleting || backup.StandbyError(m.Standby) != nil || m.backupHeld(d.ID) {
 		return
 	}
 	st := parseState(d.State)
@@ -332,6 +342,12 @@ func (m *Manager) StartBackup(ctx context.Context, d store.Database) (store.Data
 // startBackup runs wal-g backup-push on a streaming replica's node (the
 // primary's when there is none), reading that member's volume.
 func (m *Manager) startBackup(ctx context.Context, d store.Database, trigger string) (store.DatabaseBackup, error) {
+	if m.backupHeld(d.ID) {
+		return store.DatabaseBackup{}, backup.ErrRecovering
+	}
+	if err := backup.StandbyError(m.Standby); err != nil {
+		return store.DatabaseBackup{}, err // the retention that follows removes old backups
+	}
 	spec, _ := parseSpec(d.Spec)
 	st := parseState(d.State)
 	sec, err := m.secrets(d)
@@ -341,6 +357,11 @@ func (m *Manager) startBackup(ctx context.Context, d store.Database, trigger str
 	members, err := m.st.DatabaseMembers(ctx, d.ID)
 	if err != nil {
 		return store.DatabaseBackup{}, err
+	}
+	// Without a primary there is nothing to copy, and the retention that
+	// follows a backup must not run on a cluster that lost its data.
+	if !m.pgHasLeader(members) {
+		return store.DatabaseBackup{}, ErrUnavailable
 	}
 	var src *store.DatabaseMember
 	m.mu.Lock()
@@ -632,7 +653,7 @@ func (m *Manager) Backups(ctx context.Context, d store.Database) (PgBackups, err
 	}
 	b := spec.Postgres.Backup
 	out.Configured, out.Config = true, b
-	prefix := backupPrefix(d, b)
+	prefix := liveArchive(d, b)
 	out.Location = "s3://" + b.Bucket + "/" + prefix
 	for _, r := range runs {
 		if r.State == "ok" {
@@ -678,12 +699,40 @@ func (m *Manager) planRestore(ctx context.Context, r PgRestore) (store.Database,
 	if status.Error != "" {
 		return src, RestoreState{}, ErrInvalid{fmt.Errorf("the archive of %s cannot be read: %s", src.Name, status.Error)}
 	}
-	if len(status.Backups) == 0 {
+	b := spec.Postgres.Backup
+	rs := RestoreState{Source: src.ID, SourceName: src.Name, Endpoint: b.Endpoint, Bucket: b.Bucket, Prefix: liveArchive(src, b)}
+	backups, window := status.Backups, status.Window
+	// A moment or backup from before the database was rebuilt is in an
+	// older generation of its archive. "The latest" never goes back to one.
+	for g := parseRebuild(src.Rebuild).Gen - 1; g >= 1 && !reaches(backups, r); g-- {
+		prefix := archivePrefix(backupPrefix(src, b), g)
+		older, lastWAL, err := m.listBackups(ctx, b.Endpoint, b.Bucket, prefix)
+		if err != nil {
+			return src, RestoreState{}, ErrInvalid{fmt.Errorf("the archive of %s cannot be read: %w", src.Name, err)}
+		}
+		if reaches(older, r) {
+			rs.Prefix, backups, window = prefix, older, restoreWindow(older, lastWAL)
+		}
+	}
+	if len(backups) == 0 {
 		return src, RestoreState{}, ErrInvalid{fmt.Errorf("%s has no base backup yet; take one first", src.Name)}
 	}
-	b := spec.Postgres.Backup
-	rs := RestoreState{Source: src.ID, SourceName: src.Name, Endpoint: b.Endpoint, Bucket: b.Bucket, Prefix: backupPrefix(src, b)}
-	return src, rs, pickBackup(&rs, r, status.Backups, status.Window, src.Name)
+	return src, rs, pickBackup(&rs, r, backups, window, src.Name)
+}
+
+// reaches reports whether a generation's backups serve a restore request:
+// one finished before the target time, or has the name asked for. A request
+// for the latest state is served by the current generation only.
+func reaches(backups []PgBaseBackup, r PgRestore) bool {
+	if r.TargetTime == nil && r.Backup == "" {
+		return true
+	}
+	for _, b := range backups {
+		if (r.Backup == "" || b.Name == r.Backup) && (r.TargetTime == nil || !b.FinishTime.After(*r.TargetTime)) {
+			return true
+		}
+	}
+	return false
 }
 
 // checkBackupEndpoint makes sure the backup endpoint exists.

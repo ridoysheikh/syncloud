@@ -62,6 +62,9 @@ func (m *Manager) Run(ctx context.Context) {
 // schedule starts runs for cron slots that are due. A slot missed by more
 // than startingDeadline (e.g. the controller was down) is recorded as skipped.
 func (m *Manager) schedule(ctx context.Context) {
+	if m.Hold != nil && m.Hold("jobs") {
+		return
+	}
 	jobs, err := m.st.ListJobs(ctx)
 	if err != nil {
 		return
@@ -154,6 +157,9 @@ func (m *Manager) watch(ctx context.Context) {
 					timeout = s.Timeout
 				}
 			}
+		}
+		if r.Status == store.RunPending && r.Trigger != TriggerBuild && r.Trigger != TriggerCheck && m.Hold != nil && m.Hold("jobs") {
+			continue // placed after the recovery
 		}
 		switch {
 		case r.Status == store.RunRunning && r.StartedAt != nil && now.Sub(*r.StartedAt) > time.Duration(timeout)*time.Second:

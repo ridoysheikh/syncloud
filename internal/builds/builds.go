@@ -83,6 +83,9 @@ type Connections interface {
 }
 
 type Manager struct {
+	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// may be nil.
+	Hold func(kind string) bool
 	// Connections lets sources name a repository of a connected provider
 	// (nil: sources need a URL).
 	Connections Connections
@@ -473,6 +476,9 @@ func (m *Manager) Run(ctx context.Context) {
 }
 
 func (m *Manager) poll(ctx context.Context) {
+	if m.Hold != nil && m.Hold("imagewatch") {
+		return
+	}
 	sources, err := m.st.ListGitSources(ctx)
 	if err != nil {
 		return
@@ -680,6 +686,9 @@ func (m *Manager) BuildNow(ctx context.Context, sv store.Service, ref, sha strin
 func Repository(sv store.Service) string { return sv.Project + "/" + sv.Name }
 
 func (m *Manager) startQueued(ctx context.Context) {
+	if m.Hold != nil && m.Hold("builds") {
+		return // a drill builds nothing
+	}
 	building, err := m.st.BuildsByStatus(ctx, BuildBuilding)
 	if err != nil {
 		return
@@ -1041,7 +1050,7 @@ func (m *Manager) Deploy(ctx context.Context, b store.Build) error {
 // report sets the commit status on the Git host for sources from a
 // connection. Reports go out one at a time, in order, in the background.
 func (m *Manager) report(b store.Build, state, desc string) {
-	if m.Connections == nil || len(b.SHA) != 40 {
+	if m.Connections == nil || len(b.SHA) != 40 || (m.Hold != nil && m.Hold("builds")) {
 		return
 	}
 	m.statusOnce.Do(func() {

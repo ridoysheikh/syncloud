@@ -30,8 +30,8 @@ wait_for() { # description, condition (shell)
   fail "timed out: $d"
 }
 health() { api "$DB" | py 'print(d["health"])'; }
-apie() { x sc-e2e-ctl curl -sS -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "$@"; } # body even on errors
-nodec() { [ "$1" = ctl-0 ] && echo sc-e2e-ctl || echo "sc-e2e-$1"; } # node name -> its container
+apie() { x $E2E-ctl curl -sS -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "$@"; } # body even on errors
+nodec() { [ "$1" = ctl-0 ] && echo $E2E-ctl || echo "$E2E-$1"; } # node name -> its container
 RW=cache.production.shop.syncloud.internal
 RO=cache-ro.production.shop.syncloud.internal
 
@@ -89,7 +89,7 @@ apie -X PUT "$DB/network" -d "{$NET_,\"public\":{\"enabled\":true,\"port\":16380
 api -X PUT "$DB/network" -d "{$NET_,\"public\":{\"enabled\":true,\"port\":0,\"readPort\":0,\"portMode\":\"auto\",\"readPortMode\":\"auto\"}}" | py 'p=d["public"]; assert p["port"]==21000 and p["readPort"]==21001 and p["portMode"]=="auto", p'
 api localhost:7070/api/v1/ports | py 'assert not any(c["port"] in (16379,16380) for c in d["items"]), d["items"]'
 echo "  ✓ own ports 21000/21001; 16379/16380 chosen, listed in the port table, 6379 and the automatic range refused, back to automatic frees them"
-OUT=sc-e2e-w1 # another machine than the controller; not over the private network
+OUT=$E2E-w1 # another machine than the controller; not over the private network
 x $OUT docker image inspect valkey/valkey:8.1-alpine >/dev/null 2>&1 || x $OUT docker pull -q valkey/valkey:8.1-alpine >/dev/null
 OUTIP=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$NET\").IPAddress}}" $OUT)
 pub() { # host, command...
@@ -112,7 +112,7 @@ api "$DB/keys?pattern=user:*" | py 'k=d["keys"]; assert [x["key"] for x in k]==[
 api "$DB/key?key=greeting" | py 'assert d["string"]=="hello", d'
 api -X PUT "$DB/key/ttl?key=greeting" -d '{"ttlSeconds":-1}' >/dev/null
 api "$DB/command" -d '{"args":["INCRBY","visits","5"]}' | py 'assert d["result"]==5, d'
-code=$(x sc-e2e-ctl curl -s -o /dev/null -w '%{http_code}' -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "$DB/command" -d '{"args":["CONFIG","GET","*"]}')
+code=$(x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "$DB/command" -d '{"args":["CONFIG","GET","*"]}')
 [ "$code" = 400 ] || fail "console ran CONFIG: HTTP $code"
 api -X DELETE "$DB/key?key=user:1&key=visits" | py 'assert d["deleted"]==2, d'
 api "$DB/info" | py 'assert d["replication"]["role"]=="master" and d["replication"]["connected_slaves"]=="1", d["replication"]'
@@ -151,7 +151,7 @@ echo "== metrics and CLI"
 for _ in $(seq 1 30); do api "$DB/metrics?range=15m" | py 'import sys; sys.exit(0 if d["charts"]["ops"] and d["charts"]["memory"] else 1)' && break; sleep 2; done
 api "$DB/metrics?range=15m" | py 'c=d["charts"]; assert c["ops"] and c["memory"] and c["keys"], {k:len(v) for k,v in c.items()}'
 PAT=$(api localhost:7070/api/v1/iam/tokens -d '{"name":"e2e"}' | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
-S="x -e SYNCLOUD_TOKEN=$PAT sc-e2e-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070"
+S="x -e SYNCLOUD_TOKEN=$PAT $E2E-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070"
 $S db list | grep 'cache' | grep -q 'shop/production' || fail "synctl db list"
 $S db list | grep 'sessions' | grep -q 'standalone' || fail "synctl db list (standalone)"
 $S db get cache | grep -q 'read-write: cache.production.shop' || fail "synctl db get"

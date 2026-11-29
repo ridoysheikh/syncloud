@@ -78,6 +78,9 @@ func (m *Manager) runRebalancer(ctx context.Context) {
 }
 
 func (m *Manager) rebalanceOnce(ctx context.Context) {
+	if m.Hold != nil && m.Hold("rebalance") {
+		return
+	}
 	now := m.now()
 	inflight := false
 	m.moving.Range(func(k, v any) bool {

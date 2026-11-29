@@ -11,6 +11,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -18,12 +19,14 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/ridoysheikh/syncloud/internal/auth"
 	"github.com/ridoysheikh/syncloud/internal/secrets"
 	"github.com/ridoysheikh/syncloud/internal/store"
+	"github.com/ridoysheikh/syncloud/internal/version"
 )
 
 const (
@@ -42,7 +45,9 @@ const (
 // layouts, downloads) that can vanish while the bundle is made.
 func skipped(rel string) bool {
 	rel = filepath.ToSlash(rel)
-	if rel == "images" || strings.HasPrefix(rel, "images/") {
+	// host/ and meta.json are written by every bundle (a restore leaves
+	// them in the data directory).
+	if rel == "images" || strings.HasPrefix(rel, "images/") || rel == "host" || strings.HasPrefix(rel, "host/") || rel == MetaFile {
 		return true
 	}
 	for _, part := range strings.Split(rel, "/") {
@@ -54,14 +59,31 @@ func skipped(rel string) bool {
 	switch {
 	case strings.HasPrefix(base, dbName), strings.HasSuffix(base, ".tmp"),
 		base == "master.key", base == "master.key.wrapped",
-		base == "setup-token", base == "recovery-key", base == "local-join.token", base == "local-rejoin.token":
+		base == "setup-token", base == "recovery-key", base == "local-join.token", base == "local-rejoin.token",
+		base == idFile, base == claimFile:
 		return true
 	}
 	return false
 }
 
+// MetaFile is the bundle entry that says what made it.
+const MetaFile = "meta.json"
+
+// Meta is what made a bundle: the release that restores it best.
+type Meta struct {
+	Version   string    `json:"version"`
+	Commit    string    `json:"commit"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 // Create writes an encrypted bundle of dataDir to w.
 func Create(ctx context.Context, st *store.Store, box *secrets.Box, dataDir string, w io.Writer) error {
+	return CreateWith(ctx, st, box, dataDir, nil, w)
+}
+
+// CreateWith is Create with files from outside the data directory (the host's
+// controller settings), by bundle name; missing ones are left out.
+func CreateWith(ctx context.Context, st *store.Store, box *secrets.Box, dataDir string, hostFiles map[string]string, w io.Writer) error {
 	snap := filepath.Join(dataDir, ".backup-"+auth.NewID("")+".db")
 	defer os.Remove(snap)
 	if _, err := st.W.ExecContext(ctx, `VACUUM INTO ?`, snap); err != nil {
@@ -71,6 +93,13 @@ func Create(ctx context.Context, st *store.Store, box *secrets.Box, dataDir stri
 	var tgz bytes.Buffer
 	gz := gzip.NewWriter(&tgz)
 	tw := tar.NewWriter(gz)
+	addBytes := func(name string, b []byte) error {
+		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: int64(len(b)), ModTime: time.Now(), Typeflag: tar.TypeReg}); err != nil {
+			return err
+		}
+		_, err := tw.Write(b)
+		return err
+	}
 	add := func(name, file string) error {
 		b, err := os.ReadFile(file)
 		if err != nil {
@@ -84,6 +113,22 @@ func Create(ctx context.Context, st *store.Store, box *secrets.Box, dataDir stri
 	}
 	if err := add(dbName, snap); err != nil {
 		return err
+	}
+	meta, _ := json.Marshal(Meta{Version: version.Version, Commit: version.Commit, CreatedAt: time.Now().UTC()})
+	if err := addBytes(MetaFile, meta); err != nil {
+		return err
+	}
+	names := make([]string, 0, len(hostFiles))
+	for name := range hostFiles {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		if err := add(name, hostFiles[name]); errors.Is(err, fs.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return fmt.Errorf("add %s: %w", name, err)
+		}
 	}
 	err := filepath.WalkDir(dataDir, func(file string, d fs.DirEntry, err error) error {
 		if errors.Is(err, fs.ErrNotExist) {

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ridoysheikh/syncloud/internal/backup"
 	"log/slog"
 	"math"
 	"regexp"
@@ -103,13 +104,19 @@ func Validate(name, role string, provider bool, s *Spec, min, max int) error {
 
 // Manager runs pools.
 type Manager struct {
-	st  *store.Store
-	box *secrets.Box
-	reg *nodes.Registry
-	wl  *workload.Manager
-	bus *events.Bus
-	log *slog.Logger
-	now func() time.Time
+	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// may be nil.
+	Hold func(kind string) bool
+	// Standby holds back every write outside the cluster while this
+	// controller does not own it (Phase 29c); may be nil.
+	Standby func() (string, bool)
+	st      *store.Store
+	box     *secrets.Box
+	reg     *nodes.Registry
+	wl      *workload.Manager
+	bus     *events.Bus
+	log     *slog.Logger
+	now     func() time.Time
 	// ControllerURL is the address new servers join through (public).
 	ControllerURL func() string
 	// Pin is the controller certificate's key pin while it is self-signed.
@@ -191,7 +198,11 @@ func (m *Manager) Provider(ctx context.Context, id string) (cloud.Provider, erro
 			if err := json.Unmarshal(raw, &c); err != nil {
 				return nil, err
 			}
-			return cloud.New(p.Type, c)
+			cp, err := cloud.New(p.Type, c)
+			if held := backup.StandbyError(m.Standby); err == nil && held != nil {
+				return standbyCloud{cp, held}, nil
+			}
+			return cp, err
 		}
 	}
 	return nil, store.ErrNotFound
@@ -246,19 +257,27 @@ func (m *Manager) Run(ctx context.Context) {
 			return
 		case <-t.C:
 		}
-		if err := m.Reload(ctx); err != nil {
-			continue
-		}
-		m.mu.Lock()
-		pools := make([]store.NodePool, 0, len(m.pools))
-		for _, p := range m.pools {
-			pools = append(pools, p)
-		}
-		m.mu.Unlock()
-		for _, p := range pools {
-			if p.ProviderID != "" {
-				m.reconcile(ctx, p)
-			}
+		m.tick(ctx)
+	}
+}
+
+// tick reconciles every pool with a provider.
+func (m *Manager) tick(ctx context.Context) {
+	if m.Hold != nil && m.Hold("pools") || backup.StandbyError(m.Standby) != nil {
+		return
+	}
+	if err := m.Reload(ctx); err != nil {
+		return
+	}
+	m.mu.Lock()
+	pools := make([]store.NodePool, 0, len(m.pools))
+	for _, p := range m.pools {
+		pools = append(pools, p)
+	}
+	m.mu.Unlock()
+	for _, p := range pools {
+		if p.ProviderID != "" {
+			m.reconcile(ctx, p)
 		}
 	}
 }

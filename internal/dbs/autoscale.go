@@ -64,6 +64,9 @@ func roundUp64(v int) int { return (v + 63) / 64 * 64 }
 
 // autoscale moves memory and the replica count towards the load.
 func (m *Manager) autoscale(ctx context.Context, id string) {
+	if m.DatabaseHeld != nil && m.DatabaseHeld(id) {
+		return
+	}
 	d, err := m.st.DatabaseByID(ctx, id)
 	if err != nil || d.Deleting {
 		return

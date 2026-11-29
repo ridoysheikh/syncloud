@@ -21,8 +21,8 @@ setup_cluster
 docker save $GITEA -o "$BIN/gitea.tar"
 start_registry
 start_traefik
-x sc-e2e-ctl docker load -q -i /opt/sc/buildkit.tar >/dev/null
-x sc-e2e-ctl docker load -q -i /opt/sc/gitea.tar >/dev/null
+x $E2E-ctl docker load -q -i /opt/sc/buildkit.tar >/dev/null
+x $E2E-ctl docker load -q -i /opt/sc/gitea.tar >/dev/null
 wait_mesh
 
 P=localhost:7070/api/v1
@@ -31,17 +31,17 @@ G=http://127.0.0.1:3001/api/v1
 echo "== gitea"
 # Webhooks to private addresses are off by default in Gitea; the dashboard
 # here is http://localhost:8080 (Traefik).
-x sc-e2e-ctl docker run -d --name gitea --network host \
+x $E2E-ctl docker run -d --name gitea --network host \
   -e GITEA__server__HTTP_PORT=3001 -e GITEA__server__ROOT_URL=http://127.0.0.1:3001/ -e GITEA__server__DISABLE_SSH=true \
   -e GITEA__database__DB_TYPE=sqlite3 -e GITEA__security__INSTALL_LOCK=true -e GITEA__webhook__ALLOWED_HOST_LIST='*' \
   -e GITEA__webhook__DELIVER_TIMEOUT=10 -e GITEA__repository__DEFAULT_BRANCH=main $GITEA >/dev/null
-for _ in $(seq 1 60); do x sc-e2e-ctl curl -fs $G/version >/dev/null 2>&1 && break; sleep 1; done
-x sc-e2e-ctl docker exec gitea gitea admin user create --admin --username e2e --password e2e-password-123 --email e2e@example.com --must-change-password=false >/dev/null
-ga() { x sc-e2e-ctl curl -fsS -u e2e:e2e-password-123 -H 'content-type: application/json' "$@"; }
+for _ in $(seq 1 60); do x $E2E-ctl curl -fs $G/version >/dev/null 2>&1 && break; sleep 1; done
+x $E2E-ctl docker exec gitea gitea admin user create --admin --username e2e --password e2e-password-123 --email e2e@example.com --must-change-password=false >/dev/null
+ga() { x $E2E-ctl curl -fsS -u e2e:e2e-password-123 -H 'content-type: application/json' "$@"; }
 TOKEN=$(ga -X POST $G/users/e2e/tokens -d '{"name":"syncloud","scopes":["write:repository","read:user"]}' | grep -o '"sha1":"[^"]*"' | cut -d'"' -f4)
 [ -n "$TOKEN" ] || fail "no Gitea token"
 ga -X POST $G/user/repos -d '{"name":"web","private":true}' >/dev/null
-x sc-e2e-ctl sh -c '
+x $E2E-ctl sh -c '
   set -e
   git config --global user.email e2e@example.com && git config --global user.name e2e && git config --global init.defaultBranch main
   mkdir -p /src/web/app && cd /src/web && git init -q
@@ -49,11 +49,11 @@ x sc-e2e-ctl sh -c '
   echo one > app/version
   git add -A && git commit -qm one
   git push -q http://e2e:e2e-password-123@127.0.0.1:3001/e2e/web.git main'
-SHA1=$(x sc-e2e-ctl git -C /src/web rev-parse HEAD)
+SHA1=$(x $E2E-ctl git -C /src/web rev-parse HEAD)
 echo "  ✓ Gitea runs with a private repository e2e/web"
 
 echo "== connection"
-code=$(x sc-e2e-ctl curl -s -o /tmp/out -w '%{http_code}' -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' \
+code=$(x $E2E-ctl curl -s -o /tmp/out -w '%{http_code}' -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' \
   $P/integrations/git -d '{"kind":"gitea","name":"forge","url":"http://127.0.0.1:3001","token":"wrong"}')
 [ "$code" = 400 ] || fail "a wrong token was accepted ($code)"
 out=$(api $P/integrations/git -d "{\"kind\":\"gitea\",\"name\":\"forge\",\"url\":\"http://127.0.0.1:3001\",\"token\":\"$TOKEN\"}")
@@ -70,7 +70,7 @@ echo "== traefik settings"
 out=$(api -X PUT $P/traefik/settings -d '{"redirectHttps":false,"minTls":"1.3","retryAttempts":3,"compress":true,"maxBodyMb":8,"hstsSeconds":600,"trustedIPs":["10.0.0.0/8"],"readTimeout":"90s"}')
 grep -q '"restarted":true' <<<"$out" || fail "static settings did not report a restart: $out"
 grep -q -- '--entrypoints.websecure.forwardedHeaders.trustedIPs=10.0.0.0/8' <<<"$out" || fail "static flags: $out"
-code=$(x sc-e2e-ctl curl -s -o /dev/null -w '%{http_code}' -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' -X PUT $P/traefik/settings -d '{"proxyProtocol":true}')
+code=$(x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' -X PUT $P/traefik/settings -d '{"proxyProtocol":true}')
 [ "$code" = 400 ] || fail "PROXY protocol without trusted proxies accepted ($code)"
 cfg=$(api $P/traefik/config)
 grep -q '"options":{"default":{"minVersion":"VersionTLS13"}}' <<<"$cfg" || fail "tls options: $cfg"
@@ -100,7 +100,7 @@ wait_build() {
     sleep 2
   done
   echo "$b" >&2
-  x sc-e2e-ctl sh -c 'tail -20 /var/log/controller.log' >&2
+  x $E2E-ctl sh -c 'tail -20 /var/log/controller.log' >&2
   fail "build of ${1:0:12} did not reach $2"
 }
 # wait_status SHA STATE: until Gitea shows the commit status.
@@ -117,7 +117,7 @@ serving() {
   local cid
   for _ in $(seq 1 60); do
     cid=$(api "$SVC/tasks" | grep -o '"desired":"running","state":"running","ip":"[^"]*","containerId":"[^"]*"' | cut -d'"' -f16 | head -1 || true)
-    [ -n "$cid" ] && [ "$(x sc-e2e-ctl docker exec "$cid" wget -qO- localhost:8080/version 2>/dev/null || true)" = "$1" ] && return
+    [ -n "$cid" ] && [ "$(x $E2E-ctl docker exec "$cid" wget -qO- localhost:8080/version 2>/dev/null || true)" = "$1" ] && return
     sleep 2
   done
   fail "the service does not serve $1"
@@ -137,8 +137,8 @@ grep -q '"retry":{"attempts":3' <<<"$cfg" || fail "retry attempts: $cfg"
 echo "  ✓ the service route carries the global defaults (body limit, HSTS, compression, 3 retries)"
 
 echo "== push through Gitea's webhook"
-x sc-e2e-ctl sh -c 'cd /src/web && echo two > app/version && git commit -qam two && git push -q http://e2e:e2e-password-123@127.0.0.1:3001/e2e/web.git main'
-SHA2=$(x sc-e2e-ctl git -C /src/web rev-parse HEAD)
+x $E2E-ctl sh -c 'cd /src/web && echo two > app/version && git commit -qam two && git push -q http://e2e:e2e-password-123@127.0.0.1:3001/e2e/web.git main'
+SHA2=$(x $E2E-ctl git -C /src/web rev-parse HEAD)
 b=$(wait_build "$SHA2" succeeded)
 grep -q '"trigger":"webhook"' <<<"$b" || fail "not triggered by Gitea's webhook (polling is every 300s): $b"
 serving two
@@ -146,8 +146,8 @@ wait_status "$SHA2" success
 echo "  ✓ Gitea delivered the push through Traefik; built, deployed and reported in seconds"
 
 echo "== broken commit"
-x sc-e2e-ctl sh -c 'cd /src/web && echo "RUN exit 3" >> app/Dockerfile && git commit -qam broken && git push -q http://e2e:e2e-password-123@127.0.0.1:3001/e2e/web.git main'
-SHA3=$(x sc-e2e-ctl git -C /src/web rev-parse HEAD)
+x $E2E-ctl sh -c 'cd /src/web && echo "RUN exit 3" >> app/Dockerfile && git commit -qam broken && git push -q http://e2e:e2e-password-123@127.0.0.1:3001/e2e/web.git main'
+SHA3=$(x $E2E-ctl git -C /src/web rev-parse HEAD)
 wait_build "$SHA3" failed >/dev/null
 wait_status "$SHA3" failure
 echo "  ✓ a failing build shows as failure on the commit"
@@ -155,7 +155,7 @@ echo "  ✓ a failing build shows as failure on the commit"
 echo "== synctl"
 key=$(api $P/iam/access-keys -d '{"description":"e2e"}')
 KID=$(echo "$key" | grep -o '"id":"SYNAK[A-Z0-9]*"' | cut -d'"' -f4); KSEC=$(echo "$key" | grep -o '"secretAccessKey":"[^"]*"' | cut -d'"' -f4)
-synctl() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" sc-e2e-ctl /opt/sc/synctl "$@"; }
+synctl() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" $E2E-ctl /opt/sc/synctl "$@"; }
 out=$(synctl integrations git list </dev/null); grep -q 'forge *gitea *http://127.0.0.1:3001 *e2e *1' <<<"$out" || fail "synctl integrations git list: $out"
 out=$(synctl integrations git repos forge </dev/null); grep -q 'e2e/web *main *private' <<<"$out" || fail "synctl repos: $out"
 out=$(synctl builds source web -p shop </dev/null); grep -q 'e2e/web on forge' <<<"$out" && grep -q 'created on the repository by SynCloud' <<<"$out" || fail "synctl builds source: $out"
@@ -163,7 +163,7 @@ out=$(synctl traefik settings set compress=false retryAttempts=1 </dev/null); gr
 echo "  ✓ synctl integrations git list/repos, builds source, traefik settings set"
 
 echo "== disconnect"
-code=$(x sc-e2e-ctl curl -s -o /dev/null -w '%{http_code}' -b /tmp/jar -H 'Origin: http://localhost:7070' -X DELETE $P/integrations/git/forge)
+code=$(x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -b /tmp/jar -H 'Origin: http://localhost:7070' -X DELETE $P/integrations/git/forge)
 [ "$code" = 409 ] || fail "a connection in use was removed ($code)"
 api -X DELETE "$SVC/git" >/dev/null
 ga $G/repos/e2e/web/hooks | grep -q 'hooks/git/git_' && fail "the webhook stayed on the repository"
@@ -171,5 +171,5 @@ api -X DELETE $P/integrations/git/forge >/dev/null
 api $P/integrations/git | grep -q '"items":\[\]' || fail "connection not removed"
 echo "  ✓ disconnecting removes the webhook; an unused connection can be removed"
 
-x sc-e2e-ctl docker logs traefik 2>&1 | grep ' ERR ' | grep -iv 'acme\|certificate' | head -3 | grep . && fail "Traefik rejected the configuration"
+x $E2E-ctl docker logs traefik 2>&1 | grep ' ERR ' | grep -iv 'acme\|certificate' | head -3 | grep . && fail "Traefik rejected the configuration"
 echo "PASS"

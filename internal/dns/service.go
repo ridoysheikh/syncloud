@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ridoysheikh/syncloud/internal/backup"
 	"log/slog"
 	"net"
 	"net/http"
@@ -87,10 +88,13 @@ type providerConfig struct {
 
 // Service is the domains and DNS manager.
 type Service struct {
-	st  *store.Store
-	box *secrets.Box
-	log *slog.Logger
-	now func() time.Time
+	// Standby holds back every write outside the cluster while this
+	// controller does not own it (Phase 29c); may be nil.
+	Standby func() (string, bool)
+	st      *store.Store
+	box     *secrets.Box
+	log     *slog.Logger
+	now     func() time.Time
 
 	// CloudflareBase overrides Cloudflare's API address (tests, a lab).
 	CloudflareBase string
@@ -135,7 +139,19 @@ func newID(prefix string) string {
 
 // ── providers ───────────────────────────────────────────────────────────────
 
+// provider is a connected provider's client; on standby it changes nothing.
 func (s *Service) provider(ctx context.Context, id string) (Provider, error) {
+	p, err := s.client(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if held := backup.StandbyError(s.Standby); held != nil {
+		return standbyProvider{p, held}, nil
+	}
+	return p, nil
+}
+
+func (s *Service) client(ctx context.Context, id string) (Provider, error) {
 	rec, err := s.st.DNSProvider(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, ErrNotFound

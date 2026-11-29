@@ -30,6 +30,7 @@ RUN set -eux; \
         postgresql-${PG_MAJOR}-cron \
         postgresql-${PG_MAJOR}-hypopg \
         postgresql-${PG_MAJOR}-postgis-3 \
+        postgresql-${PG_MAJOR}-postgis-tiger-geocoder \
         timescaledb-2-oss-postgresql-${PG_MAJOR} \
         patroni python3-etcd python3-psycopg2 \
         pgbouncer; \

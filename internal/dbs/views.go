@@ -23,7 +23,7 @@ type View struct {
 	Spec        Spec            `json:"spec"`
 	State       State           `json:"state"`
 	Status      string          `json:"status"` // why the operator is stuck ("" = fine)
-	Health      string          `json:"health"` // healthy | degraded | starting | down | deleting
+	Health      string          `json:"health"` // healthy | degraded | starting | down | data-missing | deleting
 	Deleting    bool            `json:"deleting"`
 	Host        string          `json:"host"`     // read-write
 	ReadHost    string          `json:"readHost"` // read-only
@@ -176,6 +176,9 @@ func (m *Manager) View(ctx context.Context, d store.Database) View {
 			}
 		}
 		v.Health = pgHealth(d, st, data, d.CreatedAt)
+		if !d.Deleting && !primaryUp && m.dataMissing(d.ID) {
+			v.Health = healthDataMissing
+		}
 		v.FailoverReady = st.Replicas > 0 && v.Health == "healthy"
 		return v
 	}

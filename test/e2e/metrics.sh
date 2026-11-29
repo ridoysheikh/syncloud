@@ -28,7 +28,7 @@ for _ in $(seq 1 45); do
   [ "$(echo "$m" | grep -o '"key":"task_[a-z0-9]*"' | sort -u | wc -l)" -ge 2 ] && echo "$m" | grep -q '"cpu":\[{' && break
   sleep 2
 done
-echo "$m" | grep -q '"cpu":\[{' || { echo "$m"; x sc-e2e-ctl tail -20 /var/log/controller.log; fail "no CPU series for burner"; }
+echo "$m" | grep -q '"cpu":\[{' || { echo "$m"; x $E2E-ctl tail -20 /var/log/controller.log; fail "no CPU series for burner"; }
 [ "$(echo "$m" | grep -o '"key":"task_[a-z0-9]*"' | sort -u | wc -l)" -ge 2 ] || fail "want a series per task: $m"
 cpu=$(echo "$m" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(max(p[1] for s in d["charts"]["cpu"] for p in s["points"]))')
 python3 -c "import sys; sys.exit(0 if $cpu > 20 else 1)" || fail "burner CPU peak $cpu%, want > 20%"
@@ -47,7 +47,7 @@ done
 echo "  ✓ every range includes the newest samples"
 api "$ENV/metrics?range=2y" >/dev/null 2>&1 && fail "a bad range was accepted"
 PAT=$(api localhost:7070/api/v1/iam/tokens -d '{"name":"e2e"}' | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
-out=$(x -e SYNCLOUD_TOKEN="$PAT" sc-e2e-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070 metrics -p shop --range 15m)
+out=$(x -e SYNCLOUD_TOKEN="$PAT" $E2E-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070 metrics -p shop --range 15m)
 echo "$out" | grep -q '^burner' || fail "synctl metrics: $out"
 echo "  ✓ synctl metrics"
 

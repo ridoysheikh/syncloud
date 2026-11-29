@@ -58,11 +58,11 @@ echo "  ✓ every project has a default group"
 
 [ "$(ips shop production web | wc -l)" = 3 ] || fail "task IPs: $(tasks shop production web)"
 echo "== default isolation"
-for n in sc-e2e-ctl sc-e2e-w1 sc-e2e-w2; do
+for n in $E2E-ctl $E2E-w1 $E2E-w2; do
   must "same environment ($n)" "$n" shop production web http://db:5432/hostname
 done
 echo "  ✓ services in the same environment reach each other (through the VIP, from every node)"
-for n in sc-e2e-ctl sc-e2e-w1 sc-e2e-w2; do
+for n in $E2E-ctl $E2E-w1 $E2E-w2; do
   for ip in $(ips shop production web); do
     never "staging → production" "$n" shop staging web "http://$ip:8080/hostname"
     never "billing → shop" "$n" billing production worker "http://$ip:8080/hostname"
@@ -70,12 +70,12 @@ for n in sc-e2e-ctl sc-e2e-w1 sc-e2e-w2; do
 done
 echo "  ✓ another environment and another project are blocked, on the same node and across nodes"
 for ip in $(ips shop production web); do
-  x sc-e2e-w1 wget -q -T 3 -O /dev/null "http://$ip:8080/hostname" || fail "node w1 cannot reach task $ip"
+  x $E2E-w1 wget -q -T 3 -O /dev/null "http://$ip:8080/hostname" || fail "node w1 cannot reach task $ip"
 done
 echo "  ✓ node hosts (Traefik, health checks) reach every task"
 
 # Same-node traffic is routed through the forward chain (isolated bridge ports).
-for n in sc-e2e-w1 sc-e2e-w2; do
+for n in $E2E-w1 $E2E-w2; do
   x "$n" sh -c 'for p in /sys/class/net/syncloud0/brif/*; do ip -d link show $(basename $p) | grep -q "isolated on" || exit 1; done' || fail "bridge ports on $n are not isolated"
 done
 echo "  ✓ bridge ports are isolated"
@@ -101,7 +101,7 @@ api "$P/shop/security-groups" -d "$G" | grep -q '"members":\["production/db"\]' 
 api "$P/shop/security-groups" -d "$G" >/dev/null 2>&1 && fail "duplicate group name accepted"
 api "$P/shop/security-groups" -d '{"name":"x","inbound":[{"protocol":"tcp","ports":"80","peers":["service:production/ghost"]}]}' >/dev/null 2>&1 && fail "rule for a missing service accepted"
 DB=$(ips shop production db)
-for n in sc-e2e-ctl sc-e2e-w1 sc-e2e-w2; do
+for n in $E2E-ctl $E2E-w1 $E2E-w2; do
   must "billing → db ($n)" "$n" billing production worker "http://$DB:5432/hostname"
   never "billing → web still" "$n" billing production worker "http://$(ips shop production web | head -1):8080/hostname"
   must "web → db ($n)" "$n" shop production web http://db:5432/hostname
@@ -128,12 +128,12 @@ echo "== egress rules"
 G2=${G/'"outbound":[{"protocol":"any","peers":["any"]}]'/'"outbound":[{"protocol":"udp","ports":"53","peers":["any"]}]'}
 echo "$G2" | grep -q '"ports":"53"' || fail "G2"
 api -X PUT "$P/shop/security-groups/db" -d "$G2" >/dev/null
-DBNODE=$(node_of shop production db "$DB"); DBNODE=sc-e2e-${DBNODE%-0}
+DBNODE=$(node_of shop production db "$DB"); DBNODE=$E2E-${DBNODE%-0}
 sleep 2
 for ip in $(ips shop production web); do
   never "db egress to web" "$DBNODE" shop production db "http://$ip:8080/hostname"
 done
-must "web → db after egress change" sc-e2e-w1 shop production web http://db:5432/hostname
+must "web → db after egress change" $E2E-w1 shop production web http://db:5432/hostname
 for _ in $(seq 1 15); do
   api "localhost:7070/api/v1/firewall/drops?direction=out&since=10m" | grep -q '"srcName":"shop/production/db"' && break
   sleep 2
@@ -144,7 +144,7 @@ echo "  ✓ an outbound rule limits db to DNS; replies to inbound connections st
 echo "== job runs are members"
 key=$(api localhost:7070/api/v1/iam/access-keys -d '{"description":"e2e"}')
 KID=$(echo "$key" | grep -o '"id":"SYNAK[A-Z0-9]*"' | cut -d'"' -f4); KSEC=$(echo "$key" | grep -o '"secretAccessKey":"[^"]*"' | cut -d'"' -f4)
-synctl() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" sc-e2e-ctl /opt/sc/synctl "$@"; }
+synctl() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" $E2E-ctl /opt/sc/synctl "$@"; }
 synctl run service/web -p shop -- wget -q -T 3 -O - http://db:5432/hostname </dev/null >/dev/null 2>&1 || fail "a job run of web cannot reach db"
 synctl run service/worker -p billing -- wget -q -T 3 -O - "http://$(ips shop production web | head -1):8080/hostname" </dev/null >/dev/null 2>&1 && fail "a billing job run reached shop/web"
 echo "  ✓ job runs get their service's groups (allowed to db, blocked from another project)"
@@ -162,8 +162,8 @@ echo "== deleting the group"
 api -X DELETE "$P/shop/security-groups/default" >/dev/null 2>&1 && fail "deleted the default group"
 api -X DELETE "$P/shop/security-groups/db" >/dev/null
 sleep 2
-never "billing → db after delete" sc-e2e-w1 billing production worker "http://$DB:5432/hostname"
-must "web → db after delete (default group)" sc-e2e-w2 shop production web http://db:5432/hostname
+never "billing → db after delete" $E2E-w1 billing production worker "http://$DB:5432/hostname"
+must "web → db after delete (default group)" $E2E-w2 shop production web http://db:5432/hostname
 echo "  ✓ after deletion db falls back to the default group"
 
 echo "PASS"

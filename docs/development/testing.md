@@ -16,9 +16,20 @@ cd web && npx tsc --noEmit
 
 ## End-to-end tests
 
-`make e2e` runs every script in `test/e2e/`. Each script builds the binaries and starts three Docker-in-Docker nodes (`sc-e2e-ctl`, `sc-e2e-w1`, `sc-e2e-w2`) on an isolated Docker network. Nothing touches the host's networking. You need Docker with privileged containers.
+Each script builds the binaries and starts Docker-in-Docker nodes (`sc-e2e-ctl`, `sc-e2e-w1`, …) on an isolated Docker network. Nothing touches the host's networking. You need Docker with privileged containers.
 
-Run one script with `test/e2e/<name>.sh`. Add `KEEP=1` to leave the nodes running for inspection.
+| Command | Runs | Typical time |
+| --- | --- | --- |
+| `make check` | Go tests, `go vet`, web types | about 30 s |
+| `test/e2e/run.sh` (`make e2e-quick`) | the suites that cover what changed | a few minutes |
+| `test/e2e/run.sh pg-wipe mesh` | these suites | |
+| `make e2e` | the release set | |
+
+`run.sh` runs suites side by side (`-j N`, default 2), each on nodes of its own (`sc-e2e1-…`, `sc-e2e2-…`), prints how long each took and keeps their logs, with seconds on every line. `-l` lists what would run, `-a REF` picks suites for the changes since a tag or commit. Run unit tests while you work and the end-to-end suites once a change is done.
+
+Large images are saved once in `~/.cache/syncloud-e2e` (`E2E_CACHE`) and loaded into all nodes at the same time.
+
+Run one script with `test/e2e/<name>.sh`. Add `KEEP=1` to leave the nodes running for inspection, and `E2E_PREFIX=name` to run it beside other nodes.
 
 | Script | Covers |
 | --- | --- |
@@ -36,6 +47,10 @@ Run one script with `test/e2e/<name>.sh`. Add `KEEP=1` to leave the nodes runnin
 | `storage.sh` | MinIO deployed as a service and registered as an S3 endpoint, the bucket browser, bindings, the metrics explorer |
 | `upgrade.sh` | Controller upgrade and rollback, agent rollout and rollback, uninstall |
 | `restore.sh` | Restore drill on a new host with a different IP |
+| `protect.sh` | Recovery storage given at setup: the controller, PostgreSQL, Valkey, the Git server and the registry are backed up by themselves; deleted databases come back |
+| `pg-wipe.sh` | A database's data and the platform etcd are wiped: nothing starts empty, the backup archive is untouched, a restore brings the rows back |
+| `dr.sh` | The controller's server is lost: `recover` brings everything back on a new one, twice; the old controller writes nothing; a drill changes nothing |
+| `migrate.sh` | A running cluster moved to a new server while an application writes: cancelled once, then moved with no answered write lost |
 | `chaos.sh` | A worker freezes and returns, the controller is killed, the mesh is partitioned |
 
 ## Real-user tests

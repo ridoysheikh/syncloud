@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -311,10 +312,16 @@ func (r *Runner) Stop(ctx context.Context, taskID string, timeout time.Duration,
 	}
 }
 
-// RemoveVolumes deletes database member volumes (only syncloud-db-*).
+// removableVolume reports whether the controller may have a volume deleted:
+// only database members' and the platform etcd's.
+func removableVolume(name string) bool {
+	return strings.HasPrefix(name, "syncloud-db-") || strings.HasPrefix(name, "syncloud-etcd-")
+}
+
+// RemoveVolumes deletes database member and etcd volumes (see removableVolume).
 func (r *Runner) RemoveVolumes(ctx context.Context, names []string) {
 	for _, v := range names {
-		if !strings.HasPrefix(v, "syncloud-db-") {
+		if !removableVolume(v) {
 			r.log.Warn("refusing to remove a volume that is not a database volume", "volume", v)
 			continue
 		}
@@ -322,6 +329,24 @@ func (r *Runner) RemoveVolumes(ctx context.Context, names []string) {
 			r.log.Warn("remove volume", "volume", v, "err", err)
 		}
 	}
+}
+
+// addVolumes reports the database and platform etcd volumes on the node, so
+// a recovery knows where data survived. When they cannot be listed, the
+// Hello says nothing about volumes rather than "none".
+func (r *Runner) addVolumes(ctx context.Context, h *agentv1.Hello) {
+	all, err := r.docker.VolumeNames(ctx)
+	if err != nil {
+		r.log.Warn("list volumes", "err", err)
+		return
+	}
+	h.ReportsVolumes = true
+	for _, v := range all {
+		if removableVolume(v) { // the data volumes the controller manages
+			h.Volumes = append(h.Volumes, v)
+		}
+	}
+	slices.Sort(h.Volumes)
 }
 
 // Snapshot reports every managed container, sent in Hello after (re)connecting.

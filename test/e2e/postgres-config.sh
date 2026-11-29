@@ -17,7 +17,7 @@ wait_mesh
 
 P=localhost:7070/api/v1
 DB=$P/databases/orders
-apie() { x sc-e2e-ctl curl -sS -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "$@"; } # body even on errors
+apie() { x $E2E-ctl curl -sS -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "$@"; } # body even on errors
 py() { python3 -c "import json,sys; d=json.load(sys.stdin); $1"; }
 wait_for() { # description, condition (shell)
   local d=$1; shift
@@ -31,7 +31,7 @@ show() { api "$DB/pg/query" -d "{\"sql\":\"SHOW $1\"}" | py 'print(d["results"][
 ext() { apie "$DB/pg/extensions" -d "{\"name\":\"$1\",\"action\":\"${2:-install}\"}"; }
 restarts() { api "$DB/events" | py 'print(len([e for e in d["items"] if e["kind"] == "restarted"]))'; }
 created() { # the creation time of every member container
-  for n in ctl w1 w2; do x sc-e2e-$n sh -c 'for c in $(docker ps -q --filter label=syncloud.database=orders); do docker inspect -f "{{.Name}} {{.Created}}" $c; done'; done | sort
+  for n in ctl w1 w2; do x $E2E-$n sh -c 'for c in $(docker ps -q --filter label=syncloud.database=orders); do docker inspect -f "{{.Name}} {{.Created}}" $c; done'; done | sort
 }
 put_spec() { # python that edits s (the spec)
   api -X PUT "$DB" -d "$(api "$DB" | py "import json; s = d['spec']; $1; print(json.dumps({'spec': s}))")"
@@ -102,7 +102,7 @@ echo "  ✓ synchronous replica, slots active; no member container was recreated
 
 echo "== CLI"
 PAT=$(api localhost:7070/api/v1/iam/tokens -d '{"name":"e2e"}' | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
-S="x -e SYNCLOUD_TOKEN=$PAT -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 sc-e2e-ctl /opt/sc/synctl"
+S="x -e SYNCLOUD_TOKEN=$PAT -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 $E2E-ctl /opt/sc/synctl"
 $S db settings orders --changed | grep -q 'max_locks_per_transaction' || fail "synctl db settings"
 $S db config set orders log_min_duration_statement=250ms | grep -q 'saved' || fail "synctl db config set"
 wait_for "log_min_duration_statement" '[ "$(show log_min_duration_statement)" = 250ms ]'

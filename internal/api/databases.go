@@ -117,6 +117,27 @@ func (s *Server) handleListDatabases(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
+// mayReadKept reports whether the caller may restore a deleted database's
+// backup: it holds the database's data, so it takes the right to read that
+// database's credentials, as restoring a living one does. It answers the
+// request when not.
+func (s *Server) mayReadKept(w http.ResponseWriter, r *http.Request, id string) bool {
+	k, err := s.store.KeptArchive(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, CodeNotFound, "no kept backup "+id)
+		return false
+	} else if err != nil {
+		s.internalError(w, "kept backup", err)
+		return false
+	}
+	res := databaseSRN(k.Project, k.Environment, k.Name)
+	if d := s.decide(r, "database:GetDatabaseCredentials", res); !d.Allowed {
+		s.denied(w, r, "database:GetDatabaseCredentials", res, d.Reason)
+		return false
+	}
+	return true
+}
+
 // handleCreateDatabase creates a standalone database, or one in the project
 // environment the body names. The action is checked on that exact resource.
 func (s *Server) handleCreateDatabase(w http.ResponseWriter, r *http.Request) {
@@ -133,13 +154,32 @@ func (s *Server) handleCreateDatabase(w http.ResponseWriter, r *http.Request) {
 		Network     dbs.Network `json:"network"`
 		// Restore creates a PostgreSQL cluster from another one's backups.
 		Restore *dbs.PgRestore `json:"restore"`
+		// Snapshot creates a Valkey database from a snapshot.
+		Snapshot *dbs.SnapshotRestore `json:"snapshot"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
-	cr := dbs.CreateRequest{Name: req.Name, Engine: req.Engine, Version: req.Version, Spec: req.Spec, Network: req.Network, Exists: s.dbPeerExists(r), Restore: req.Restore}
-	if req.Restore != nil && req.Restore.Archive == nil {
+	cr := dbs.CreateRequest{Name: req.Name, Engine: req.Engine, Version: req.Version, Spec: req.Spec, Network: req.Network, Exists: s.dbPeerExists(r), Restore: req.Restore, Snapshot: req.Snapshot}
+	if sn := req.Snapshot; sn != nil {
+		// A snapshot holds the source's data.
+		if sn.Kept != "" {
+			if !s.mayReadKept(w, r, sn.Kept) {
+				return
+			}
+		} else if src, err := s.store.DatabaseByName(r.Context(), sn.From); err == nil {
+			if d := s.decide(r, "database:GetDatabaseCredentials", dbSRN(src)); !d.Allowed {
+				s.denied(w, r, "database:GetDatabaseCredentials", dbSRN(src), d.Reason)
+				return
+			}
+		}
+	}
+	if req.Restore != nil && req.Restore.Kept != "" {
+		if !s.mayReadKept(w, r, req.Restore.Kept) {
+			return
+		}
+	} else if req.Restore != nil && req.Restore.Archive == nil {
 		// A restore copies the source's data and passwords: it takes the
 		// right to read the source's credentials.
 		src, err := s.store.DatabaseByName(r.Context(), req.Restore.From)

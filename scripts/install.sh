@@ -4,6 +4,7 @@
 #   curl -fsSL https://github.com/ridoysheikh/syncloud/releases/latest/download/install.sh | sudo bash
 #   sudo ./install.sh --from-dir ./bin            # use locally built binaries
 #   sudo ./install.sh --uninstall [--purge]
+#   sudo ./install.sh --restore --s3-endpoint URL --s3-bucket NAME --s3-access-key-id ID
 #
 # Options:
 #   --version V         release to install, e.g. 0.1.0 (default: the latest)
@@ -13,6 +14,28 @@
 #   --acme-email E      contact address for Let's Encrypt
 #   --skip-docker       do not install Docker if it is missing
 #   --force             continue when preflight checks fail
+#
+# Recover a lost cluster onto this server, from its backups in S3. The S3
+# secret and the recovery key are asked for; nothing else is needed.
+#   --restore               recover instead of a fresh install
+#   --s3-endpoint URL       the recovery storage
+#   --s3-bucket NAME
+#   --s3-access-key-id ID
+#   --s3-prefix FOLDER      only when the installer asks for it
+#   --s3-secret-key-file F  for unattended runs (or $SYNCLOUD_BACKUP_SECRET_ACCESS_KEY)
+#   --recovery-key-file F   for unattended runs (or $SYNCLOUD_RECOVERY_KEY)
+#   --restore-file FILE     start from a downloaded .synbak instead
+#   --drill                 rehearse: reads only, changes nothing outside
+#   --take-over             take over although the old controller is still active
+#   --yes                   don't ask to confirm
+#
+# Move a running cluster onto this server (start it on the old one first:
+# Settings → Move to a new server). The move token and the recovery key are
+# asked for.
+#   sudo ./install.sh --move-from https://old-dashboard
+#   --move-from URL         the old controller's dashboard
+#   --move-pin PIN          its certificate's key, while it is self-signed
+#   --move-token-file F     for unattended runs (or $SYNCLOUD_MOVE_TOKEN)
 set -euo pipefail
 
 # A GitHub repository (releases are its assets) or a mirror with the plain
@@ -29,6 +52,7 @@ ENV_FILE=/etc/syncloud/controller.env
 API=http://127.0.0.1:7070
 
 VERSION=latest FROM_DIR="" BASE_DOMAIN="" PUBLIC_IP="" ACME_EMAIL="" SKIP_DOCKER=0 FORCE=0 UNINSTALL=0 PURGE=0
+RESTORE=0 RECOVER_ARGS=() MOVE_FROM="" MOVE_ARGS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --version) VERSION="$2"; shift 2 ;;
@@ -40,10 +64,35 @@ while [ $# -gt 0 ]; do
     --force) FORCE=1; shift ;;
     --uninstall) UNINSTALL=1; shift ;;
     --purge) PURGE=1; shift ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    --restore) RESTORE=1; shift ;;
+    --s3-endpoint|--s3-bucket|--s3-prefix|--s3-access-key-id|--s3-secret-key-file|--recovery-key-file|--restore-file)
+      [ $# -ge 2 ] || { echo "$1 needs a value" >&2; exit 2; }
+      RECOVER_ARGS+=("$1" "$2"); shift 2 ;;
+    --drill|--take-over|--yes) RECOVER_ARGS+=("$1"); shift ;;
+    --move-from|--move-pin|--move-token-file)
+      [ $# -ge 2 ] || { echo "$1 needs a value" >&2; exit 2; }
+      [ "$1" = --move-from ] && MOVE_FROM="$2"
+      MOVE_ARGS+=("$1" "$2"); shift 2 ;;
+    -h|--help) sed -n '2,/^set -euo/{/^set -euo/!p}' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
+if [ -n "$MOVE_FROM" ]; then
+  # A move takes everything from the old controller.
+  [ "$RESTORE" -eq 0 ] || { echo "--move-from and --restore are different things: give one" >&2; exit 2; }
+  for a in ${RECOVER_ARGS[@]+"${RECOVER_ARGS[@]}"}; do
+    case "$a" in
+      --s3-*|--restore-file|--drill|--take-over) echo "$a is not used with --move-from" >&2; exit 2 ;;
+    esac
+  done
+  RESTORE=1
+  RECOVER_ARGS+=("${MOVE_ARGS[@]}")
+elif [ ${#MOVE_ARGS[@]} -gt 0 ]; then
+  echo "${MOVE_ARGS[0]} is only used with --move-from" >&2; exit 2
+fi
+if [ "$RESTORE" -eq 0 ] && [ ${#RECOVER_ARGS[@]} -gt 0 ]; then
+  echo "${RECOVER_ARGS[0]} is only used with --restore" >&2; exit 2
+fi
 
 bold() { printf '\033[1m%s\033[0m\n' "$*"; }
 ok()   { printf '  \033[32m✓\033[0m %s\n' "$*"; }
@@ -237,6 +286,14 @@ if [ -z "$PUBLIC_IP" ]; then
 fi
 [ -n "$PUBLIC_IP" ] || die "could not detect the public IP; pass --public-ip"
 mkdir -p /etc/syncloud "$DATA_DIR" && chmod 700 "$DATA_DIR"
+if [ "$RESTORE" -eq 1 ]; then
+  # Restores the controller's state and settings; it recovers the rest by
+  # itself once started. Questions are asked on the terminal, also when this
+  # script is piped in. A failure leaves no controller behind: run it again.
+  if [ -n "$MOVE_FROM" ]; then bold "Moving the cluster here"; else bold "Restoring from backup"; fi
+  "$BIN_DIR/syncloud-controller" recover --data-dir "$DATA_DIR" --env-file "$ENV_FILE" --agent-data-dir "$AGENT_DIR" --public-ip "$PUBLIC_IP" "${RECOVER_ARGS[@]}"
+  bold "Services"
+fi
 if [ ! -f "$ENV_FILE" ]; then
   cat > "$ENV_FILE" <<CONF
 # SynCloud controller settings (flags: syncloud-controller --help)
@@ -305,8 +362,11 @@ curl -fsS "$API/api/v1/system/status" >/dev/null || die "controller did not star
 ok "controller running"
 
 if [ ! -f "$AGENT_DIR/agent.json" ]; then
-  [ -f "$DATA_DIR/local-join.token" ] || die "missing $DATA_DIR/local-join.token"
-  "$BIN_DIR/syncloud-agent" join --controller "$API" --token-file "$DATA_DIR/local-join.token" --name ctl-0 --data-dir "$AGENT_DIR" >/dev/null
+  # A restored controller gives its old local node back with its own token.
+  token="$DATA_DIR/local-join.token"
+  [ "$RESTORE" -eq 1 ] && [ -f "$DATA_DIR/local-rejoin.token" ] && token="$DATA_DIR/local-rejoin.token"
+  [ -f "$token" ] || die "missing $token"
+  "$BIN_DIR/syncloud-agent" join --controller "$API" --token-file "$token" --name ctl-0 --data-dir "$AGENT_DIR" >/dev/null
   ok "local agent joined as ctl-0"
 fi
 systemctl enable --now syncloud-agent >/dev/null 2>&1
@@ -322,6 +382,26 @@ running=$(docker ps --filter label=syncloud.system=true --filter status=running 
 # ── 4. Output ───────────────────────────────────────────────────────────────
 domain=$(curl -fsS "$API/api/v1/system/status" | sed -n 's/.*"baseDomain":"\([^"]*\)".*/\1/p')
 echo
+if [ -n "$MOVE_FROM" ]; then
+  bold "The move is running"
+  echo "  This server copies the data and verifies it, then takes the cluster over."
+  echo "  Follow it on the old dashboard ($MOVE_FROM) under"
+  echo "  Settings → Move to a new server, where it can be cancelled until then."
+  echo "  Once it has switched, sign in as before at https://${domain:-$PUBLIC_IP}"
+  exit 0
+fi
+if [ "$RESTORE" -eq 1 ]; then
+  bold "SynCloud is restored; recovery is running"
+  echo "  Dashboard:     https://${domain:-$PUBLIC_IP}   (sign in as before)"
+  echo "  Progress:      Settings → Disaster recovery, or: synctl recovery"
+  echo
+  echo "  Databases, services, workers and DNS come back by themselves. The page"
+  echo "  lists anything that needs you, such as DNS records at a host SynCloud"
+  echo "  does not manage."
+  echo "  Certificates are being requested; the first visit may show a"
+  echo "  self-signed certificate for a minute. Check: syncloud-controller doctor"
+  exit 0
+fi
 bold "SynCloud is installed"
 echo "  Dashboard:     https://${domain:-$PUBLIC_IP}"
 if [ -f "$DATA_DIR/setup-token" ]; then

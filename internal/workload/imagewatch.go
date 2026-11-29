@@ -148,6 +148,9 @@ func (m *Manager) RunImageWatch(ctx context.Context) {
 }
 
 func (m *Manager) checkImages(ctx context.Context) {
+	if m.Hold != nil && m.Hold("imagewatch") {
+		return
+	}
 	watches, err := m.st.AutoDeployWatches(ctx)
 	if err != nil {
 		m.log.Warn("list image watches", "err", err)

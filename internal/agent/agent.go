@@ -53,6 +53,8 @@ type State struct {
 	// Gateways are the controller's addresses for the gateway, in order
 	// (Traefik first); sent on join and on every connect.
 	Gateways []Endpoint `json:"gateways,omitempty"`
+	// Follow finds the controller again if it moves (a recovery).
+	Follow *Follow `json:"follow,omitempty"`
 }
 
 // Join registers this machine with the controller using a join token. The
@@ -225,6 +227,7 @@ func RunWith(ctx context.Context, dataDir string, d *docker.Client, log *slog.Lo
 	eps := st.endpoints()
 	log.Info("agent starting", "node", st.Name, "gateway", eps[0].Address, "version", version.Version)
 	idx, round := 0, 0
+	var followed time.Time // when the controller's address was last looked up
 	for {
 		e := eps[idx]
 		gw, err := clientFor(e)
@@ -248,6 +251,12 @@ func RunWith(ctx context.Context, dataDir string, d *docker.Client, log *slog.Lo
 		} else if idx = (idx + 1) % len(eps); idx == 0 {
 			delay = backoff(round)
 			round++
+		}
+		if followDue(round, followed, time.Now()) {
+			followed = time.Now()
+			if a.follow(ctx) {
+				round = 0
+			}
 		}
 		if now := a.endpoints(); !slices.Equal(now, eps) {
 			eps, idx = now, 0 // the controller sent a new list
@@ -292,7 +301,7 @@ func (a *agentLink) session(ctx context.Context, gw agentv1.AgentGatewayServiceC
 	if err != nil {
 		return false, err
 	}
-	err = stream.Send(&agentv1.ConnectRequest{Msg: &agentv1.ConnectRequest_Hello{Hello: &agentv1.Hello{
+	hello := &agentv1.Hello{
 		AgentVersion: version.Version,
 		Info: &agentv1.NodeInfo{
 			Hostname: info.Hostname, Os: info.OS, Kernel: info.Kernel, Arch: info.Arch,
@@ -301,7 +310,9 @@ func (a *agentLink) session(ctx context.Context, gw agentv1.AgentGatewayServiceC
 			WireguardPublicKey: a.net.PublicKey(), AdvertiseAddress: a.advertise,
 		},
 		Tasks: runner.Snapshot(ctx),
-	}}})
+	}
+	runner.addVolumes(ctx, hello)
+	err = stream.Send(&agentv1.ConnectRequest{Msg: &agentv1.ConnectRequest_Hello{Hello: hello}})
 	if errors.Is(err, io.EOF) {
 		// The server ended the stream (e.g. rejected this node); Recv returns the real status.
 		_, err = stream.Recv()
@@ -365,6 +376,8 @@ func (a *agentLink) session(ctx context.Context, gw agentv1.AgentGatewayServiceC
 				a.upgrade.chunk(m.UpgradeAgent)
 			case *agentv1.ConnectResponse_DockerRequest:
 				go a.dockerRequest(ctx, m.DockerRequest)
+			case *agentv1.ConnectResponse_FollowAddress:
+				a.setFollow(m.FollowAddress)
 			}
 		}
 	}()

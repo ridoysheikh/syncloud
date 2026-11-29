@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ridoysheikh/syncloud/internal/backup"
 	"log/slog"
 	"strings"
 	"time"
@@ -131,13 +132,18 @@ type RunView struct {
 }
 
 type Manager struct {
-	st    *store.Store
-	gw    *agentgw.Gateway
-	wl    *workload.Manager
-	nodes *nodes.Registry
-	bus   *events.Bus
-	log   *slog.Logger
-	now   func() time.Time
+	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// may be nil.
+	Hold func(kind string) bool
+	// ServiceHeld reports whether a recovery holds a service, and why.
+	ServiceHeld func(ctx context.Context, serviceID string) (string, bool)
+	st          *store.Store
+	gw          *agentgw.Gateway
+	wl          *workload.Manager
+	nodes       *nodes.Registry
+	bus         *events.Bus
+	log         *slog.Logger
+	now         func() time.Time
 
 	// AdmitCount checks a quota before a new job is stored (§7.2).
 	AdmitCount func(ctx context.Context, envID, what string) error
@@ -174,6 +180,26 @@ func NewManager(st *store.Store, gw *agentgw.Gateway, wl *workload.Manager, reg 
 
 func (m *Manager) Hooks() agentgw.Hooks {
 	return agentgw.Hooks{OnTaskStatus: m.onTaskStatus, OnConnect: m.onConnect}
+}
+
+// held reports why a run may not start during a recovery. Builds and their
+// checks go on (they bring missing images back) except in a drill; a
+// service's runs wait for the service; other jobs for the end.
+func (m *Manager) held(ctx context.Context, t runTarget, trigger string) error {
+	hold := func(kind string) bool { return m.Hold != nil && m.Hold(kind) }
+	switch {
+	case trigger == TriggerBuild || trigger == TriggerCheck:
+		if hold("builds") {
+			return backup.ErrRecovering
+		}
+	case t.service != nil && m.ServiceHeld != nil:
+		if reason, held := m.ServiceHeld(ctx, t.service.ID); held {
+			return fmt.Errorf("%w: %s", backup.ErrRecovering, reason)
+		}
+	case hold("jobs"):
+		return backup.ErrRecovering
+	}
+	return nil
 }
 
 // ── starting runs ───────────────────────────────────────────────────────────
@@ -241,6 +267,9 @@ func (m *Manager) target(ctx context.Context, env store.Environment, project, en
 
 // start creates a run and sends it to a node.
 func (m *Manager) start(ctx context.Context, t runTarget, trigger string, attempt int, depID string) (store.JobRun, error) {
+	if err := m.held(ctx, t, trigger); err != nil {
+		return store.JobRun{}, err
+	}
 	now := m.now().UTC().Truncate(time.Second)
 	run := store.JobRun{
 		ID: auth.NewID(RunPrefix), JobID: t.jobID, EnvironmentID: t.envID, Revision: t.revision, Trigger: trigger, Attempt: attempt,

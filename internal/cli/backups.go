@@ -42,6 +42,7 @@ func (a *app) backupsCmd() *cobra.Command {
 	f.StringVar(&in.SecretAccessKey, "secret-access-key", "", "S3 secret (or $SYNCLOUD_BACKUP_SECRET_ACCESS_KEY; empty keeps the stored one)")
 	f.IntVar(&in.IntervalMinutes, "interval", 0, "minutes between backups (default 60)")
 	f.IntVar(&in.Retain, "retain", 0, "backups to keep (default 48)")
+	f.IntVar(&in.RetainDays, "retain-days", 0, "also keep the newest backup of each of the last N days (default 30; -1 none)")
 
 	cfg.AddCommand(
 		&cobra.Command{

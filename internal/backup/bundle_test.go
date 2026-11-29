@@ -50,7 +50,7 @@ func TestBundleRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	slices.Sort(names)
-	if !slices.Equal(names, []string{"ca.key", "registry/registry-token.crt", "syncloud.db"}) {
+	if !slices.Equal(names, []string{"ca.key", MetaFile, "registry/registry-token.crt", "syncloud.db"}) {
 		t.Fatalf("files: %v", names)
 	}
 	if fi, _ := os.Stat(filepath.Join(dst, "registry", "registry-token.crt")); fi.Mode().Perm() != 0o644 {
@@ -218,7 +218,7 @@ func TestTransientFilesSkipped(t *testing.T) {
 		t.Fatal(err)
 	}
 	slices.Sort(names)
-	if !slices.Equal(names, []string{"ca.key", "syncloud.db"}) {
+	if !slices.Equal(names, []string{"ca.key", MetaFile, "syncloud.db"}) {
 		t.Fatalf("files: %v", names)
 	}
 }

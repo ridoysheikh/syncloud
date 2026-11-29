@@ -24,6 +24,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/minio/minio-go/v7"
+
+	"github.com/ridoysheikh/syncloud/internal/backup"
 	"github.com/ridoysheikh/syncloud/internal/domain"
 	"github.com/ridoysheikh/syncloud/internal/execrelay"
 	"github.com/ridoysheikh/syncloud/internal/gitconn"
@@ -49,6 +52,8 @@ type state struct {
 	SecretKey     string `json:"secretKey"`
 	InternalToken string `json:"internalToken"`
 	AdminPassword string `json:"adminPassword"`
+	// DumpKey encrypts the dumps in the recovery storage (hex, 32 bytes).
+	DumpKey string `json:"dumpKey,omitempty"`
 }
 
 // Status is the server as the API shows it.
@@ -63,9 +68,20 @@ type Status struct {
 }
 
 type Manager struct {
-	st  *store.Store
-	box *secrets.Box
-	log *slog.Logger
+	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// may be nil.
+	Hold func(kind string) bool
+	// DumpHeld holds back dumps until a recovery has loaded the server.
+	DumpHeld func() bool
+	// Frozen reports whether a move is copying the server: it then takes
+	// nothing from outside (Phase 29d); may be nil.
+	Frozen func() bool
+	// Standby holds back every write outside the cluster while this
+	// controller does not own it (Phase 29c); may be nil.
+	Standby func() (string, bool)
+	st      *store.Store
+	box     *secrets.Box
+	log     *slog.Logger
 	// Conns, Exec and Sys are set before Run.
 	Conns *gitconn.Manager
 	Exec  *execrelay.Relay
@@ -81,13 +97,29 @@ type Manager struct {
 	// e.g. once ACME issued real ones).
 	CADir    string
 	TrustPEM func() string
+	// Storage is the recovery storage the dumps go to; S3 reaches an S3
+	// connection; OnKey runs when the dump key is made (Phase 29b).
+	Storage func() (backup.Storage, bool)
+	S3      func(ctx context.Context, endpointID string) (*minio.Client, error)
+	OnKey   func()
+	// WorkDir is where a dump is prepared while it is loaded ("": the
+	// system's temporary folder).
+	WorkDir string
+	// openFn and feedFn run commands in the server (tests).
+	openFn execOpen
+	feedFn execFeed
 
-	mu      sync.Mutex
-	s       state
-	ready   bool
-	problem string
-	kick    chan struct{}
-	http    *http.Client
+	mu        sync.Mutex
+	s         state
+	ready     bool
+	problem   string
+	dumping   sync.Mutex
+	dumpAt    time.Time
+	dumpIn    backup.Storage // where the dump at dumpAt is
+	dumpTried time.Time
+	dumpErr   error
+	kick      chan struct{}
+	http      *http.Client
 }
 
 func New(st *store.Store, box *secrets.Box, endpoints func() domain.Endpoints, log *slog.Logger) *Manager {
@@ -149,6 +181,17 @@ func (m *Manager) Host() string {
 	return ""
 }
 
+func (m *Manager) frozen() bool { return m.Frozen != nil && m.Frozen() }
+
+// PublicHost is the name the server is reached at from outside ("" while a
+// move copies it).
+func (m *Manager) PublicHost() string {
+	if m.frozen() {
+		return ""
+	}
+	return m.Host()
+}
+
 // Config is the system task configuration (nil when off).
 func (m *Manager) Config() *system.GitServerConfig {
 	m.mu.Lock()
@@ -157,7 +200,7 @@ func (m *Manager) Config() *system.GitServerConfig {
 	if !s.Enabled {
 		return nil
 	}
-	return &system.GitServerConfig{RootURL: m.RootURL(), SecretKey: s.SecretKey, InternalToken: s.InternalToken, CADir: m.syncCA()}
+	return &system.GitServerConfig{RootURL: m.RootURL(), SecretKey: s.SecretKey, InternalToken: s.InternalToken, CADir: m.syncCA(), Frozen: m.frozen()}
 }
 
 func randomHex(n int) string {
@@ -273,6 +316,9 @@ func (m *Manager) Run(ctx context.Context) {
 		if on {
 			m.syncCA() // certificates change when ACME issues or renews
 		}
+		if on && ready && !m.frozen() { // a move takes its own dump
+			m.dumpTick(ctx)
+		}
 		if on && !ready {
 			err := m.provision(ctx)
 			m.mu.Lock()
@@ -296,6 +342,13 @@ func (m *Manager) Run(ctx context.Context) {
 			m.mu.Unlock()
 		}
 	}
+}
+
+// Answering reports whether the server answers now.
+func (m *Manager) Answering(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	return m.get(ctx, "/api/v1/version") == nil
 }
 
 // provision creates the administrator and the "git" connection once the

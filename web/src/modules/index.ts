@@ -63,6 +63,9 @@ import { EmailPage } from "./settings/EmailPage";
 import { PlatformPage } from "./settings/PlatformPage";
 import { DomainsPage } from "./settings/DomainsPage";
 import { BackupsPage } from "./settings/BackupsPage";
+import { ProtectionPage } from "./settings/ProtectionPage";
+import { RecoveryPage } from "./settings/RecoveryPage";
+import { MovePage } from "./settings/MovePage";
 import { UpdatesPage } from "./settings/UpdatesPage";
 import {
   BucketPage,
@@ -630,6 +633,9 @@ export const modules: DashboardModule[] = [
       },
       { path: "/settings/domains", label: "Domains", component: DomainsPage },
       { path: "/settings/backups", label: "Backups", component: BackupsPage },
+      { path: "/settings/disaster-recovery", label: "Disaster recovery", component: ProtectionPage },
+      { path: "/settings/recovery", label: "Recovery", component: RecoveryPage },
+      { path: "/settings/move", label: "Move to a new server", component: MovePage },
       { path: "/settings/updates", label: "Updates", component: UpdatesPage },
     ],
   },

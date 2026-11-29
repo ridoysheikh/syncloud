@@ -153,6 +153,19 @@ export function DatabasePage() {
         }
         actions={<FailoverButton d={d} path={path} />}
       />
+      {d.health === "data-missing" && (
+        <Alert>
+          This database has lost its data. SynCloud will not start it empty.
+          Restore it into a new database from{" "}
+          <Link
+            to={`/databases/${encodeURIComponent(d.name)}/restore` as string}
+            className="underline"
+          >
+            its backups
+          </Link>
+          .
+        </Alert>
+      )}
       {d.status && <Alert tone="warn">{d.status}</Alert>}
       {d.sameNode && (
         <Alert tone="info">

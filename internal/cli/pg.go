@@ -939,6 +939,9 @@ func pgCommands(a *app) []*cobra.Command {
 			}
 			if bc.off {
 				delete(pg, "backup")
+				// Said outright: a database with no backups yet would
+				// otherwise be given the default ones later.
+				pg["backupOff"] = true
 			} else {
 				b, _ := pg["backup"].(map[string]any)
 				if b == nil {

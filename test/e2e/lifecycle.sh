@@ -10,7 +10,7 @@ WITH_METRICS=1
 CTL_FLAGS="--system-tasks=true --registry-pull-host 127.0.0.1:5000"
 trap cleanup EXIT
 setup_cluster
-for t in registry traefik vlogs vmetrics; do x sc-e2e-ctl docker load -q -i /opt/sc/$t.tar >/dev/null; done
+for t in registry traefik vlogs vmetrics; do x $E2E-ctl docker load -q -i /opt/sc/$t.tar >/dev/null; done
 wait_mesh
 for _ in $(seq 1 60); do
   [ "$(api localhost:7070/api/v1/system/tasks | grep -o '"state":"running"' | wc -l)" -ge 4 ] && break; sleep 2
@@ -21,9 +21,9 @@ echo "  ✓ system tasks running (registry, Traefik, VictoriaMetrics, VictoriaLo
 echo "== push"
 key=$(api localhost:7070/api/v1/iam/access-keys -d '{"description":"e2e"}')
 KID=$(echo "$key" | grep -o '"id":"SYNAK[A-Z0-9]*"' | cut -d'"' -f4); KSEC=$(echo "$key" | grep -o '"secretAccessKey":"[^"]*"' | cut -d'"' -f4)
-x sc-e2e-ctl sh -c "echo '$KSEC' | docker login 127.0.0.1:5000 -u '$KID' --password-stdin" >/dev/null 2>&1 || fail "docker login failed"
+x $E2E-ctl sh -c "echo '$KSEC' | docker login 127.0.0.1:5000 -u '$KID' --password-stdin" >/dev/null 2>&1 || fail "docker login failed"
 push() { # push TAG CONTENT: a distinct image per content
-  x sc-e2e-ctl sh -c "printf 'FROM busybox:1.37\nRUN echo $2 > /v\n' | docker build -q -t 127.0.0.1:5000/shop/web:$1 - >/dev/null && docker push -q 127.0.0.1:5000/shop/web:$1 >/dev/null" || fail "push $1"
+  x $E2E-ctl sh -c "printf 'FROM busybox:1.37\nRUN echo $2 > /v\n' | docker build -q -t 127.0.0.1:5000/shop/web:$1 - >/dev/null && docker push -q 127.0.0.1:5000/shop/web:$1 >/dev/null" || fail "push $1"
 }
 for i in 1 2 3 4; do push v$i v$i; sleep 1; done
 push dev dev-old
@@ -59,7 +59,7 @@ echo "  ✓ policy saved; invalid rules refused"
 
 echo "== cleanup"
 PAT=$(api localhost:7070/api/v1/iam/tokens -d '{"name":"e2e"}' | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
-out=$(x -e SYNCLOUD_TOKEN="$PAT" sc-e2e-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070 registry gc run --wait -o json 2>&1) || { echo "$out"; x sc-e2e-ctl tail -20 /var/log/controller.log; fail "cleanup failed"; }
+out=$(x -e SYNCLOUD_TOKEN="$PAT" $E2E-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070 registry gc run --wait -o json 2>&1) || { echo "$out"; x $E2E-ctl tail -20 /var/log/controller.log; fail "cleanup failed"; }
 echo "$out" | grep -q '"expired": 1' || fail "want 1 expired image: $out"
 reclaimed=$(echo "$out" | grep -o '"reclaimedBytes": [0-9]*' | grep -o '[0-9]*$')
 [ "${reclaimed:-0}" -gt 0 ] || fail "nothing reclaimed: $out"

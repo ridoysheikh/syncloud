@@ -1,4 +1,4 @@
-.PHONY: all build controller agent synctl web proto test vet fmt dev dev-controller dev-agent dev-web clean release e2e postgres-image
+.PHONY: all build controller agent synctl web proto test vet fmt dev dev-controller dev-agent dev-web clean release check e2e e2e-quick postgres-image
 
 # The version without the tag's "v" (v0.1.0 → 0.1.0).
 VERSION ?= $(patsubst v%,%,$(shell git describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev))
@@ -81,28 +81,21 @@ endif
 	cd dist && sha256sum * > SHA256SUMS
 	@echo "== dist/"; ls -lh dist
 
-## e2e: multi-node tests in Docker-in-Docker containers (needs Docker, privileged containers)
+## check: the quick checks (about half a minute): Go tests and vet, web types
+check:
+	go test ./...
+	go vet ./...
+	cd web && pnpm run typecheck
+
+## e2e-quick: the end-to-end suites for what changed, side by side
+e2e-quick:
+	test/e2e/run.sh
+
+## e2e: the release set of multi-node tests in Docker-in-Docker containers
+##   (needs privileged containers), side by side (make e2e JOBS=3)
+JOBS ?= 2
 e2e:
-	test/e2e/mesh.sh
-	test/e2e/services.sh
-	test/e2e/deploy.sh
-	test/e2e/registry.sh
-	test/e2e/lifecycle.sh
-	test/e2e/builds.sh
-	test/e2e/metrics.sh
-	test/e2e/traffic.sh
-	test/e2e/autoscale.sh
-	test/e2e/alerts.sh
-	test/e2e/secgroups.sh
-	test/e2e/routing.sh
-	test/e2e/iam.sh
-	test/e2e/pools.sh
-	test/e2e/upgrade.sh
-	test/e2e/storage.sh
-	test/e2e/integrations.sh
-	test/e2e/gitserver.sh
-	test/e2e/restore.sh
-	test/e2e/chaos.sh
+	test/e2e/run.sh -j $(JOBS) release
 
 ## proto: regenerate gRPC code (tools are installed into .tools/ on first use)
 proto: .tools/buf .tools/protoc-gen-go .tools/protoc-gen-go-grpc

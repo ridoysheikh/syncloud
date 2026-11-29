@@ -116,6 +116,9 @@ type Config struct {
 	RegistryCopy *RegistryCopy
 	// TraefikSettings adds the global static Traefik flags (§5.7).
 	TraefikSettings traefik.Settings
+	// Drill: a recovery rehearsal. The registry takes no writes and the Git
+	// server sends nothing outside.
+	Drill bool
 	// GitServer runs the built-in Forgejo when set.
 	GitServer *GitServerConfig
 }
@@ -147,6 +150,9 @@ type GitServerConfig struct {
 	// CADir holds the cluster's self-signed certificates (private networks)
 	// for Forgejo to trust, so its webhooks reach the dashboard ("" = none).
 	CADir string
+	// Frozen: a move is copying the server. The changed settings make the
+	// container anew, which ends pushes under way.
+	Frozen bool
 }
 
 // Component describes one system task for the dashboard.
@@ -297,6 +303,10 @@ func registryTask(c Config, id, name, addr, debugAddr string, s3 *RegistryS3) *a
 			env["REGISTRY_STORAGE_S3_ROOTDIRECTORY"] = "/" + s3.Prefix
 		}
 	}
+	if c.Drill {
+		env["REGISTRY_STORAGE_MAINTENANCE_READONLY"] = `{"enabled": true}`
+		env["REGISTRY_STORAGE_MAINTENANCE_UPLOADPURGING"] = `{"enabled": false}`
+	}
 	return &agentv1.TaskSpec{
 		TaskId: id, Name: name, Image: ImageRegistry, Env: env,
 		Mounts: []*agentv1.Mount{
@@ -364,6 +374,14 @@ func gitServerSpec(c Config) *agentv1.TaskSpec {
 		},
 		Mounts:      []*agentv1.Mount{{Type: agentv1.Mount_TYPE_VOLUME, Source: "syncloud-git", Target: "/var/lib/gitea"}},
 		NetworkMode: "host", System: true,
+	}
+	if c.Drill {
+		// No mirror pushes and no webhooks to the outside.
+		spec.Env["GITEA__mirror__ENABLED"] = "false"
+		spec.Env["GITEA__webhook__ALLOWED_HOST_LIST"] = "loopback"
+	}
+	if g.Frozen {
+		spec.Env["SYNCLOUD_FROZEN"] = "1"
 	}
 	if g.CADir != "" {
 		// Go reads every PEM file in SSL_CERT_DIR (system roots stay trusted).

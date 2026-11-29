@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ridoysheikh/syncloud/internal/auth"
+	"github.com/ridoysheikh/syncloud/internal/backup"
 	"github.com/ridoysheikh/syncloud/internal/branding"
 	"github.com/ridoysheikh/syncloud/internal/secrets"
 	"github.com/ridoysheikh/syncloud/internal/store"
@@ -68,6 +69,24 @@ type setupRequest struct {
 	WorkspaceName string `json:"workspaceName"`
 	Title         string `json:"title"`
 	Logo          string `json:"logo"` // data URL or base64
+	// Recovery is where the controller backs up, and with it every other
+	// kind of data (Phase 29b); nil sets it up later.
+	Recovery *setupRecovery `json:"recovery"`
+}
+
+type setupRecovery struct {
+	URL             string `json:"url"`
+	Region          string `json:"region"`
+	AccessKeyID     string `json:"accessKeyId"`
+	SecretAccessKey string `json:"secretAccessKey"`
+	PathStyle       bool   `json:"pathStyle"`
+	Bucket          string `json:"bucket"`
+	Prefix          string `json:"prefix"`
+}
+
+func (r *setupRecovery) config() backup.Config {
+	return backup.Config{Endpoint: r.URL, Region: r.Region, AccessKeyID: r.AccessKeyID, SecretAccessKey: r.SecretAccessKey,
+		PathStyle: r.PathStyle, Bucket: r.Bucket, Prefix: r.Prefix}
 }
 
 // handleSetup exchanges the one-time setup token for the root account (§5.0, §7.1)
@@ -105,6 +124,17 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	} else if ok && !auth.TokenMatches(secrets.RecoveryKeySuffix(req.RecoveryKeySuffix), want) {
 		writeError(w, http.StatusBadRequest, CodeBadRequest, "the last 6 characters of the recovery key do not match; it was printed with the setup token")
 		return
+	}
+	// The recovery storage is checked before the account exists too.
+	if req.Recovery != nil {
+		if s.backups == nil {
+			writeError(w, http.StatusBadRequest, CodeBadRequest, "backups are not available")
+			return
+		}
+		if err := s.backups.Check(r.Context(), req.Recovery.config()); err != nil {
+			writeError(w, http.StatusBadRequest, CodeBadRequest, "recovery storage: "+err.Error())
+			return
+		}
 	}
 	// Branding is checked before the account exists, so a bad logo never
 	// leaves setup half done.
@@ -147,6 +177,15 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.audit(r, u.ID, "setup:CreateRoot", "srn:syncloud:user/"+u.ID, nil)
+	if req.Recovery != nil {
+		// Checked above; a failure now (the storage went away) leaves
+		// backups off, which the dashboard warns about.
+		if err := s.backups.SetConfig(r.Context(), req.Recovery.config()); err != nil {
+			s.log.Warn("setup: recovery storage", "err", err)
+		} else {
+			s.audit(r, u.ID, "backups:SetConfig", "srn:syncloud:backup/config", map[string]any{"setup": true})
+		}
+	}
 	s.log.Info("setup completed", "user", u.Email)
 	if s.onSetup != nil {
 		s.onSetup()

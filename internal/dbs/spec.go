@@ -166,6 +166,11 @@ type State struct {
 	LimitMiB int `json:"limitMiB"`
 	// Bootstrapped: the PostgreSQL app user and database exist.
 	Bootstrapped bool `json:"bootstrapped,omitempty"`
+	// Initialized: a PostgreSQL primary has run at least once (Phase 29a).
+	Initialized bool `json:"initialized,omitempty"`
+	// SystemID is the cluster's PostgreSQL system identifier, recorded when
+	// first seen: a primary with another one is not this database's data.
+	SystemID string `json:"systemId,omitempty"`
 	// Restore: a PostgreSQL cluster created from another one's archive.
 	Restore *RestoreState `json:"restore,omitempty"`
 	// Database overrides the app database's name (a restored cluster
@@ -189,6 +194,11 @@ type Secrets struct {
 	// RestoreWalgKey reads the source's archive of a restored cluster.
 	WalgKey        string `json:"walgKey,omitempty"`
 	RestoreWalgKey string `json:"restoreWalgKey,omitempty"`
+	// SnapshotKey encrypts a Valkey database's snapshots (hex, 32 bytes;
+	// made on the first snapshot).
+	SnapshotKey string `json:"snapshotKey,omitempty"`
+	// RestoreSnapshotKey opens the snapshot a database is created from.
+	RestoreSnapshotKey string `json:"restoreSnapshotKey,omitempty"`
 }
 
 func parseSpec(raw string) (Spec, error) {

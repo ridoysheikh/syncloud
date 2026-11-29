@@ -52,7 +52,11 @@ func EtcdHost(ord int) string { return etcdName(ord) + "." + etcdZone }
 
 func etcdPeerURL(ord int) string { return fmt.Sprintf("http://%s:%d", EtcdHost(ord), etcdPeerPort) }
 
-func etcdVolume(ord int) string { return "syncloud-etcd-" + etcdName(ord) }
+// etcdVolumePrefix starts every etcd member's volume name (the agent only
+// deletes volumes with this prefix or a database's).
+const etcdVolumePrefix = "syncloud-etcd-"
+
+func etcdVolume(ord int) string { return etcdVolumePrefix + etcdName(ord) }
 
 // etcdTaskSpec runs one etcd member from the PostgreSQL image.
 func etcdTaskSpec(image string, mb store.EtcdMember, dns, search []string) *agentv1.TaskSpec {
@@ -400,6 +404,15 @@ func (m *Manager) etcdVolumeFree(ctx context.Context, nodeID, vol string) bool {
 	return !slices.ContainsFunc(ms, func(x store.EtcdMember) bool { return x.NodeID == nodeID && etcdVolume(x.Ordinal) == vol })
 }
 
+// orphanVolumes is what may be deleted for a recorded orphan on a node: its
+// volume, unless it is an etcd volume a current member uses again.
+func (m *Manager) orphanVolumes(ctx context.Context, nodeID string, o store.DatabaseOrphan) []string {
+	if strings.HasPrefix(o.Volume, etcdVolumePrefix) && !m.etcdVolumeFree(ctx, nodeID, o.Volume) {
+		return nil
+	}
+	return []string{o.Volume}
+}
+
 // etcdNote logs why etcd cannot grow, once per reason.
 func (m *Manager) etcdNote(why string) {
 	m.mu.Lock()
@@ -546,6 +559,7 @@ func (m *Manager) etcdCall(ctx context.Context, path string, body, out any) erro
 	}
 	authOn, _, _ := m.st.GetSetting(ctx, etcdAuthKey)
 	last := errors.New("no etcd member is running")
+	off := 0 // members that answer with authentication off
 	for _, mb := range members {
 		if mb.IP == "" || mb.State != store.TaskRunning {
 			continue
@@ -565,6 +579,9 @@ func (m *Manager) etcdCall(ctx context.Context, path string, body, out any) erro
 				Token string `json:"token"`
 			}
 			if last = etcdPost(ctx, base+"auth/authenticate", "", map[string]string{"name": "root", "password": pw}, &a); last != nil {
+				if strings.Contains(last.Error(), etcdAuthOff) {
+					off++
+				}
 				continue
 			}
 			token = a.Token
@@ -573,7 +590,33 @@ func (m *Manager) etcdCall(ctx context.Context, path string, body, out any) erro
 			return nil
 		}
 	}
+	// Only when every member says authentication is off did etcd lose its
+	// data. One of several saying so can be a stray started on an empty disk:
+	// following it would remove the real members and their data.
+	if off > 0 && off == len(members) {
+		if err := m.etcdForgetAuth(ctx); err != nil {
+			return err
+		}
+		return m.etcdCall(ctx, path, body, out)
+	}
 	return last
+}
+
+// etcdAuthOff is etcd's answer to a sign-in while authentication is off.
+const etcdAuthOff = "authentication is not enabled"
+
+// etcdForgetAuth handles an etcd that lost its data (a wiped server, a
+// restored controller): it knows no users and has authentication off. The
+// next ticks turn it on and create the users again.
+func (m *Manager) etcdForgetAuth(ctx context.Context) error {
+	m.log.Warn("the platform etcd has authentication off; its data was lost, setting it up again")
+	if err := m.st.DeleteSetting(ctx, etcdAuthKey); err != nil {
+		return fmt.Errorf("forget etcd authentication: %w", err)
+	}
+	m.mu.Lock()
+	clear(m.etcdUsers)
+	m.mu.Unlock()
+	return nil
 }
 
 func etcdPost(ctx context.Context, url, token string, body, out any) error {

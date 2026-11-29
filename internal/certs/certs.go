@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"github.com/ridoysheikh/syncloud/internal/backup"
 	"log/slog"
 	"math/big"
 	"net/http"
@@ -109,12 +110,15 @@ type entry struct {
 type issueFunc func(ctx context.Context, host string) (certPEM, keyPEM []byte, notAfter time.Time, err error)
 
 type Manager struct {
-	st  *store.Store
-	box *secrets.Box
-	bus *events.Bus
-	log *slog.Logger
-	cfg Config
-	now func() time.Time
+	// Standby holds back every write outside the cluster while this
+	// controller does not own it (Phase 29c); may be nil.
+	Standby func() (string, bool)
+	st      *store.Store
+	box     *secrets.Box
+	bus     *events.Bus
+	log     *slog.Logger
+	cfg     Config
+	now     func() time.Time
 
 	mu    sync.Mutex
 	hosts []string
@@ -195,6 +199,9 @@ var ErrUnknownHost = errors.New("no certificate is managed for this host")
 
 // Renew clears any backoff for host and retries ACME now.
 func (m *Manager) Renew(ctx context.Context, host string) error {
+	if err := backup.StandbyError(m.Standby); err != nil {
+		return err
+	}
 	m.mu.Lock()
 	e, ok := m.cache[host]
 	if ok && e.rec.Managed {
@@ -243,7 +250,9 @@ func (m *Manager) Reconcile(ctx context.Context) {
 		}
 		m.reconcileHost(ctx, h)
 	}
-	m.reconcileManaged(ctx)
+	if backup.StandbyError(m.Standby) == nil {
+		m.reconcileManaged(ctx)
+	}
 }
 
 func (m *Manager) reconcileHost(ctx context.Context, host string) {
@@ -285,8 +294,8 @@ func (m *Manager) reconcileHost(ctx context.Context, host string) {
 		e = &entry{rec: store.Certificate{Host: host, Issuer: IssuerSelfSigned, CertPEM: string(certPEM), NotAfter: notAfter, Status: status}, keyPEM: string(keyPEM)}
 		m.save(ctx, e)
 	}
-	if !m.cfg.ACME {
-		return
+	if !m.cfg.ACME || backup.StandbyError(m.Standby) != nil {
+		return // on standby no certificate is ordered
 	}
 	if e.rec.Issuer == IssuerACME && e.rec.NotAfter.Sub(now) > m.cfg.RenewBefore {
 		return

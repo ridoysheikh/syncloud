@@ -43,6 +43,13 @@ type NetworkReady func(nodeID string) bool
 
 // Manager owns the reconciler (§5.2) and scheduler (§5.3).
 type Manager struct {
+	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// may be nil.
+	Hold func(kind string) bool
+	// ServiceHeld reports whether a recovery holds a service, and why.
+	ServiceHeld func(ctx context.Context, serviceID string) (string, bool)
+	// Paused reports whether a move stops a service's tasks; may be nil.
+	Paused   func(serviceID string) bool
 	st       *store.Store
 	gw       *agentgw.Gateway
 	nodes    *nodes.Registry
@@ -248,6 +255,13 @@ func live(t store.Task) bool {
 	return false
 }
 
+func (m *Manager) held(ctx context.Context, serviceID string) (string, bool) {
+	if m.ServiceHeld == nil {
+		return "", false
+	}
+	return m.ServiceHeld(ctx, serviceID)
+}
+
 // reconcile drives one service towards its desired state (§5.2).
 func (m *Manager) reconcile(ctx context.Context, serviceID string) {
 	sv, err := m.st.ServiceByID(ctx, serviceID)
@@ -255,6 +269,15 @@ func (m *Manager) reconcile(ctx context.Context, serviceID string) {
 		return
 	} else if err != nil {
 		m.log.Error("load service", "service", serviceID, "err", err)
+		return
+	}
+	if reason, held := m.held(ctx, sv.ID); held {
+		// Nothing is started or stopped; running tasks keep running.
+		if status := "held by the recovery: " + reason; status != sv.Status {
+			if err := m.st.SetServiceStatus(ctx, sv.ID, status); err != nil {
+				m.log.Warn("service status", "service", sv.ID, "err", err)
+			}
+		}
 		return
 	}
 	spec, err := m.SpecFor(ctx, sv.ID, sv.Revision)
@@ -341,6 +364,9 @@ func (m *Manager) reconcile(ctx context.Context, serviceID string) {
 		}
 	}
 	desired := sv.DesiredCount
+	if m.Paused != nil && m.Paused(sv.ID) {
+		desired, status = 0, "stopped while the cluster moves to a new server"
+	}
 	if spec.Image == AwaitingBuild {
 		desired, status = 0, "waiting for the first build"
 	}
@@ -1039,7 +1065,8 @@ func (m *Manager) onTaskStatus(node store.Node, s *agentv1.TaskStatus) {
 	t, err := m.st.TaskByID(ctx, s.GetTaskId())
 	if errors.Is(err, store.ErrNotFound) {
 		// A container for a task we no longer know: remove it.
-		if s.GetState() != agentv1.TaskState_TASK_STATE_REMOVED {
+		// During a recovery it may be newer than the restored records.
+		if s.GetState() != agentv1.TaskState_TASK_STATE_REMOVED && !(m.Hold != nil && m.Hold("cleanup")) {
 			m.sendStop(store.Task{ID: s.GetTaskId(), NodeID: node.ID})
 		}
 		return
@@ -1133,6 +1160,9 @@ func (m *Manager) onConnect(c agentgw.Conn) {
 		case t.Desired == "running" && (t.State == store.TaskRunning || t.State == store.TaskExited):
 			m.onTaskStatus(c.Node, &agentv1.TaskStatus{TaskId: t.ID, State: agentv1.TaskState_TASK_STATE_EXITED, Error: "container disappeared while the node was disconnected"})
 		case t.Desired == "running":
+			if _, held := m.held(ctx, t.ServiceID); held {
+				continue
+			}
 			if sv, err := m.st.ServiceByID(ctx, t.ServiceID); err == nil {
 				if spec, err := m.SpecFor(ctx, sv.ID, t.Revision); err == nil {
 					m.sendRun(ctx, sv, spec, t)

@@ -10,6 +10,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"github.com/ridoysheikh/syncloud/internal/backup"
 	"math/big"
 	"net"
 	"slices"
@@ -279,6 +280,9 @@ func (m *Manager) findByNames(names []string) (string, bool) {
 // Request starts a certificate: a person asked for it. It is issued by the
 // loop (or by Verify, once the TXT records are in place).
 func (m *Manager) Request(ctx context.Context, in RequestInput) (View, error) {
+	if err := backup.StandbyError(m.Standby); err != nil {
+		return View{}, err
+	}
 	names, err := normNames(in.Names)
 	if err != nil {
 		return View{}, err
@@ -958,6 +962,9 @@ func (m *Manager) issueOrigin(ctx context.Context, key string, rec store.Certifi
 
 // Verify checks the order's TXT records now and goes on if they are all there.
 func (m *Manager) Verify(ctx context.Context, key, actor string) (View, error) {
+	if err := backup.StandbyError(m.Standby); err != nil {
+		return View{}, err
+	}
 	m.mu.Lock()
 	e := m.cache[key]
 	o := m.orders[key]
@@ -980,6 +987,9 @@ func (m *Manager) Verify(ctx context.Context, key, actor string) (View, error) {
 
 // renewManaged starts a new order now (Renew, Retry), dropping an open one.
 func (m *Manager) renewManaged(ctx context.Context, key, actor string) error {
+	if err := backup.StandbyError(m.Standby); err != nil {
+		return err
+	}
 	m.mu.Lock()
 	e := m.cache[key]
 	if e == nil {

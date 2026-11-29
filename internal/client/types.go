@@ -281,6 +281,7 @@ type BackupConfig struct {
 	SecretAccessKey string `json:"secretAccessKey,omitempty"`
 	IntervalMinutes int    `json:"intervalMinutes"`
 	Retain          int    `json:"retain"`
+	RetainDays      int    `json:"retainDays,omitempty"`
 }
 
 type BackupSettings struct {

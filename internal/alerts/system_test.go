@@ -320,3 +320,90 @@ func TestDatabaseFailoverEvent(t *testing.T) {
 		t.Fatalf("%d emails: %s", n, got[0])
 	}
 }
+
+func TestDataMissingDatabaseAlerts(t *testing.T) {
+	m, _ := newTestManager(t)
+	m.Sources = Sources{Databases: func(context.Context) ([]DatabaseState, error) {
+		return []DatabaseState{
+			{ID: "db_1", Name: "orders", Engine: "postgres", Health: "data-missing"},
+			{ID: "db_2", Name: "cache", Engine: "valkey", Health: "healthy"},
+		}, nil
+	}}
+	got, err := m.observeDatabases(context.Background(), Rule{Type: "database_health"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].key != "db_1" || !strings.Contains(got[0].message, "data-missing") {
+		t.Fatalf("observations: %+v", got)
+	}
+}
+
+func TestProtectionRule(t *testing.T) {
+	m, _ := newTestManager(t)
+	m.Sources = Sources{Protection: func(context.Context) []AtRisk {
+		return []AtRisk{{Key: "postgres/db_1", Label: "database orders", Reason: "no recent base backup"}}
+	}}
+	r := Rule{Name: "risk", Type: "protection", Enabled: true}
+	if ok, err := r.validateSystem(); !ok || err != nil {
+		t.Fatalf("validate: %v %v", ok, err)
+	}
+	got, err := m.observeSystem(context.Background(), r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].key != "postgres/db_1" || got[0].label != "database orders" || !strings.Contains(got[0].message, "no recent base backup") {
+		t.Fatalf("observations: %+v", got)
+	}
+	found := false
+	for _, d := range DefaultRules() {
+		found = found || (d.Type == "protection" && d.ForSeconds == 3600)
+	}
+	if !found {
+		t.Error("not among the default rules")
+	}
+}
+
+// An install from before the "Data at risk" rule gets it once; one that
+// deletes it afterwards is not given it again.
+func TestEnsureDefaultsAddsNewRuleOnUpgrade(t *testing.T) {
+	ctx := context.Background()
+	m, st := newTestManager(t)
+	count := func() (n int) {
+		rules, err := m.Rules(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rules {
+			if r.Type == "protection" {
+				n++
+			}
+		}
+		return n
+	}
+	// As an older release left it: defaults done, no such rule.
+	if err := st.SetSetting(ctx, settingDefaults, "2026-01-01T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.EnsureDefaults(ctx, "root@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if count() != 1 {
+		t.Fatalf("rules after the upgrade: %d", count())
+	}
+	rules, _ := m.Rules(ctx)
+	for _, r := range rules {
+		if r.Type == "protection" {
+			if err := m.DeleteRule(ctx, r.ID); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			t.Errorf("an upgrade brought back %s", r.Name)
+		}
+	}
+	if err := m.EnsureDefaults(ctx, "root@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if count() != 0 {
+		t.Error("a deleted rule came back")
+	}
+}

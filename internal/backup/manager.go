@@ -51,6 +51,9 @@ type Config struct {
 	SecretAccessKey string `json:"secretAccessKey,omitempty"`
 	IntervalMinutes int    `json:"intervalMinutes"`
 	Retain          int    `json:"retain"`
+	// RetainDays keeps, besides the newest Retain, the newest backup of each
+	// of the last RetainDays days (default 30; -1 none).
+	RetainDays int `json:"retainDays"`
 }
 
 type Status struct {
@@ -74,12 +77,25 @@ type Creds struct {
 }
 
 type Manager struct {
+	// Drill: this controller is a recovery rehearsal and writes nothing.
+	Drill func() bool
+	// HoldPrune holds back removing old backups (a recovery is running).
+	HoldPrune func() bool
 	// Connection resolves a registered S3 connection (by ID or name); nil
 	// means only entered credentials can be used.
 	Connection func(ctx context.Context, ref string) (Creds, error)
 	// Connections lists the registered S3 connections, so backups set up
 	// with entered keys can move to the matching one (adopt).
 	Connections func(ctx context.Context) ([]Creds, error)
+	// Register adds an S3 connection and returns its ID: hand-entered keys
+	// become one, so the rest of the data can use the same storage.
+	Register func(ctx context.Context, c Creds) (string, error)
+	// HostFiles are files outside the data directory each bundle carries
+	// (bundle name -> path), such as the controller's settings.
+	HostFiles map[string]string
+	// Address is where this controller is reached (shown in the owner
+	// marker).
+	Address func() string
 
 	st      *store.Store
 	box     *secrets.Box
@@ -91,8 +107,20 @@ type Manager struct {
 	mu     sync.Mutex
 	cfg    *Config
 	status Status
-	run    sync.Mutex // one backup at a time
-	kick   chan struct{}
+	// standby is why this controller may not write outside ("" when it may);
+	// Retired reports whether this controller handed the cluster to a new
+	// server (Phase 29d); may be nil.
+	Retired func() bool
+	// ownerChecked when the marker was last read.
+	standby string
+	// doubt is why ownership cannot be relied on; verified: it was confirmed
+	// since this process started.
+	doubt        string
+	verified     bool
+	ownerChecked time.Time
+	ownMu        sync.Mutex // one ownership check at a time
+	run          sync.Mutex // one backup at a time
+	kick         chan struct{}
 }
 
 func NewManager(st *store.Store, box *secrets.Box, dataDir string, bus *events.Bus, log *slog.Logger) *Manager {
@@ -101,6 +129,13 @@ func NewManager(st *store.Store, box *secrets.Box, dataDir string, bus *events.B
 
 // Load reads the stored configuration and last status.
 func (m *Manager) Load(ctx context.Context) error {
+	id, err := readIdentity(m.dataDir)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.standby = id.Replaced
+	m.mu.Unlock()
 	raw, ok, err := m.st.GetSetting(ctx, settingConfig)
 	if err != nil {
 		return err
@@ -132,10 +167,17 @@ func (m *Manager) Load(ctx context.Context) error {
 		_ = json.Unmarshal([]byte(raw), &m.status)
 	}
 	// Entered keys that are a registered connection's: use the connection,
-	// so a key rotated there applies to backups too.
+	// so a key rotated there applies to backups too. Otherwise register
+	// them, so the rest of the data can be backed up there (Phase 29b).
 	if cr, ok := m.matchConnection(ctx, false); ok {
 		if err := m.useConnection(ctx, cr); err != nil {
 			m.log.Warn("backups: use the matching S3 connection", "connection", cr.Name, "err", err)
+		}
+	} else if m.cfg != nil && m.cfg.EndpointID == "" && m.Register != nil {
+		if c, err := m.adopt(ctx, *m.cfg); err != nil {
+			m.log.Warn("backups: register the backup storage as an S3 connection", "err", err)
+		} else if err := m.useConnection(ctx, Creds{ID: c.EndpointID, Name: c.EndpointName}); err != nil {
+			m.log.Warn("backups: use the new S3 connection", "err", err)
 		}
 	}
 	return nil
@@ -314,35 +356,74 @@ func (m *Manager) normalize(ctx context.Context, c Config) (Config, error) {
 	if c.Retain < 1 || c.Retain > 1000 {
 		return c, errors.New("retain must be between 1 and 1000")
 	}
+	if c.RetainDays == 0 {
+		c.RetainDays = 30
+	}
+	if c.RetainDays < -1 || c.RetainDays > 3650 {
+		return c, errors.New("retainDays must be between 1 and 3650 (-1: no daily copies)")
+	}
 	return c, nil
 }
 
 // SetConfig validates c, checks that the bucket is reachable, stores it and
 // triggers a first backup.
 func (m *Manager) SetConfig(ctx context.Context, c Config) error {
-	c, err := m.normalize(ctx, c)
+	if m.drill() {
+		return StandbyError(m.Standby) // trying the storage would write to it
+	}
+	c, err := m.check(ctx, c)
 	if err != nil {
 		return err
 	}
+	if c, err = m.adopt(ctx, c); err != nil {
+		return err
+	}
+	return m.save(ctx, c)
+}
+
+func (m *Manager) drill() bool { return m.Drill != nil && m.Drill() }
+
+// Check validates c and that its bucket takes uploads, without storing it.
+func (m *Manager) Check(ctx context.Context, c Config) error {
+	_, err := m.check(ctx, c)
+	return err
+}
+
+func (m *Manager) check(ctx context.Context, c Config) (Config, error) {
+	if m.drill() {
+		return c, StandbyError(m.Standby)
+	}
+	c, err := m.normalize(ctx, c)
+	if err != nil {
+		return c, err
+	}
 	cl, err := s3Client(c)
 	if err != nil {
-		return err
+		return c, err
 	}
 	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	exists, err := cl.BucketExists(cctx, c.Bucket)
 	if err != nil {
-		return fmt.Errorf("cannot reach the bucket: %w", explainS3(err, c))
+		return c, fmt.Errorf("cannot reach the bucket: %w", explainS3(err, c))
 	}
 	if !exists {
-		return fmt.Errorf("bucket %q does not exist", c.Bucket)
+		return c, fmt.Errorf("bucket %q does not exist", c.Bucket)
 	}
 	// Reaching the bucket is not enough: check that this key may upload.
 	probe := objectKey(c, ".syncloud-write-check")
 	if _, err := cl.PutObject(cctx, c.Bucket, probe, strings.NewReader("ok"), 2, minio.PutObjectOptions{ContentType: "text/plain"}); err != nil {
-		return fmt.Errorf("the bucket is reachable but uploads fail: %w", explainS3(err, c))
+		return c, fmt.Errorf("the bucket is reachable but uploads fail: %w", explainS3(err, c))
 	}
 	_ = cl.RemoveObject(cctx, c.Bucket, probe, minio.RemoveObjectOptions{})
+	if err := m.checkOwnFolder(ctx, cl, c); err != nil {
+		return c, err
+	}
+	return c, nil
+}
+
+// save stores a checked configuration and starts a first backup.
+func (m *Manager) save(ctx context.Context, c Config) error {
 	pub := c
 	pub.SecretAccessKey, pub.EndpointName = "", ""
 	if c.EndpointID != "" {
@@ -390,26 +471,54 @@ func (m *Manager) Disable(ctx context.Context) error {
 	return nil
 }
 
-// Run takes a backup whenever one is due, until ctx ends.
+// Kick asks for a backup soon: something a restore must not lose changed
+// (a database created or deleted, a key or the storage changed).
+func (m *Manager) Kick() {
+	select {
+	case m.kick <- struct{}{}:
+	default:
+	}
+}
+
+// kickDelay is how long a kicked backup waits: a burst of changes makes one
+// backup, at most one a minute.
+func kickDelay(now time.Time, last *time.Time) time.Duration {
+	if last == nil {
+		return 0
+	}
+	return max(0, time.Minute-now.Sub(*last))
+}
+
+// Run takes a backup whenever one is due or was kicked, until ctx ends.
 func (m *Manager) Run(ctx context.Context) {
-	t := time.NewTicker(time.Minute)
+	t := time.NewTicker(10 * time.Second)
 	defer t.Stop()
+	pending := false
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 		case <-m.kick:
+			pending = true
 		}
 		m.mu.Lock()
-		cfg, last := m.cfg, m.status.LastRunAt
+		cfg, last, checked := m.cfg, m.status.LastRunAt, m.ownerChecked
 		m.mu.Unlock()
 		if cfg == nil {
+			pending = false
 			continue
 		}
-		if last != nil && m.now().Sub(*last) < time.Duration(cfg.IntervalMinutes)*time.Minute {
+		if m.now().Sub(checked) >= time.Minute {
+			if _, err := m.CheckOwner(ctx); err != nil {
+				m.log.Warn("check who owns the recovery storage", "err", err)
+			}
+		}
+		due := last == nil || m.now().Sub(*last) >= time.Duration(cfg.IntervalMinutes)*time.Minute
+		if !due && !(pending && kickDelay(m.now(), last) == 0) {
 			continue
 		}
+		pending = false
 		if _, err := m.RunNow(ctx); err != nil {
 			m.log.Warn("backup failed", "err", err)
 		}
@@ -430,8 +539,15 @@ func (m *Manager) RunNow(ctx context.Context) (Object, error) {
 		return Object{}, ErrNotConfigured
 	}
 	start := m.now().UTC()
-	cfg, err := m.live(ctx)
+	if _, err := m.CheckOwner(ctx); err != nil {
+		m.log.Warn("check who owns the recovery storage", "err", err)
+	}
+	var cfg Config
 	var obj Object
+	err := StandbyError(m.Standby) // nothing is uploaded or removed
+	if err == nil {
+		cfg, err = m.live(ctx)
+	}
 	if err == nil {
 		obj, err = m.upload(ctx, cfg, start)
 	}
@@ -477,7 +593,7 @@ func (m *Manager) RunNow(ctx context.Context) (Object, error) {
 
 func (m *Manager) upload(ctx context.Context, cfg Config, at time.Time) (Object, error) {
 	var buf bytes.Buffer
-	if err := Create(ctx, m.st, m.box, m.dataDir, &buf); err != nil {
+	if err := CreateWith(ctx, m.st, m.box, m.dataDir, m.HostFiles, &buf); err != nil {
 		return Object{}, err
 	}
 	cl, err := s3Client(cfg)
@@ -492,8 +608,10 @@ func (m *Manager) upload(ctx context.Context, cfg Config, at time.Time) (Object,
 	if _, err := cl.PutObject(uctx, cfg.Bucket, key, &buf, size, minio.PutObjectOptions{ContentType: "application/octet-stream"}); err != nil {
 		return Object{}, fmt.Errorf("upload: %w", explainS3(err, cfg))
 	}
-	if err := m.prune(uctx, cl, cfg); err != nil {
-		m.log.Warn("backup retention", "err", err)
+	if m.HoldPrune == nil || !m.HoldPrune() {
+		if err := m.prune(uctx, cl, cfg); err != nil {
+			m.log.Warn("backup retention", "err", err)
+		}
 	}
 	return Object{Name: name, Size: size, CreatedAt: at}, nil
 }
@@ -510,12 +628,39 @@ func (m *Manager) prune(ctx context.Context, cl *minio.Client, cfg Config) error
 	if err != nil {
 		return err
 	}
-	for i := cfg.Retain; i < len(objs); i++ { // newest first
-		if err := cl.RemoveObject(ctx, cfg.Bucket, objectKey(cfg, objs[i].Name), minio.RemoveObjectOptions{}); err != nil {
+	days := cfg.RetainDays
+	if days == 0 {
+		days = 30 // saved before daily copies existed
+	}
+	keep := keepBackups(objs, cfg.Retain, days, m.now())
+	for _, o := range objs {
+		if keep[o.Name] {
+			continue
+		}
+		if err := cl.RemoveObject(ctx, cfg.Bucket, objectKey(cfg, o.Name), minio.RemoveObjectOptions{}); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// keepBackups picks the backups to keep from objs (newest first): the newest
+// retain, and the newest of each of the last days UTC days (today included).
+func keepBackups(objs []Object, retain, days int, now time.Time) map[string]bool {
+	keep := map[string]bool{}
+	today := now.UTC().Truncate(24 * time.Hour)
+	seen := map[time.Time]bool{}
+	for i, o := range objs {
+		if i < retain {
+			keep[o.Name] = true
+		}
+		day := o.CreatedAt.UTC().Truncate(24 * time.Hour)
+		if days > 0 && !seen[day] && today.Sub(day) < time.Duration(days)*24*time.Hour {
+			keep[o.Name] = true
+		}
+		seen[day] = true
+	}
+	return keep
 }
 
 // List returns stored backups, newest first.
@@ -600,7 +745,7 @@ func s3Client(c Config) (*minio.Client, error) {
 
 // WriteBundle streams a fresh backup bundle (for downloads without S3).
 func (m *Manager) WriteBundle(ctx context.Context, w io.Writer) error {
-	return Create(ctx, m.st, m.box, m.dataDir, w)
+	return CreateWith(ctx, m.st, m.box, m.dataDir, m.HostFiles, w)
 }
 
 // RekeyResult is the outcome of re-keying the stored backups.
@@ -617,6 +762,12 @@ type RekeyResult struct {
 // RekeyAll re-keys every stored backup in place so it opens with the
 // current recovery key (Phase 19b). Backups are not run meanwhile.
 func (m *Manager) RekeyAll(ctx context.Context) (RekeyResult, error) {
+	if _, err := m.CheckOwner(ctx); err != nil {
+		m.log.Warn("check who owns the recovery storage", "err", err)
+	}
+	if err := StandbyError(m.Standby); err != nil {
+		return RekeyResult{}, err
+	}
 	res := RekeyResult{Skipped: []string{}, Failed: []string{}}
 	m.run.Lock()
 	defer m.run.Unlock()

@@ -153,3 +153,14 @@ func TestTrustRegistry(t *testing.T) {
 		t.Fatal("the registry certificate changes the spec hash (would recreate containers)")
 	}
 }
+
+func TestRemovableVolume(t *testing.T) {
+	for name, want := range map[string]bool{
+		"syncloud-db-abc-m0": true, "syncloud-etcd-e0": true,
+		"syncloud-registry": false, "syncloud-git": false, "pgdata": false,
+	} {
+		if got := removableVolume(name); got != want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}

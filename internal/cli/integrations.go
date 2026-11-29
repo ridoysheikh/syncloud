@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -246,6 +247,40 @@ func (a *app) gitServerCmd() *cobra.Command {
 				return err
 			}
 			fmt.Fprintf(a.out, "url:      %s\nusername: %s\npassword: %s\n", cr["url"], cr["username"], cr["password"])
+			return nil
+		},
+	}, &cobra.Command{
+		Use: "dumps", Short: "The Git server's daily dumps in the recovery storage, newest first", Args: cobra.NoArgs,
+		Annotations: op("listGitServerDumps"),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			var out struct {
+				Items []struct {
+					Name      string
+					Size      int64
+					CreatedAt time.Time
+				}
+			}
+			if err := a.do(cmd, "GET", "/api/v1/gitserver/dumps", nil, &out); err != nil {
+				return err
+			}
+			rows := [][]string{}
+			for _, d := range out.Items {
+				rows = append(rows, []string{d.Name, d.CreatedAt.Format(time.RFC3339), bytesIEC(uint64(d.Size))})
+			}
+			return a.printer().table(out.Items, []string{"DUMP", "TAKEN", "SIZE"}, rows)
+		},
+	}, &cobra.Command{
+		Use: "dump", Short: "Dump the Git server to the recovery storage now", Args: cobra.NoArgs,
+		Annotations: op("createGitServerDump"),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			var d struct {
+				Name string
+				Size int64
+			}
+			if err := a.do(cmd, "POST", "/api/v1/gitserver/dumps", nil, &d); err != nil {
+				return err
+			}
+			fmt.Fprintf(a.out, "Dumped to %s (%s).\n", d.Name, bytesIEC(uint64(d.Size)))
 			return nil
 		},
 	})

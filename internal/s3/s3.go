@@ -220,6 +220,11 @@ func (m *Manager) Credentials(ctx context.Context, ref string) (Creds, error) {
 	return Creds{URL: e.URL, Region: e.Region, AccessKeyID: e.AccessKeyID, SecretAccessKey: string(b), PathStyle: e.PathStyle}, nil
 }
 
+// Client is an S3 client for a registered endpoint (by ID or name).
+func (m *Manager) Client(ctx context.Context, ref string) (*minio.Client, error) {
+	return m.client(ctx, ref)
+}
+
 func (m *Manager) client(ctx context.Context, ref string) (*minio.Client, error) {
 	e, err := m.st.S3EndpointByRef(ctx, ref)
 	if err != nil {

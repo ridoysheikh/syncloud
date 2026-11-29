@@ -41,6 +41,7 @@ Each page answers one question and stays short. Find what you want to do below, 
 | --- | --- |
 | create a PostgreSQL database | [PostgreSQL](guides/postgres.md) |
 | back up and restore PostgreSQL to a point in time | [PostgreSQL backups](guides/postgres-backups.md) |
+| back everything up to one storage, and see what is at risk | [Backup and restore](operations/backup-restore.md#recovery-storage) |
 | manage roles, privileges and run SQL | [PostgreSQL administration](guides/postgres-admin.md) |
 | create a Redis-compatible cache | [Valkey](guides/valkey.md) |
 | give an app a bucket, or browse S3 | [S3 storage](guides/storage.md) |

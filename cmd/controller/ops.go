@@ -80,6 +80,13 @@ func restore(args []string) error {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "Restored %d files into %s.\n", len(files), abs)
+	if err := forgetStale(context.Background(), abs); err != nil {
+		return err
+	}
+	if err := backup.WriteClaim(abs); err != nil {
+		return fmt.Errorf("claim the recovery storage: %w", err)
+	}
+	fmt.Fprintln(os.Stderr, "When it starts, this controller takes over the recovery storage: the one that made the backup then stops writing to it, to DNS and to other services.")
 	if err := writeLocalRejoinToken(abs); err != nil {
 		fmt.Fprintln(os.Stderr, "warning: no re-join token for the local agent:", err)
 	} else {

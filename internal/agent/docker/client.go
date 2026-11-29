@@ -573,6 +573,23 @@ func (c *Client) RemoveVolumes(ctx context.Context, label string) (int, error) {
 	return n, nil
 }
 
+// VolumeNames lists the names of the node's volumes.
+func (c *Client) VolumeNames(ctx context.Context) ([]string, error) {
+	var out struct {
+		Volumes []struct {
+			Name string `json:"Name"`
+		} `json:"Volumes"`
+	}
+	if err := c.json(ctx, "GET", "/volumes", nil, nil, &out); err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(out.Volumes))
+	for _, v := range out.Volumes {
+		names = append(names, v.Name)
+	}
+	return names, nil
+}
+
 // RemoveVolume deletes a named volume (no error if it does not exist).
 func (c *Client) RemoveVolume(ctx context.Context, name string) error {
 	err := c.json(ctx, "DELETE", "/volumes/"+url.PathEscape(name), url.Values{"force": {"true"}}, nil, nil)

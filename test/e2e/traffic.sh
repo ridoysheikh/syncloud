@@ -11,7 +11,7 @@ WITH_METRICS=1
 CTL_FLAGS="--system-tasks=true"
 trap cleanup EXIT
 setup_cluster
-for t in registry traefik vlogs vmetrics; do x sc-e2e-ctl docker load -q -i /opt/sc/$t.tar >/dev/null; done
+for t in registry traefik vlogs vmetrics; do x $E2E-ctl docker load -q -i /opt/sc/$t.tar >/dev/null; done
 wait_mesh
 for _ in $(seq 1 60); do
   [ "$(api localhost:7070/api/v1/system/tasks | grep -o '"state":"running"' | wc -l)" -ge 4 ] && break; sleep 2
@@ -23,14 +23,14 @@ api localhost:7070/api/v1/projects -d '{"name":"shop"}' >/dev/null
 SVC=localhost:7070/api/v1/projects/shop/environments/production/services
 api -X PUT "$SVC/web" -d '{"image":"busybox:1.37","command":["httpd","-f","-p","8080","-h","/etc"],"ports":[{"container":8080}],"resources":{"cpu":0.05,"memory":16},"desiredCount":2}' >/dev/null
 api -X PUT "$SVC/flaky" -d '{"image":"busybox:1.37","command":["sh","-c","while true; do printf \"HTTP/1.1 503 Service Unavailable\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n\" | nc -l -p 8080; done"],"ports":[{"container":8080}],"resources":{"cpu":0.05,"memory":16}}' >/dev/null
-get() { x sc-e2e-ctl curl -s -o /dev/null -w '%{http_code}' -H "Host: $1" "http://127.0.0.1:8080$2" || true; }
+get() { x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -H "Host: $1" "http://127.0.0.1:8080$2" || true; }
 for _ in $(seq 1 60); do [ "$(get web-production-shop.localhost /hostname)" = 200 ] && break; sleep 2; done
 [ "$(get web-production-shop.localhost /hostname)" = 200 ] || fail "web is not routed"
 for _ in $(seq 1 60); do [ "$(get flaky-production-shop.localhost /)" = 503 ] && break; sleep 2; done
 echo "  ✓ web (2 tasks) and flaky (answers 503) routed by Traefik"
 
 echo "== load"
-x sc-e2e-ctl sh -c '
+x $E2E-ctl sh -c '
   for i in $(seq 1 120); do curl -s -o /dev/null -H "Host: web-production-shop.localhost" http://127.0.0.1:8080/hostname; done
   for i in $(seq 1 20); do curl -s -o /dev/null -H "Host: web-production-shop.localhost" http://127.0.0.1:8080/nope; done
   for i in $(seq 1 15); do curl -s -o /dev/null -H "Host: flaky-production-shop.localhost" -A e2e-agent http://127.0.0.1:8080/boom; done'
@@ -77,7 +77,7 @@ echo "  ✓ traffic map: hostname → service → tasks, each task with its requ
 echo "== synctl"
 key=$(api localhost:7070/api/v1/iam/access-keys -d '{"description":"e2e"}')
 KID=$(echo "$key" | grep -o '"id":"SYNAK[A-Z0-9]*"' | cut -d'"' -f4); KSEC=$(echo "$key" | grep -o '"secretAccessKey":"[^"]*"' | cut -d'"' -f4)
-synctl() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" sc-e2e-ctl /opt/sc/synctl "$@" </dev/null; }
+synctl() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" $E2E-ctl /opt/sc/synctl "$@" </dev/null; }
 synctl traffic -p shop | grep -q 'shop/production/web' || fail "synctl traffic"
 synctl requests flaky -p shop --status 5xx | grep -q '503 GET.*/boom' || fail "synctl requests: $(synctl requests flaky -p shop --status 5xx | head -3)"
 synctl traffic map | grep -q 'web-production-shop.localhost' || fail "synctl traffic map"

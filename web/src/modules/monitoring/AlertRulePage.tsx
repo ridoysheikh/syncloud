@@ -62,6 +62,7 @@ const typeIcons: Record<string, typeof Activity> = {
   backup: Archive,
   certificate: ShieldAlert,
   controller_disk: HardDrive,
+  protection: ShieldAlert,
 };
 
 const types: { id: string; title: string; text: string }[] = [
@@ -135,6 +136,11 @@ const platformTypes: { id: string; title: string; text: string }[] = [
     id: "controller_disk",
     title: "Controller disk",
     text: "The controller's data disk fills up",
+  },
+  {
+    id: "protection",
+    title: "Data at risk",
+    text: "Something is not backed up to the recovery storage",
   },
 ];
 

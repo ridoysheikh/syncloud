@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ridoysheikh/syncloud/internal/backup"
 	"log/slog"
 	"regexp"
 	"strconv"
@@ -50,6 +51,12 @@ type ErrInvalid struct{ Err error }
 func (e ErrInvalid) Error() string { return e.Err.Error() }
 
 type Manager struct {
+	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// may be nil.
+	Hold func(kind string) bool
+	// Standby holds back every write outside the cluster while this
+	// controller does not own it (Phase 29c); may be nil.
+	Standby func() (string, bool)
 	st      *store.Store
 	browser *registry.Browser
 	sys     *system.Manager
@@ -347,6 +354,12 @@ func (m *Manager) Release() {
 
 // Start begins a run in the background.
 func (m *Manager) Start(trigger string) (store.GCRun, error) {
+	if m.Hold != nil && m.Hold("regmaint") {
+		return store.GCRun{}, backup.ErrRecovering
+	}
+	if err := backup.StandbyError(m.Standby); err != nil {
+		return store.GCRun{}, err
+	}
 	if t, ok := m.sys.Task(registryTask); !ok || t.State != "running" || m.sys.NodeID() == "" {
 		return store.GCRun{}, ErrNoRegistry
 	}
@@ -373,6 +386,9 @@ func (m *Manager) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+		}
+		if backup.StandbyError(m.Standby) != nil || m.Hold != nil && m.Hold("regmaint") {
+			continue
 		}
 		runs, err := m.st.GCRuns(ctx, 1)
 		if err != nil || (len(runs) == 1 && m.now().Sub(runs[0].StartedAt) < m.Every) {

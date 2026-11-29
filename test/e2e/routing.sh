@@ -20,7 +20,7 @@ P=localhost:7070/api/v1/projects
 SVC=$P/shop/environments/production/services/web
 H='Host: web-production-shop.localhost'
 # req [curl args…]: HTTP status of a request to web through Traefik.
-req() { x sc-e2e-ctl curl -s -o /dev/null -w '%{http_code}' -H "$H" "$@" http://127.0.0.1:8080/hostname; }
+req() { x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -H "$H" "$@" http://127.0.0.1:8080/hostname; }
 wait_status() { # want, curl args…
   local want=$1 got; shift
   for _ in $(seq 1 20); do got=$(req "$@"); [ "$got" = "$want" ] && return 0; sleep 1; done
@@ -51,8 +51,8 @@ api -X PUT "$P/shop/middlewares/office" -d '{"config":{"sourceRange":["127.0.0.1
 wait_status 200 -u ann:correct-horse
 echo "  ✓ ip-allowlist blocks other addresses (403) and lets 127.0.0.1 in"
 mw -d '{"name":"hdrs","type":"security-headers","config":{"frameDeny":true,"noSniff":true},"services":["production/web"]}' >/dev/null
-for _ in $(seq 1 10); do x sc-e2e-ctl curl -s -D - -o /dev/null -u ann:correct-horse -H "$H" http://127.0.0.1:8080/hostname | grep -qi '^X-Frame-Options: DENY' && break; sleep 1; done
-x sc-e2e-ctl curl -s -D - -o /dev/null -u ann:correct-horse -H "$H" http://127.0.0.1:8080/hostname | grep -qi '^X-Content-Type-Options: nosniff' || fail "security headers missing"
+for _ in $(seq 1 10); do x $E2E-ctl curl -s -D - -o /dev/null -u ann:correct-horse -H "$H" http://127.0.0.1:8080/hostname | grep -qi '^X-Frame-Options: DENY' && break; sleep 1; done
+x $E2E-ctl curl -s -D - -o /dev/null -u ann:correct-horse -H "$H" http://127.0.0.1:8080/hostname | grep -qi '^X-Content-Type-Options: nosniff' || fail "security headers missing"
 echo "  ✓ security headers are added"
 mw -d '{"name":"limit","type":"rate-limit","config":{"average":1,"burst":1},"services":["production/web"]}' >/dev/null
 sleep 3
@@ -83,14 +83,14 @@ custom="http:
 body=$(printf '%s' "$custom" | python3 -c 'import json,sys; print(json.dumps({"yaml": sys.stdin.read()}))')
 api localhost:7070/api/v1/traefik/custom/validate -d "$body" | grep -q '"valid":true' || fail "valid custom config rejected"
 api -X PUT localhost:7070/api/v1/traefik/custom -d "$body" >/dev/null
-for _ in $(seq 1 10); do [ "$(x sc-e2e-ctl curl -s -o /dev/null -w '%{http_code}' -H 'Host: legacy.localhost' http://127.0.0.1:8080/anything)" = 200 ] && break; sleep 1; done
-[ "$(x sc-e2e-ctl curl -s -o /dev/null -w '%{http_code}' -H 'Host: legacy.localhost' http://127.0.0.1:8080/anything)" = 200 ] || fail "custom router not served"
+for _ in $(seq 1 10); do [ "$(x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -H 'Host: legacy.localhost' http://127.0.0.1:8080/anything)" = 200 ] && break; sleep 1; done
+[ "$(x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -H 'Host: legacy.localhost' http://127.0.0.1:8080/anything)" = 200 ] || fail "custom router not served"
 for bad in '{"yaml":"http:\n  routers:\n    x:\n      rule: Host(`x`)\n      service: api@internal"}' \
            '{"yaml":"http:\n  routers:\n    x:\n      rule: Host(`x`)\n      service: nope"}' \
            '{"yaml":"tls:\n  certificates: []"}' '{"yaml":"http: ["}'; do
   api -X PUT localhost:7070/api/v1/traefik/custom -d "$bad" >/dev/null 2>&1 && fail "bad custom config accepted: $bad"
 done
-[ "$(x sc-e2e-ctl curl -s -o /dev/null -w '%{http_code}' -H 'Host: legacy.localhost' http://127.0.0.1:8080/anything)" = 200 ] || fail "a rejected config replaced the good one"
+[ "$(x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -H 'Host: legacy.localhost' http://127.0.0.1:8080/anything)" = 200 ] || fail "a rejected config replaced the good one"
 api localhost:7070/api/v1/traefik/config | grep -q '"legacy"' || fail "raw config lacks the custom router"
 echo "  ✓ custom YAML is validated, merged and served; bad YAML (api@internal, unknown service, tls, syntax) is refused"
 
@@ -113,7 +113,7 @@ echo "== central probes"
 T=$(api "$SVC/tasks" | grep -o '"node":"w[12]","desired":"running","state":"running","ip":"10\.91\.[0-9.]*"' | head -1)
 TN=$(echo "$T" | cut -d'"' -f4); BIP=$(echo "$T" | grep -o '10\.91\.[0-9.]*')
 [ -n "$BIP" ] || fail "no web task on a worker"
-x -i "sc-e2e-$TN" nft -f - <<EOF
+x -i "$E2E-$TN" nft -f - <<EOF
 table inet e2eblock {
   chain f {
     type filter hook forward priority -200; policy accept;
@@ -125,10 +125,10 @@ for _ in $(seq 1 40); do api "$SVC/tasks" | grep -q "\"ip\":\"$BIP\"[^}]*\"centr
 api "$SVC/tasks" | grep -q "\"ip\":\"$BIP\"[^}]*\"central\":\"unreachable\"" || fail "task not marked unreachable: $(api "$SVC/tasks" | head -c 1500)"
 api localhost:7070/api/v1/traefik/config | grep -q "$BIP" && fail "unreachable task still routed"
 for _ in $(seq 1 10); do [ "$(req)" = 200 ] || fail "requests failed while a task was unreachable"; done
-OTHER=$(x "sc-e2e-$TN" docker ps -q --filter label=syncloud.service=web | head -1)
-x "sc-e2e-$TN" docker exec "$OTHER" wget -q -T 3 -O /dev/null "http://$VIP:8080/hostname" || fail "VIP lost the task"
+OTHER=$(x "$E2E-$TN" docker ps -q --filter label=syncloud.service=web | head -1)
+x "$E2E-$TN" docker exec "$OTHER" wget -q -T 3 -O /dev/null "http://$VIP:8080/hostname" || fail "VIP lost the task"
 echo "  ✓ a task the controller cannot reach leaves Traefik's routes (VIP and requests keep working)"
-x "sc-e2e-$TN" nft delete table inet e2eblock
+x "$E2E-$TN" nft delete table inet e2eblock
 for _ in $(seq 1 20); do api localhost:7070/api/v1/traefik/config | grep -q "$BIP" && break; sleep 2; done
 api localhost:7070/api/v1/traefik/config | grep -q "$BIP" || fail "task did not come back to routing"
 echo "  ✓ it returns once reachable"
@@ -146,7 +146,7 @@ echo "  ✓ node and mesh throughput per node"
 echo "== synctl"
 key=$(api localhost:7070/api/v1/iam/access-keys -d '{"description":"e2e"}')
 KID=$(echo "$key" | grep -o '"id":"SYNAK[A-Z0-9]*"' | cut -d'"' -f4); KSEC=$(echo "$key" | grep -o '"secretAccessKey":"[^"]*"' | cut -d'"' -f4)
-synctl() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" sc-e2e-ctl /opt/sc/synctl "$@"; }
+synctl() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" $E2E-ctl /opt/sc/synctl "$@"; }
 synctl network ipam </dev/null | grep -q "shop/production/web" || fail "synctl network ipam"
 synctl network lookup web.production.shop </dev/null | grep -q "$VIP" || fail "synctl network lookup"
 synctl traefik custom get </dev/null | grep -q "legacy" || fail "synctl traefik custom get"

@@ -149,7 +149,13 @@ export interface DatabaseEngine {
 }
 
 export type DatabaseHealth =
-  "healthy" | "degraded" | "starting" | "checking" | "down" | "deleting";
+  | "healthy"
+  | "degraded"
+  | "starting"
+  | "checking"
+  | "down"
+  | "data-missing"
+  | "deleting";
 
 export interface Database {
   id: string;
@@ -201,6 +207,7 @@ export const healthTone: Record<
   starting: "info",
   checking: "neutral",
   down: "bad",
+  "data-missing": "bad",
   deleting: "neutral",
 };
 

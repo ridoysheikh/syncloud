@@ -260,6 +260,7 @@ export const platformTypes = new Set([
   "backup",
   "certificate",
   "controller_disk",
+  "protection",
 ]);
 
 export function describeRule(r: AlertRule) {
@@ -304,6 +305,9 @@ export function describeRule(r: AlertRule) {
       break;
     case "controller_disk":
       cond = `controller disk above ${r.threshold}%`;
+      break;
+    case "protection":
+      cond = "some data is not backed up";
       break;
     default:
       cond = `${r.type} failed`;

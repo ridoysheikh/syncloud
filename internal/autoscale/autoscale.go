@@ -93,12 +93,15 @@ type state struct {
 }
 
 type Manager struct {
-	st  *store.Store
-	wl  *workload.Manager
-	m   Querier
-	bus *events.Bus
-	log *slog.Logger
-	now func() time.Time
+	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// may be nil.
+	Hold func(kind string) bool
+	st   *store.Store
+	wl   *workload.Manager
+	m    Querier
+	bus  *events.Bus
+	log  *slog.Logger
+	now  func() time.Time
 
 	mu     sync.Mutex
 	states map[string]*state
@@ -141,6 +144,9 @@ func (m *Manager) Run(ctx context.Context) {
 }
 
 func (m *Manager) evaluateAll(ctx context.Context) {
+	if m.Hold != nil && m.Hold("autoscale") {
+		return
+	}
 	policies, err := m.st.ListScalingPolicies(ctx)
 	if err != nil {
 		m.log.Warn("autoscaler: list policies", "err", err)

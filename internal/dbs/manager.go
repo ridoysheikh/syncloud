@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ridoysheikh/syncloud/internal/backup"
 	"log/slog"
 	"slices"
 	"sort"
@@ -45,20 +46,47 @@ func (e ErrInvalid) Error() string { return e.Err.Error() }
 
 // Manager is the database operator.
 type Manager struct {
-	st    *store.Store
-	gw    *agentgw.Gateway
-	wl    *workload.Manager
-	nodes *nodes.Registry
-	box   *secrets.Box
-	bus   *events.Bus
-	log   *slog.Logger
-	now   func() time.Time
+	// Drill reports whether this is a recovery rehearsal: databases are
+	// restored but archive nothing; may be nil.
+	Drill func() bool
+	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// may be nil.
+	Hold func(kind string) bool
+	// DatabaseHeld and BackupHeld report whether a recovery holds a database,
+	// or only its backups; may be nil.
+	DatabaseHeld, BackupHeld func(id string) bool
+	// Standby holds back every write outside the cluster while this
+	// controller does not own it (Phase 29c); may be nil.
+	Standby func() (string, bool)
+	// Thaw reports whether a database a move froze may take writes again;
+	// nil: it may.
+	Thaw func(id string) bool
+	// HeldStatus says why a held database waits ("" or nil: for the
+	// recovery).
+	HeldStatus func(id string) string
+	// pgAdminFn and the waits of a move are set by tests.
+	pgAdminFn                       func(context.Context, store.Database) (pgAdmin, error)
+	movePoll, archiveWait, stopWait time.Duration
+	st                              *store.Store
+	gw                              *agentgw.Gateway
+	wl                              *workload.Manager
+	nodes                           *nodes.Registry
+	box                             *secrets.Box
+	bus                             *events.Bus
+	log                             *slog.Logger
+	now                             func() time.Time
 
 	// DNS returns a node's discovery resolver and search domains for a
 	// member of the environment (nil without the private network).
 	DNS func(nodeID, project, env string) (servers, search []string)
 	// OnChange runs when endpoints or members change (service directory).
 	OnChange func()
+	// Recovery is the storage everything is backed up to by default; nil or
+	// false when it is not set up.
+	Recovery func() (backup.Storage, bool)
+	// OnLifecycle runs when a database is created or deleted, or its keys
+	// change: a controller backup must carry it soon.
+	OnLifecycle func()
 	// OnNetworkChange runs when the set of public endpoints or access lists
 	// changes (certificates, host firewall, security policy).
 	OnNetworkChange func()
@@ -98,10 +126,17 @@ type Manager struct {
 	mu        sync.Mutex
 	live      map[string]*Live // member ID -> last probe
 	auto      map[string]*autoState
-	etcdUsers map[string]bool          // PostgreSQL clusters whose etcd user exists
-	etcdUp    bool                     // etcd answered the last reconcile
-	etcdWhy   string                   // why etcd cannot grow (logged once)
-	pgSlots   map[string]chan struct{} // explorer connection slots per PostgreSQL cluster
+	etcdUsers map[string]bool      // PostgreSQL clusters whose etcd user exists
+	missing   map[string]bool      // PostgreSQL clusters that lost their data
+	suspect   map[string]time.Time // since when a cluster's bootstrap has failed
+	rolling   map[string]bool      // databases restarting members for a new spec
+	// protectErr is why turning a database's backups on failed.
+	protectErr map[string]string
+	snapMu     sync.Mutex               // one Valkey snapshot or restore at a time
+	recordMu   sync.Mutex               // one change of a snapshot record at a time
+	etcdUp     bool                     // etcd answered the last reconcile
+	etcdWhy    string                   // why etcd cannot grow (logged once)
+	pgSlots    map[string]chan struct{} // explorer connection slots per PostgreSQL cluster
 	// pgRestarting: PostgreSQL clusters with a member restarting for
 	// pending settings (one at a time).
 	pgRestarting map[string]bool
@@ -127,12 +162,13 @@ type Live struct {
 
 func New(st *store.Store, gw *agentgw.Gateway, wl *workload.Manager, reg *nodes.Registry, box *secrets.Box, bus *events.Bus, log *slog.Logger) *Manager {
 	return &Manager{st: st, gw: gw, wl: wl, nodes: reg, box: box, bus: bus, log: log, now: time.Now,
-		queue: make(chan string, 256), queued: map[string]bool{}, live: map[string]*Live{}, auto: map[string]*autoState{}, etcdUsers: map[string]bool{}}
+		queue: make(chan string, 256), queued: map[string]bool{}, live: map[string]*Live{}, auto: map[string]*autoState{}, etcdUsers: map[string]bool{},
+		missing: map[string]bool{}, suspect: map[string]time.Time{}, rolling: map[string]bool{}, protectErr: map[string]string{}}
 }
 
 // Hooks follow member containers on the agent stream.
 func (m *Manager) Hooks() agentgw.Hooks {
-	return agentgw.Hooks{OnTaskStatus: m.onTaskStatus, OnConnect: m.onConnect}
+	return agentgw.Hooks{OnTaskStatus: m.onTaskStatus, OnConnect: m.onConnect, OnTaskEvent: m.onTaskEvent}
 }
 
 func isMember(taskID string) bool {
@@ -172,6 +208,8 @@ type CreateRequest struct {
 	Actor  string
 	// Restore creates a PostgreSQL cluster from another one's archive.
 	Restore *PgRestore
+	// Snapshot creates a Valkey database from a snapshot.
+	Snapshot *SnapshotRestore
 }
 
 // Create stores a database and starts its members.
@@ -210,6 +248,13 @@ func (m *Manager) Create(ctx context.Context, req CreateRequest) (View, error) {
 	var archive *PgArchive
 	if req.Restore != nil && eng.Name != EnginePostgres {
 		return View{}, ErrInvalid{errors.New("restoring from a backup is for PostgreSQL databases")}
+	}
+	if req.Restore != nil && req.Restore.Kept != "" {
+		r := *req.Restore
+		if err := m.resolveKept(ctx, &r); err != nil {
+			return View{}, err
+		}
+		req.Restore = &r
 	}
 	if req.Restore != nil && req.Restore.Archive != nil {
 		if req.Restore.From != "" {
@@ -271,6 +316,12 @@ func (m *Manager) Create(ctx context.Context, req CreateRequest) (View, error) {
 	}
 	now := m.now().UTC().Truncate(time.Second)
 	d := store.Database{ID: auth.NewID("db_"), Name: name, Engine: eng.Name, Version: version, CreatedAt: now}
+	if eng.Name == EnginePostgres {
+		m.protectByDefault(d, &spec)
+		if restore != nil {
+			m.placeRestoredArchive(d, &spec)
+		}
+	}
 	if req.Env != nil {
 		if err := m.checkNodes(ctx, req.Env.ProjectID, spec.Nodes); err != nil {
 			return View{}, err
@@ -314,6 +365,16 @@ func (m *Manager) Create(ctx context.Context, req CreateRequest) (View, error) {
 		secrets.RestoreWalgKey = archive.Key
 		st.Restore, st.Database = restore, archive.Database
 	}
+	if req.Snapshot != nil {
+		if eng.Name != EngineValkey {
+			return View{}, ErrInvalid{errors.New("snapshots are for Valkey databases; PostgreSQL restores from its backups")}
+		}
+		rs, key, err := m.planSnapshotRestore(ctx, *req.Snapshot)
+		if err != nil {
+			return View{}, err
+		}
+		d.Snapshots, secrets.RestoreSnapshotKey = encode(snapRecord{Restore: &rs}), key
+	}
 	sec, _ := json.Marshal(secrets)
 	d.Secrets = m.box.Seal(sec, aad(d.ID))
 	d.Spec = encode(spec)
@@ -331,6 +392,7 @@ func (m *Manager) Create(ctx context.Context, req CreateRequest) (View, error) {
 		return View{}, err
 	}
 	m.event(ctx, d.ID, "created", "", fmt.Sprintf("%d MiB, %d replicas", spec.Memory.Min, spec.Replicas.Min), "", req.Actor)
+	m.lifecycle()
 	if restore != nil {
 		target := "the end of the archive"
 		if restore.TargetTime != nil {
@@ -366,6 +428,17 @@ func (m *Manager) Update(ctx context.Context, id string, spec Spec, actor string
 	if d.Engine == EnginePostgres && spec.Postgres.Extensions == nil {
 		spec.Postgres.Extensions = old.Postgres.Extensions
 	}
+	if d.Engine == EnginePostgres {
+		// Removing the backup turns it off on purpose; adding one undoes it.
+		switch {
+		case spec.Postgres.Backup != nil:
+			spec.Postgres.BackupOff = false
+		case old.Postgres.Backup != nil:
+			spec.Postgres.BackupOff = true
+		default:
+			spec.Postgres.BackupOff = spec.Postgres.BackupOff || old.Postgres.BackupOff
+		}
+	}
 	if err := spec.Normalize(); err != nil {
 		return View{}, ErrInvalid{err}
 	}
@@ -391,6 +464,18 @@ func (m *Manager) Update(ctx context.Context, id string, spec Spec, actor string
 	st.Replicas = min(max(st.Replicas, spec.Replicas.Min), spec.Replicas.Max)
 	if spec.Memory.Max > st.LimitMiB || spec.Memory.Max < st.LimitMiB/2 {
 		st.LimitMiB = spec.Memory.Max // containers are recreated, one at a time
+	}
+	if d.Engine == EnginePostgres {
+		if b := old.Postgres.Backup; b != nil && !sameArchive(d, b, spec.Postgres.Backup) {
+			// What is archived there stays, and so does the way to open it.
+			sec, err := m.secrets(d)
+			if err != nil {
+				return View{}, err
+			}
+			if err := m.keepArchive(ctx, d, b, sec); err != nil {
+				return View{}, err
+			}
+		}
 	}
 	now := m.now().UTC()
 	if err := m.st.SetDatabaseSpec(ctx, id, encode(spec), now); err != nil {
@@ -449,7 +534,7 @@ func (m *Manager) Failover(ctx context.Context, id string) error {
 		return err
 	}
 	if d.Engine == EnginePostgres {
-		if err := m.pgSwitchover(ctx, d, sec); err != nil {
+		if err := m.pgSwitchover(ctx, d, sec, ""); err != nil {
 			return err
 		}
 		m.event(ctx, id, "failover", "m"+strconv.Itoa(st.Primary), "", "switchover requested", "user")
@@ -477,6 +562,11 @@ func (m *Manager) event(ctx context.Context, id, kind, from, to, reason, actor s
 	if err := m.st.AddDatabaseEvent(ctx, store.DatabaseEvent{DatabaseID: id, At: m.now().UTC(), Kind: kind, From: from, To: to, Reason: reason, Actor: actor}); err != nil {
 		m.log.Warn("database event", "err", err)
 	}
+}
+
+// backupHeld reports whether a recovery holds a database's backups.
+func (m *Manager) backupHeld(id string) bool {
+	return m.BackupHeld != nil && m.BackupHeld(id)
 }
 
 // ── reconciling ─────────────────────────────────────────────────────────────
@@ -532,8 +622,13 @@ func (m *Manager) probeAll(ctx context.Context) {
 	for _, d := range dbs {
 		m.probe(ctx, d)
 		m.reconcile(ctx, d.ID)
+		if m.DatabaseHeld != nil && m.DatabaseHeld(d.ID) {
+			continue // nothing is scheduled on a database that waits
+		}
 		if d.Engine == EngineValkey {
 			m.autoscale(ctx, d.ID)
+			m.restoreTick(ctx, d)
+			m.snapshotTick(ctx, d)
 		}
 		if d.Engine == EnginePostgres {
 			m.backupTick(ctx, d)
@@ -569,6 +664,10 @@ func (m *Manager) reconcile(ctx context.Context, id string) {
 	changed := false
 
 	if d.Deleting {
+		if err := m.keep(ctx, d, spec, sec); err != nil {
+			m.log.Error("keep the backup of a deleted database", "database", d.Name, "err", err)
+			return // tried again next time: the key must not be lost
+		}
 		if d.Engine == EnginePostgres && m.etcdHealthy() {
 			// Skipped while etcd does not answer; what is left is unused.
 			m.dropEtcdUser(ctx, d)
@@ -579,20 +678,40 @@ func (m *Manager) reconcile(ctx context.Context, id string) {
 			m.sendStop(mb, []string{Volume(d, mb.Kind, mb.Ordinal)})
 			_ = m.st.DeleteDatabaseMember(ctx, mb.ID)
 		}
+		_ = m.st.DeleteSetting(ctx, frozenKey(id))
 		if err := m.st.DeleteDatabase(ctx, id, now); err != nil && !errors.Is(err, store.ErrNotFound) {
 			m.log.Error("delete database", "database", id, "err", err)
 			return
 		}
 		m.log.Info("database deleted", "database", d.Name)
+		m.lifecycle()
 		m.mu.Lock()
 		for _, mb := range members {
 			delete(m.live, mb.ID)
 		}
 		delete(m.auto, id)
+		delete(m.missing, id)
+		delete(m.suspect, id)
+		delete(m.rolling, id)
 		m.mu.Unlock()
 		m.bus.Publish(TopicDatabase, map[string]any{"id": id, "deleted": true})
 		m.changed()
 		m.networkChanged()
+		return
+	}
+
+	if m.DatabaseHeld != nil && m.DatabaseHeld(id) {
+		// Nothing is placed, sent or removed before the recovery gets to it.
+		why := "waiting for the recovery"
+		if m.HeldStatus != nil {
+			if s := m.HeldStatus(id); s != "" {
+				why = s
+			}
+		}
+		if why != d.Status {
+			_ = m.st.SetDatabaseStatus(ctx, id, why)
+			m.publish(ctx, id)
+		}
 		return
 	}
 
@@ -771,6 +890,9 @@ func (m *Manager) reconcile(ctx context.Context, id string) {
 		}
 	}
 
+	m.mu.Lock()
+	m.rolling[id] = rolling
+	m.mu.Unlock()
 	if status != d.Status {
 		_ = m.st.SetDatabaseStatus(ctx, id, status)
 		changed = true
@@ -820,7 +942,9 @@ func (m *Manager) needsResend(nodeID, state string, updatedAt, now time.Time) bo
 	switch state {
 	case store.TaskPending:
 		return true
-	case store.TaskExited, store.TaskFailed:
+	case store.TaskExited, store.TaskFailed, store.TaskStopped:
+		// Stopped: reported removed although it is still wanted, as after a
+		// move cancelled while it stopped.
 		// Only to a connected node: the spec's resolver is only known then.
 		return m.connected(nodeID)
 	}
@@ -838,6 +962,17 @@ func (m *Manager) taskSpec(d store.Database, spec Spec, st State, sec Secrets, m
 		dns, search = m.DNS(mb.NodeID, d.Project, d.Environment)
 	}
 	if d.Engine == EnginePostgres {
+		if r := parseRebuild(d.Rebuild).Rebuild; r != nil {
+			// Rebuilt from its own archive, with its own key.
+			source := r.Source
+			st.Restore, sec.RestoreWalgKey = &source, sec.WalgKey
+		}
+		if m.Drill != nil && m.Drill() && spec.Postgres != nil {
+			// A rehearsal reads the archive and writes none.
+			pg := *spec.Postgres
+			pg.Backup = nil
+			spec.Postgres = &pg
+		}
 		walg, err := m.walgEnv(context.Background(), d, spec, st, sec)
 		if err != nil {
 			m.log.Warn("WAL-G settings", "database", d.Name, "err", err)
@@ -845,6 +980,21 @@ func (m *Manager) taskSpec(d store.Database, spec Spec, st State, sec Secrets, m
 		return pgTaskSpec(m.pgImage(d.Version), d, spec, st, sec, mb, EtcdHosts(), dns, search, walg)
 	}
 	return taskSpec(d, spec, st, sec, mb, dns, search)
+}
+
+// memberSpec is what a member is sent, and the hash it is compared by.
+func (m *Manager) memberSpec(d store.Database, spec Spec, st State, sec Secrets, mb store.DatabaseMember) (*agentv1.TaskSpec, string, error) {
+	ts := m.taskSpec(d, spec, st, sec, mb)
+	hash := specHash(ts)
+	if d.Engine == EnginePostgres {
+		// After the hash: upgrading restarts no running member. Never sent
+		// without it, so a member cannot start empty by accident. A rebuild
+		// under way keeps its restore.
+		if err := protectPgSpec(ts, st.HasData() && !parseRebuild(d.Rebuild).rebuilding()); err != nil {
+			return nil, "", err
+		}
+	}
+	return ts, hash, nil
 }
 
 // resolve fills in how the node pulls the image. It runs after the spec
@@ -868,13 +1018,17 @@ func (m *Manager) imageReady(ctx context.Context, image string) error {
 }
 
 func (m *Manager) send(ctx context.Context, d store.Database, spec Spec, st State, sec Secrets, mb *store.DatabaseMember) {
-	ts := m.taskSpec(d, spec, st, sec, *mb)
-	mb.SpecHash = specHash(ts)
+	ts, hash, err := m.memberSpec(d, spec, st, sec, *mb)
+	if err != nil {
+		m.log.Error("protect database member", "member", mb.ID, "err", err)
+		return
+	}
+	mb.SpecHash = hash
 	m.resolve(ts)
 	if err := m.st.UpdateDatabaseMember(ctx, *mb, m.now().UTC()); err != nil {
 		m.log.Warn("update database member", "member", mb.ID, "err", err)
 	}
-	err := m.gw.Send(mb.NodeID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_RunTask{RunTask: &agentv1.RunTask{Spec: ts}}})
+	err = m.gw.Send(mb.NodeID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_RunTask{RunTask: &agentv1.RunTask{Spec: ts}}})
 	if err != nil && !errors.Is(err, agentgw.ErrNotConnected) {
 		m.log.Warn("send database member", "member", mb.ID, "err", err)
 	}
@@ -915,6 +1069,12 @@ func memberName(mb store.DatabaseMember) string {
 		return "s" + strconv.Itoa(mb.Ordinal)
 	}
 	return "m" + strconv.Itoa(mb.Ordinal)
+}
+
+func (m *Manager) lifecycle() {
+	if m.OnLifecycle != nil {
+		m.OnLifecycle()
+	}
 }
 
 func (m *Manager) changed() {
@@ -971,15 +1131,14 @@ func (m *Manager) onTaskStatus(node store.Node, s *agentv1.TaskStatus) {
 			}
 			return
 		}
+
 		// Left over from a removed member or database: remove it, with its
 		// volume when the removal recorded one. Otherwise the volume stays
 		// unless the operator removes it on purpose.
-		var volumes []string
-		if oerr == nil {
-			volumes = []string{orphan.Volume}
+		if stop, volumes := m.unknownMember(ctx, s.GetTaskId()); stop {
+			_ = m.gw.Send(node.ID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_StopTask{StopTask: &agentv1.StopTask{
+				TaskId: s.GetTaskId(), TimeoutSeconds: 10, Remove: true, RemoveVolumes: volumes}}})
 		}
-		_ = m.gw.Send(node.ID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_StopTask{StopTask: &agentv1.StopTask{
-			TaskId: s.GetTaskId(), TimeoutSeconds: 10, Remove: true, RemoveVolumes: volumes}}})
 		return
 	} else if err != nil {
 		return
@@ -1004,6 +1163,26 @@ func (m *Manager) onTaskStatus(node store.Node, s *agentv1.TaskStatus) {
 	m.publish(ctx, mb.DatabaseID)
 	m.changed()
 	m.Enqueue(mb.DatabaseID)
+}
+
+// unknownMember decides what to do with a member container no record names:
+// whether to stop it, and which volumes to remove with it. During a recovery
+// it may be newer than the restored records, so only one that was given up on
+// is stopped, and no volume is removed.
+func (m *Manager) unknownMember(ctx context.Context, taskID string) (stop bool, volumes []string) {
+	orphan, err := m.st.DatabaseOrphanByTask(ctx, taskID)
+	known := err == nil
+	if known && orphan.Volume == "" {
+		return true, nil
+	}
+	if m.Hold != nil && m.Hold("cleanup") {
+		return false, nil
+	}
+	// The volume goes only when the removal recorded one.
+	if known {
+		return true, []string{orphan.Volume}
+	}
+	return true, nil
 }
 
 // onConnect reconciles a node's database containers with its members.
@@ -1040,9 +1219,21 @@ func (m *Manager) onConnect(c agentgw.Conn) {
 			if seen[o.TaskID] || etcdSeen[o.TaskID] {
 				continue // stopped with its volume above
 			}
+			if o.Volume == "" { // only its container was to go, and it has
+				_ = m.st.DeleteDatabaseOrphan(ctx, o.TaskID)
+				continue
+			}
+			if m.Hold != nil && m.Hold("cleanup") {
+				continue // no volume is removed during a recovery
+			}
 			// The container is already gone; remove the volume left behind.
+			volumes := m.orphanVolumes(ctx, c.Node.ID, o)
+			if volumes == nil { // in use again: there is nothing left over
+				_ = m.st.DeleteDatabaseOrphan(ctx, o.TaskID)
+				continue
+			}
 			err := m.gw.Send(c.Node.ID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_StopTask{StopTask: &agentv1.StopTask{
-				TaskId: o.TaskID, TimeoutSeconds: 10, Remove: true, RemoveVolumes: []string{o.Volume}}}})
+				TaskId: o.TaskID, TimeoutSeconds: 10, Remove: true, RemoveVolumes: volumes}}})
 			if err == nil {
 				_ = m.st.DeleteDatabaseOrphan(ctx, o.TaskID)
 			}

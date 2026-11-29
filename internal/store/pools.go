@@ -225,3 +225,10 @@ func (s *Store) LastPoolEvent(ctx context.Context, poolID, kind string) (PoolEve
 	e.At = time.Unix(at, 0).UTC()
 	return e, err
 }
+
+// AbandonCreatingPoolServers marks servers still being created as failed:
+// nothing deletes a failed one.
+func (s *Store) AbandonCreatingPoolServers(ctx context.Context, why string, now time.Time) error {
+	_, err := s.W.ExecContext(ctx, `UPDATE pool_servers SET state = 'failed', message = ?, updated_at = ? WHERE state = 'creating'`, why, now.Unix())
+	return err
+}

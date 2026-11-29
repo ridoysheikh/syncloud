@@ -52,6 +52,8 @@ It runs at `https://git.<base-domain>` and is connected as **`git`**, with webho
 
 Turning it off keeps the repositories, which come back when you turn it on again.
 
+With [recovery storage](../operations/backup-restore.md#recovery-storage) set up, the built-in server is dumped there daily (repositories and its database, encrypted; the newest 7 are kept). `synctl gitserver dumps` lists them, and `synctl gitserver dump` takes one now. A dump is stored only when what arrived matches the file in the server's container.
+
 ## Container registries
 
 **Registry → Upstreams** stores credentials for pulling private images from Docker Hub, GHCR, Quay, GitLab or any registry:

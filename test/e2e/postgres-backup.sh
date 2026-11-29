@@ -17,13 +17,13 @@ docker image inspect $S3IMG >/dev/null 2>&1 || docker pull -q $S3IMG >/dev/null
 trap cleanup EXIT
 setup_cluster
 docker save $S3IMG -o "$BIN/s3.tar"
-x sc-e2e-w2 docker load -q -i /opt/sc/s3.tar >/dev/null
+x $E2E-w2 docker load -q -i /opt/sc/s3.tar >/dev/null
 wait_mesh
 
 P=localhost:7070/api/v1
 ENV=$P/projects/shop/environments/production
 DB=$P/databases/orders
-apie() { x sc-e2e-ctl curl -sS -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "$@"; } # body even on errors
+apie() { x $E2E-ctl curl -sS -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "$@"; } # body even on errors
 py() { python3 -c "import json,sys; d=json.load(sys.stdin); $1"; }
 wait_for() { # description, condition (shell)
   local d=$1; shift
@@ -42,7 +42,7 @@ api -X PUT $ENV/services/minio -d "{\"image\":\"$S3IMG\",\"command\":[\"--access
 for _ in $(seq 1 60); do api $ENV/services/minio/tasks | grep -q '"state":"running","ip":"10\.' && break; sleep 2; done
 MIP=$(api $ENV/services/minio/tasks | grep -o '"state":"running","ip":"[0-9.]*"' | head -1 | grep -o '10\.[0-9.]*')
 [ -n "$MIP" ] || fail "the S3 server is not running"
-for _ in $(seq 1 30); do x sc-e2e-ctl curl -s -o /dev/null "http://$MIP:9000/" && break; sleep 1; done
+for _ in $(seq 1 30); do x $E2E-ctl curl -s -o /dev/null "http://$MIP:9000/" && break; sleep 1; done
 api $P/s3/endpoints -d "{\"name\":\"minio\",\"url\":\"http://$MIP:9000\",\"accessKeyId\":\"syncloud\",\"secretAccessKey\":\"minio-secret-123\",\"pathStyle\":true}" >/dev/null
 api $P/s3/endpoints/minio/buckets -d '{"name":"pg-backups"}' >/dev/null
 echo "  ✓ S3 at $MIP:9000, bucket pg-backups"
@@ -69,6 +69,7 @@ T=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 sleep 3
 w orders "INSERT INTO events (id, what) VALUES (1000, 'after the moment'); DELETE FROM events WHERE id <= 10"
 AFTER=$(date -u +%s)
+switch_wal orders
 # archive_timeout (60 s) ships the segment holding the later writes.
 wait_for "WAL past the moment archived" 'api "$DB/backups" | py "
 import datetime
@@ -98,15 +99,50 @@ api "$DB/backups" | py 'assert len(d["backups"]) >= 2, d["backups"]'
 api -X PUT "$DB" -d "$(api "$DB" | py 'import json; s = d["spec"]; s["replicas"] = {"min": 1, "max": 1}; print(json.dumps({"spec": s}))')" >/dev/null
 wait_for "healthy with a replica" '[ "$(health orders)" = healthy ] && api "$DB" | py "assert len([m for m in d[\"members\"] if m[\"kind\"] == \"data\"]) == 2"'
 RNODE=$(api "$DB" | py 'print([m["node"] for m in d["members"] if m["name"] == "m1"][0])')
-RC=sc-e2e-$RNODE; [ "$RNODE" = ctl-0 ] && RC=sc-e2e-ctl
+RC=$E2E-$RNODE; [ "$RNODE" = ctl-0 ] && RC=$E2E-ctl
 x "$RC" sh -c 'docker logs $(docker ps -q --filter label=syncloud.db_member=m1 --filter label=syncloud.database=orders) 2>&1' | grep -q 'replica has been created using walg' || fail "m1 did not clone from WAL-G"
 echo "  ✓ manual backup; one run at a time; the new replica m1 cloned from the latest base backup"
+
+echo "== switchover with WAL overwrite prevention"
+for m in m0 m1; do
+  node=$(api "$DB" | py "print([x['node'] for x in d['members'] if x['name'] == '$m'][0])")
+  c=$E2E-$node; [ "$node" = ctl-0 ] && c=$E2E-ctl
+  x "$c" sh -c "docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' \$(docker ps -q --filter label=syncloud.db_member=$m --filter label=syncloud.database=orders)" |
+    grep -q '^WALG_PREVENT_WAL_OVERWRITE=true$' || fail "$m may overwrite archived WAL"
+done
+primary() { api "$DB" | py 'print(([x["name"] for x in d["members"] if x.get("role") == "primary"] or [""])[0])'; }
+OLD=$(primary)
+api -X POST "$DB/failover" >/dev/null
+wait_for "another primary" 'p=$(primary); [ -n "$p" ] && [ "$p" != "$OLD" ] && [ "$(health orders)" = healthy ]'
+# Right after a switchover the controller may still try the old primary.
+note() { w orders "INSERT INTO events (id, what) VALUES ($1, '$2') ON CONFLICT DO NOTHING" 2>/dev/null; }
+wait_for "a write on the new primary" 'note 3000 switchover'
+AFTER=$(date -u +%s)
+switch_wal orders
+wait_for "WAL of the new primary archived" 'api "$DB/backups" | py "
+import datetime
+to = datetime.datetime.fromisoformat(d[\"window\"][\"to\"].replace(\"Z\", \"+00:00\")).timestamp()
+assert to > $AFTER + 1, (to, $AFTER)" 2>/dev/null'
+api "$DB/backups" | py 'assert d["archiver"]["failedCount"] == 0, d["archiver"]'
+# The old primary follows again without a stuck archive: switch back.
+api -X POST "$DB/failover" >/dev/null
+wait_for "the first primary again" '[ "$(primary)" = "$OLD" ] && [ "$(health orders)" = healthy ]'
+wait_for "a write after switching back" 'note 3001 back'
+AFTER=$(date -u +%s)
+switch_wal orders
+wait_for "WAL archived after switching back" 'api "$DB/backups" | py "
+import datetime
+to = datetime.datetime.fromisoformat(d[\"window\"][\"to\"].replace(\"Z\", \"+00:00\")).timestamp()
+assert to > $AFTER + 1, (to, $AFTER)" 2>/dev/null'
+api "$DB/backups" | py 'assert d["archiver"]["failedCount"] == 0, d["archiver"]'
+echo "  ✓ archiving continues across two switchovers with overwrite prevention"
 
 echo "== CLI"
 PAT=$(api localhost:7070/api/v1/iam/tokens -d '{"name":"e2e"}' | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
 # The endpoint comes from the environment: "db backup config" has its own --endpoint (the S3 one).
-S="x -e SYNCLOUD_TOKEN=$PAT -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 sc-e2e-ctl /opt/sc/synctl"
-$S db backups orders | grep -q 'Restore:  any moment from' || fail "synctl db backups"
+S="x -e SYNCLOUD_TOKEN=$PAT -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 $E2E-ctl /opt/sc/synctl"
+out=$($S db backups orders)
+grep -q 'Restore:  any moment from' <<<"$out" || fail "synctl db backups: $out"
 # Into the source's project: the S3 service here only accepts its own environment.
 $S db restore orders orders-clone | grep -q 'Restoring orders into orders-clone (shop/production)' || fail "synctl db restore"
 wait_for "the clone is healthy" '[ "$(health orders-clone)" = healthy ]'

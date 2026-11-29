@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ridoysheikh/syncloud/internal/backup"
 	"log/slog"
 	"math"
 	"sort"
@@ -76,6 +77,7 @@ var (
 		"node_overload": "a node's CPU, memory or disk is above a threshold", "database_failover": "a managed database gets a new primary",
 		"database_health": "a managed database is degraded or down", "system_component": "a system component (Traefik, registry, …) is not running",
 		"backup": "controller backups fail or stop", "certificate": "a certificate is about to expire or can't be renewed",
+		"protection":      "some data is not backed up (Settings → Disaster recovery)",
 		"controller_disk": "the controller's data disk is filling up",
 	}
 	RuleMetrics = map[string]string{
@@ -191,6 +193,12 @@ type HealthSource interface {
 }
 
 type Manager struct {
+	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// may be nil.
+	Hold func(kind string) bool
+	// Standby holds back every write outside the cluster while this
+	// controller does not own it (Phase 29c); may be nil.
+	Standby func() (string, bool)
 	st      *store.Store
 	box     *secrets.Box
 	metrics MetricsSource
@@ -384,6 +392,12 @@ func (m *Manager) TestChannel(ctx context.Context, id string) error {
 
 // send delivers to a channel; email goes through the platform SMTP.
 func (m *Manager) send(ctx context.Context, typ string, cfg ChannelConfig, n Notification) error {
+	if m.Hold != nil && m.Hold("notify") {
+		return backup.ErrRecovering
+	}
+	if err := backup.StandbyError(m.Standby); err != nil {
+		return err
+	}
 	if typ == "email" {
 		return m.sendEmail(ctx, cfg, n)
 	}

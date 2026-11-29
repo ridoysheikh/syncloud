@@ -28,6 +28,8 @@ var recoverCases = []struct {
 }{
 	{"exited", store.TaskExited, time.Minute, true, true},
 	{"failed", store.TaskFailed, time.Minute, true, true},
+	// Removed but still recorded: a move cancelled while it stopped.
+	{"stopped", store.TaskStopped, time.Minute, true, true},
 	{"pending", store.TaskPending, time.Minute, true, true},
 	{"just exited", store.TaskExited, 5 * time.Second, true, false}, // not in a tight loop
 	// Without the node, the spec lacks its resolver: its hash would be wrong.
@@ -128,5 +130,23 @@ func TestDatabaseMemberIsRestarted(t *testing.T) {
 				t.Errorf("resent = %v, want %v", resent, c.resent)
 			}
 		})
+	}
+}
+
+// An etcd member's volume is named after its member name, which a
+// replacement reuses: a recorded orphan must not delete a volume in use.
+func TestOrphanKeepsEtcdVolumeInUse(t *testing.T) {
+	ctx := context.Background()
+	m, now := testManager(t, true)
+	o := store.DatabaseOrphan{TaskID: EtcdPrefix + "old", NodeID: "node_1", Volume: etcdVolume(0), CreatedAt: now}
+	if v := m.orphanVolumes(ctx, "node_1", o); len(v) != 1 {
+		t.Errorf("free volume kept: %v", v)
+	}
+	mb := store.EtcdMember{ID: EtcdPrefix + "new", NodeID: "node_1", State: store.TaskPending, Cluster: "e0=" + etcdPeerURL(0), CreatedAt: now}
+	if err := m.st.CreateEtcdMember(ctx, mb); err != nil {
+		t.Fatal(err)
+	}
+	if v := m.orphanVolumes(ctx, "node_1", o); v != nil {
+		t.Errorf("removing a volume in use: %v", v)
 	}
 }

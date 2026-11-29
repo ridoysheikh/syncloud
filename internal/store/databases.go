@@ -21,6 +21,8 @@ type Database struct {
 	Version       string
 	Spec          string
 	State         string
+	Snapshots     string // Valkey snapshots and a restore from one
+	Rebuild       string // archive generation and a rebuild after a loss
 	Network       string
 	Secrets       []byte
 	Status        string
@@ -105,14 +107,14 @@ type DatabaseEvent struct {
 }
 
 const databaseCols = `SELECT d.id, coalesce(d.environment_id, ''), coalesce(p.name, ''), coalesce(e.name, ''), d.name, d.engine, d.version,
-	d.spec, d.state, d.network, d.secrets_enc, d.status, d.deleting, coalesce(d.vip_rw, 0), coalesce(d.vip_ro, 0), d.created_at, d.updated_at
+	d.spec, d.state, d.network, d.secrets_enc, d.status, d.deleting, coalesce(d.vip_rw, 0), coalesce(d.vip_ro, 0), d.created_at, d.updated_at, d.snapshots, d.rebuild
 	FROM databases d LEFT JOIN environments e ON e.id = d.environment_id LEFT JOIN projects p ON p.id = e.project_id`
 
 func scanDatabase(r scanner) (Database, error) {
 	var d Database
 	var created, updated int64
 	err := r.Scan(&d.ID, &d.EnvironmentID, &d.Project, &d.Environment, &d.Name, &d.Engine, &d.Version, &d.Spec, &d.State, &d.Network, &d.Secrets,
-		&d.Status, &d.Deleting, &d.VIPRW, &d.VIPRO, &created, &updated)
+		&d.Status, &d.Deleting, &d.VIPRW, &d.VIPRO, &created, &updated, &d.Snapshots, &d.Rebuild)
 	d.CreatedAt, d.UpdatedAt = time.Unix(created, 0).UTC(), time.Unix(updated, 0).UTC()
 	return d, err
 }
@@ -140,9 +142,9 @@ func (s *Store) CreateDatabase(ctx context.Context, d Database) error {
 	if d.Network == "" {
 		d.Network = "{}"
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO databases (id, environment_id, name, engine, version, spec, state, network, secrets_enc, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, d.ID, env, d.Name, d.Engine, d.Version, d.Spec, d.State, d.Network, d.Secrets,
-		d.CreatedAt.Unix(), d.CreatedAt.Unix()); isUnique(err) {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO databases (id, environment_id, name, engine, version, spec, state, network, secrets_enc, created_at, updated_at, snapshots)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, d.ID, env, d.Name, d.Engine, d.Version, d.Spec, d.State, d.Network, d.Secrets,
+		d.CreatedAt.Unix(), d.CreatedAt.Unix(), d.Snapshots); isUnique(err) {
 		return ErrNameTaken
 	} else if err != nil {
 		return err
@@ -219,6 +221,28 @@ func (s *Store) SetDatabaseNetworkClaims(ctx context.Context, id, network string
 		return err
 	}
 	return tx.Commit()
+}
+
+// SetDatabaseSecrets replaces a database's sealed secrets.
+func (s *Store) SetDatabaseSecrets(ctx context.Context, id string, sealed []byte) error {
+	return s.execOne(ctx, `UPDATE databases SET secrets_enc = ? WHERE id = ?`, sealed, id)
+}
+
+// SetDatabaseSnapshots saves what a database's snapshots have done.
+func (s *Store) SetDatabaseSnapshots(ctx context.Context, id, record string) error {
+	return s.execOne(ctx, `UPDATE databases SET snapshots = ? WHERE id = ?`, record, id)
+}
+
+// ForgetDatabaseOrphanVolumes keeps pending removals of member containers
+// but none of their database volumes.
+func (s *Store) ForgetDatabaseOrphanVolumes(ctx context.Context) error {
+	_, err := s.W.ExecContext(ctx, `UPDATE database_orphans SET volume = '' WHERE volume LIKE 'syncloud-db-%'`)
+	return err
+}
+
+// SetDatabaseRebuild saves a database's archive generation and rebuild.
+func (s *Store) SetDatabaseRebuild(ctx context.Context, id, record string) error {
+	return s.execOne(ctx, `UPDATE databases SET rebuild = ? WHERE id = ?`, record, id)
 }
 
 func (s *Store) SetDatabaseState(ctx context.Context, id, state string) error {

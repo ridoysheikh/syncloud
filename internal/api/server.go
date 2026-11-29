@@ -21,6 +21,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/discovery"
 	"github.com/ridoysheikh/syncloud/internal/dns"
 	"github.com/ridoysheikh/syncloud/internal/domain"
+	"github.com/ridoysheikh/syncloud/internal/dr"
 	"github.com/ridoysheikh/syncloud/internal/edge"
 	"github.com/ridoysheikh/syncloud/internal/events"
 	"github.com/ridoysheikh/syncloud/internal/execrelay"
@@ -79,6 +80,8 @@ type Server struct {
 	onSetup               func()
 	branding              *branding.Manager
 	backups               *backup.Manager
+	dr                    *dr.Manager
+	recovery              Recovery
 	mesh                  *mesh.Manager
 	downloadsDir          string
 	workloads             *workload.Manager
@@ -136,6 +139,8 @@ type Server struct {
 	// token per repository and action, so a CI pushing several images makes
 	// many requests in a row.
 	registryLimiter *attemptLimiter
+	moveLimiter     *attemptLimiter
+	mover           Mover
 }
 
 type Options struct {
@@ -163,6 +168,10 @@ type Options struct {
 	OnSetup func()
 	// Backups manages S3 backups (§13); may be nil.
 	Backups *backup.Manager
+	// DR reports what is backed up and what is at risk; may be nil.
+	DR *dr.Manager
+	// Recovery shows a recovery of this cluster; may be nil.
+	Recovery Recovery
 	// Mesh reports the private network (§8); may be nil.
 	Mesh *mesh.Manager
 	// DownloadsDir holds agent/CLI binaries served at /downloads/ ("" disables).
@@ -211,6 +220,8 @@ type Options struct {
 	Ingress          *ingress.Manager
 	HostFirewall     *hostfw.Manager
 	Ports            *ports.Ledger
+	// Move hands the cluster over to a new server (Phase 29d); may be nil.
+	Move Mover
 	// DNS manages domains, DNS providers and records (Phase 28); may be nil.
 	DNS            *dns.Service
 	Protection     *lbprotect.Manager
@@ -257,6 +268,8 @@ func New(o Options) *Server {
 		onSetup:               o.OnSetup,
 		branding:              o.Branding,
 		backups:               o.Backups,
+		dr:                    o.DR,
+		recovery:              o.Recovery,
 		mesh:                  o.Mesh,
 		downloadsDir:          o.DownloadsDir,
 		workloads:             o.Workloads,
@@ -286,6 +299,7 @@ func New(o Options) *Server {
 		hostFW:                o.HostFirewall,
 		ports:                 o.Ports,
 		dns:                   o.DNS,
+		mover:                 o.Move,
 		protection:            o.Protection,
 		upgrades:              o.Upgrades,
 		s3:                    o.S3,
@@ -306,6 +320,7 @@ func New(o Options) *Server {
 		setupLimiter:          newAttemptLimiter(10, 5*time.Minute),
 		joinLimiter:           newAttemptLimiter(20, 5*time.Minute),
 		registryLimiter:       newAttemptLimiter(100, 5*time.Minute),
+		moveLimiter:           newAttemptLimiter(20, 5*time.Minute),
 	}
 	if o.Store != nil {
 		v, _, _ := o.Store.GetSetting(context.Background(), SettingRequireMFA)
@@ -467,6 +482,21 @@ func (s *Server) Routes() []Route {
 		{Method: "GET", Path: "/api/v1/backups", h: s.handleListBackups},
 		{Method: "POST", Path: "/api/v1/backups", h: s.handleRunBackup},
 		{Method: "GET", Path: "/api/v1/backups/download", h: s.handleDownloadBackup},
+		{Method: "GET", Path: "/api/v1/backups/protection", h: s.handleGetDataProtection},
+		{Method: "GET", Path: "/api/v1/cluster-move", h: s.handleGetMove},
+		{Method: "POST", Path: "/api/v1/cluster-move", h: s.handleStartMove},
+		{Method: "DELETE", Path: "/api/v1/cluster-move", h: s.handleCancelMove},
+		{Method: "GET", Path: "/api/v1/cluster-move/handover", Public: true, h: s.handover(s.handleGetMoveHandover)},
+		{Method: "GET", Path: "/api/v1/cluster-move/handover/backup", Public: true, h: s.handover(s.handleGetMoveHandoverBackup)},
+		{Method: "POST", Path: "/api/v1/cluster-move/handover/prepare", Public: true, h: s.handover(s.handlePrepareMoveHandover)},
+		{Method: "POST", Path: "/api/v1/cluster-move/handover/commit", Public: true, h: s.handover(s.handleCommitMoveHandover)},
+		{Method: "POST", Path: "/api/v1/cluster-move/handover/report", Public: true, h: s.handover(s.handleReportMoveHandover)},
+		{Method: "GET", Path: "/api/v1/cluster-restore", h: s.handleGetRecovery},
+		{Method: "POST", Path: "/api/v1/cluster-restore/items/{id}/retry", h: s.handleRetryRecoveryItem},
+		{Method: "GET", Path: "/api/v1/backups/kept", h: s.handleListKeptBackups},
+		{Method: "GET", Path: "/api/v1/databases/{database}/snapshots", h: s.handleListDatabaseSnapshots},
+		{Method: "POST", Path: "/api/v1/databases/{database}/snapshots", h: s.handleCreateDatabaseSnapshot},
+		{Method: "DELETE", Path: "/api/v1/backups/kept/{id}", h: s.handlePurgeKeptBackup},
 		{Method: "GET", Path: "/api/v1/network/mesh", h: s.handleMesh},
 		{Method: "PUT", Path: "/api/v1/nodes/{id}/schedulable", h: s.handleSetSchedulable},
 		{Method: "POST", Path: "/api/v1/nodes/{id}/drain", h: s.handleDrainNode},
@@ -629,6 +659,8 @@ func (s *Server) Routes() []Route {
 		{Method: "GET", Path: "/api/v1/gitserver", h: s.handleGetGitServer},
 		{Method: "PUT", Path: "/api/v1/gitserver", h: s.handleSetGitServer},
 		{Method: "GET", Path: "/api/v1/gitserver/credentials", h: s.handleGitServerCredentials},
+		{Method: "GET", Path: "/api/v1/gitserver/dumps", h: s.handleListGitServerDumps},
+		{Method: "POST", Path: "/api/v1/gitserver/dumps", h: s.handleCreateGitServerDump},
 		{Method: "GET", Path: "/api/v1/integrations/git", h: s.handleListGitConnections},
 		{Method: "POST", Path: "/api/v1/integrations/git", h: s.handleCreateGitConnection},
 		{Method: "GET", Path: "/api/v1/integrations/git/{connection}", h: s.handleGetGitConnection},
@@ -736,7 +768,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /branding/{file}", s.handleBrandingFile)
 	mux.Handle("/", spaHandler(s.web, s.brandIndex))
 
-	return s.recoverPanics(s.logRequests(checkOrigin(securityHeaders(mux))))
+	return s.recoverPanics(s.logRequests(checkOrigin(securityHeaders(s.blockChanges(mux)))))
 }
 
 func handleOpenAPI(w http.ResponseWriter, _ *http.Request) {

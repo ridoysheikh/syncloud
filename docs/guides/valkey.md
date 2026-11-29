@@ -82,6 +82,19 @@ The **Autoscaling** tab lists every change with its reason.
 
 Data lives in node-local volumes, and deleting the database deletes them.
 
+## Snapshots
+
+With [recovery storage](../operations/backup-restore.md#recovery-storage) set up, every database with persistence is copied there every 6 hours. The newest 28 copies are kept, each encrypted with the database's own key. A cache with persistence `none` is not copied.
+
+```sh
+synctl db snapshots cache                       # what there is
+synctl db snapshot cache                        # take one now
+synctl db create cache-copy --from-snapshot cache                       # the newest
+synctl db create cache-then --from-snapshot cache --snapshot snap-20261129T060000Z.svk
+```
+
+A snapshot holds every logical database (`SELECT 0`–`15`). It loads into a **new** database once it runs. A key expires at the moment it would have expired in the original, so one that has expired by then isn't loaded. The copy reads keys one after another, so it is **not one instant across keys**: a key written while the copy runs may be from before or after the change. Loading is tried again for a while if it fails, and the database's events say how many keys were loaded.
+
 ## Explorer and console
 
 On the database's page:

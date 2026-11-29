@@ -2,6 +2,32 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org): from 1.0, breaking changes come only in a new major version. Releases before 1.0 could break things in a minor version, and each entry says how to upgrade.
 
+## [Unreleased]
+
+### Upgrading
+
+- If controller backups are set up, databases without backups get them one at a time after the upgrade (a single-server PostgreSQL database **restarts once**), and the registry's images move to that storage. Turn it off per database with `synctl db backup config NAME --off`.
+- Upgrade the controller **and the agents** as usual. Workers can follow a moved controller only with the new agent, and daily Git server dumps need it on the controller's server. Running databases are not restarted. A database gets the new protections the next time its container is sent to its server, which always happens after its data was lost.
+
+### Added
+
+- **Automatic recovery.** `install.sh --restore` with the S3 access and the recovery key rebuilds a lost cluster on a new server: the controller, PostgreSQL and Valkey under the same names and passwords, the Git server, images, services and DNS, and it makes new backups afterwards. **Settings → Recovery** (`synctl recovery`) shows progress. `--drill` rehearses it without changing anything outside the new server.
+- **Workers find a moved controller** through a signed file in the backup storage.
+- **Move to a new server.** **Settings → Move to a new server** (`synctl cluster move`) gives one command (`install.sh --move-from`) that moves a running cluster without losing data. Only what writes on the old server stops while it is copied; the new server verifies it before taking over, and you can cancel until then.
+- **One controller owns the backup storage.** A replaced one goes on standby and writes nothing outside. `syncloud-controller take-ownership` undoes it.
+- **Recovery storage.** The controller's backup destination, which can now be given at setup, is where everything is backed up by default: PostgreSQL (on for new databases, switched on one at a time for existing ones), Valkey snapshots every 6 hours, daily dumps of the built-in Git server, and the registry's images.
+- **Disaster recovery page** (**Settings → Disaster recovery**, `synctl protection`): what is protected and what is at risk, why, and what to keep off the servers. New **Data at risk** alert rule.
+- **Deleted databases are kept.** Their backups and keys stay until purged (`synctl db kept`), and can be restored.
+- Controller backups also keep the newest copy of each of the last 30 days, carry the controller's settings and release, and run soon after databases or storage change.
+
+### Fixed
+
+- **Command output sent without a terminal could be damaged.** When a command in a container printed more than a few kilobytes (`synctl exec` without a terminal, for example), Docker's internal framing bytes could end up in the output. Agents now remove them correctly; upgrade the agents too.
+- **PostgreSQL databases could not start after a server was wiped and the controller restored.** The controller assumed the platform etcd still had authentication on, so it could not use the new, empty one, and no database or restore could start.
+- **A PostgreSQL database that lost its data could start empty.** It now shows as **data-missing** and is never initialised again; restore it from its backups. Without this, the empty database could overwrite WAL in its own backup archive.
+- **Archived WAL can no longer be overwritten.**
+- **Volumes of replaced etcd members were never removed.**
+
 ## [1.0.0]
 
 ### Upgrading

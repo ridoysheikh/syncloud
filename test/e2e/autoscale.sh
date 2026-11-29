@@ -11,7 +11,7 @@ WITH_METRICS=1
 CTL_FLAGS="--system-tasks=true"
 trap cleanup EXIT
 setup_cluster
-for t in registry traefik vlogs vmetrics; do x sc-e2e-ctl docker load -q -i /opt/sc/$t.tar >/dev/null; done
+for t in registry traefik vlogs vmetrics; do x $E2E-ctl docker load -q -i /opt/sc/$t.tar >/dev/null; done
 wait_mesh
 for _ in $(seq 1 60); do
   [ "$(api localhost:7070/api/v1/system/tasks | grep -o '"state":"running"' | wc -l)" -ge 4 ] && break; sleep 2
@@ -37,14 +37,14 @@ api -X PUT "$SVC/web/autoscaling" -d '{"min":1,"max":4,"metric":"rps","target":2
 echo "  ✓ policies are validated"
 
 echo "== scale out on requests per task"
-for _ in $(seq 1 60); do [ "$(x sc-e2e-ctl curl -s -o /dev/null -w '%{http_code}' -H 'Host: web-production-shop.localhost' http://127.0.0.1:8080/hostname)" = 200 ] && break; sleep 2; done
-x -d sc-e2e-ctl sh -c 'touch /tmp/load; while [ -f /tmp/load ]; do curl -s -o /dev/null -H "Host: web-production-shop.localhost" http://127.0.0.1:8080/hostname; sleep 0.08; done'
+for _ in $(seq 1 60); do [ "$(x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -H 'Host: web-production-shop.localhost' http://127.0.0.1:8080/hostname)" = 200 ] && break; sleep 2; done
+x -d $E2E-ctl sh -c 'touch /tmp/load; while [ -f /tmp/load ]; do curl -s -o /dev/null -H "Host: web-production-shop.localhost" http://127.0.0.1:8080/hostname; sleep 0.08; done'
 wait_desired web -ge 3 150
 api "$SVC/web/scaling-events" | grep -q '"reason":"rps [0-9.]* > target 2 requests/s per task → 1→[34] tasks"' || fail "scale-out reason: $(api "$SVC/web/scaling-events")"
 echo "  ✓ ~10 req/s against a target of 2 per task: 1 → $(desired web) tasks ($(api "$SVC/web/scaling-events" | grep -o '"reason":"[^"]*"' | head -1))"
 
 echo "== scale in when the load stops"
-x sc-e2e-ctl rm -f /tmp/load
+x $E2E-ctl rm -f /tmp/load
 wait_desired web -eq 1 240
 api "$SVC/web/scaling-events" | grep -q '"reason":"rps [0-9.]* < target 2 requests/s per task for 2 checks → [2-4]→1 tasks"' || fail "scale-in reason: $(api "$SVC/web/scaling-events")"
 echo "  ✓ idle: back to 1 task after 2 checks and the cooldown"
@@ -68,7 +68,7 @@ c=$(api "$SVC/burner/autoscaling/charts?range=15m")
 charts_ok || fail "charts: $c"
 key=$(api localhost:7070/api/v1/iam/access-keys -d '{"description":"e2e"}')
 KID=$(echo "$key" | grep -o '"id":"SYNAK[A-Z0-9]*"' | cut -d'"' -f4); KSEC=$(echo "$key" | grep -o '"secretAccessKey":"[^"]*"' | cut -d'"' -f4)
-synctl() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" sc-e2e-ctl /opt/sc/synctl "$@" </dev/null; }
+synctl() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" $E2E-ctl /opt/sc/synctl "$@" </dev/null; }
 synctl autoscale history burner -p shop | grep -q '1 → 3' || fail "synctl autoscale history"
 synctl autoscale set burner -p shop --min 1 --max 2 --cpu 70 | grep -q 'Autoscaling on: 1–2 tasks, cpu target 70' || fail "synctl autoscale set"
 synctl autoscale off burner -p shop >/dev/null

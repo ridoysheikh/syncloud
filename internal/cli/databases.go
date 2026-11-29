@@ -205,8 +205,9 @@ func (a *app) databasesCmd() *cobra.Command {
 
 	var cf dbSpecFlags
 	var version, engine string
-	var standalone, public bool
+	var standalone, public, noBackup bool
 	var allow, access []string
+	var fromSnapshot, fromKept, snapshotName string
 	create := &cobra.Command{
 		Use: "create NAME", Short: "Create a database: standalone, or in a project environment with -p", Args: cobra.ExactArgs(1),
 		Example: `  synctl db create sessions --memory 256 --max-memory 2048 --access project:shop --public
@@ -215,7 +216,18 @@ func (a *app) databasesCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			spec := map[string]any{}
 			cf.apply(cmd, spec)
+			if noBackup {
+				pg, _ := spec["postgres"].(map[string]any)
+				if pg == nil {
+					pg = map[string]any{}
+				}
+				pg["backupOff"] = true
+				spec["postgres"] = pg
+			}
 			body := map[string]any{"name": args[0], "engine": engine, "version": version, "spec": spec}
+			if fromSnapshot != "" || fromKept != "" {
+				body["snapshot"] = map[string]any{"from": fromSnapshot, "kept": fromKept, "name": snapshotName}
+			}
 			if s.project != "" && !standalone {
 				body["project"], body["environment"] = s.project, s.env
 			}
@@ -244,6 +256,10 @@ func (a *app) databasesCmd() *cobra.Command {
 	cf.add(create)
 	create.Flags().StringVar(&engine, "engine", "valkey", "database engine (synctl db engines)")
 	create.Flags().StringVar(&version, "version", "", "engine version (default: the newest)")
+	create.Flags().StringVar(&fromSnapshot, "from-snapshot", "", "Valkey: load this database's snapshot (synctl db snapshots)")
+	create.Flags().StringVar(&fromKept, "from-kept", "", "Valkey: load a deleted database's snapshot (synctl db kept)")
+	create.Flags().StringVar(&snapshotName, "snapshot", "", "with --from-snapshot or --from-kept: this snapshot (default: the newest)")
+	create.Flags().BoolVar(&noBackup, "no-backup", false, "PostgreSQL: do not back up to the recovery storage (shown as at risk)")
 	create.Flags().BoolVar(&standalone, "standalone", false, "create outside any project even when $SYNCLOUD_PROJECT is set")
 	create.Flags().BoolVar(&public, "public", false, "serve the database outside the cluster at <name>.db.<base-domain> on its own ports (TLS or plain)")
 	create.Flags().StringSliceVar(&allow, "allow", nil, "client addresses allowed on the public endpoint (IP or CIDR; default anywhere)")
@@ -877,7 +893,8 @@ func (a *app) databasesCmd() *cobra.Command {
 		creds,
 		simple("failover", "Promote a replica to primary", "POST", "/failover", "failoverDatabase", "Failover of %s requested"),
 		metricsCmd, events, keys, keyCmd, run, info, slow)
-	db.AddCommand(restore, archive, restoreArchive)
+	db.AddCommand(restore, archive, restoreArchive, keptCommands(a, &s))
+	db.AddCommand(snapshotCommands(a)...)
 	db.AddCommand(pgCommands(a)...)
 	return db
 }

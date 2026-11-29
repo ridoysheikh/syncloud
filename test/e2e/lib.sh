@@ -17,6 +17,10 @@ CTL_NETWORK=${CTL_NETWORK:-on}
 NODES=($E2E-ctl)
 for w in $WORKERS; do NODES+=("$E2E-$w"); done
 BIN=$(mktemp -d)
+# CACHE keeps large saved images between runs and for suites running side by
+# side; nodes see it read-only as /opt/cache.
+CACHE=${E2E_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/syncloud-e2e}
+mkdir -p "$CACHE"
 
 cleanup() {
   [ "${KEEP:-0}" = 1 ] && { echo "nodes kept: ${NODES[*]}"; return; }
@@ -28,6 +32,40 @@ cleanup() {
 trap cleanup EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 x() { docker exec "$@"; }
+
+# cached_images NAME IMAGE...: saves the images once and prints the archive's
+# path inside the nodes. The file is named after the images' IDs, so a rebuilt
+# image is saved again.
+cached_images() {
+  local name=$1 id f tmp; shift
+  id=$(docker image inspect -f '{{.Id}}' "$@" | sha256sum | cut -c1-16)
+  f=$name-$id.tar
+  if [ ! -s "$CACHE/$f" ]; then
+    tmp=$(mktemp "$CACHE/.saving-XXXXXX")
+    docker save "$@" -o "$tmp"
+    chmod 644 "$tmp" && mv "$tmp" "$CACHE/$f"
+    find "$CACHE" -maxdepth 1 -name "$name-*.tar" ! -name "$f" -mtime +1 -delete
+  fi
+  echo "/opt/cache/$f"
+}
+
+# prepare_node NODE: waits for its Docker and hands it the images.
+prepare_node() {
+  local n=$1
+  for _ in $(seq 1 120); do x "$n" docker info >/dev/null 2>&1 && break; sleep 0.5; done
+  x "$n" docker load -q -i /opt/sc/busybox.tar >/dev/null
+  [ -z "${PG_TAR:-}" ] || x "$n" docker load -q -i "$PG_TAR" >/dev/null
+}
+
+# switch_wal DATABASE: closes the primary's current WAL segment, so it is
+# archived now rather than after archive_timeout (60 s).
+switch_wal() {
+  local n
+  sleep 2 # so the segment is archived after any moment noted just before
+  for n in "${NODES[@]}"; do
+    x "$n" sh -c "for c in \$(docker ps -q --filter label=syncloud.database=$1 --filter label=syncloud.db_member); do docker exec \$c psql -h /tmp -U syncloud_admin -d postgres -qAtc 'select pg_switch_wal()' >/dev/null 2>&1 || true; done" || true
+  done
+}
 
 setup_cluster() {
 docker rm -fv "${NODES[@]}" >/dev/null 2>&1 || true
@@ -82,20 +120,19 @@ if [ "${WITH_POSTGRES:-0}" = 1 ]; then
   # etcd runs from the default version's image, which must be listed too.
   case ",$PG_FLAG" in *,18=*) ;; *) PG_FLAG+=",18=$PG_IMAGE" ;; esac
   CTL_FLAGS="${CTL_FLAGS:-} --postgres-image $PG_FLAG"
-  docker save "${PG_IMAGES[@]}" -o "$BIN/postgres.tar"
+  PG_TAR=$(cached_images postgres "${PG_IMAGES[@]}")
 fi
 
 echo "== nodes"
 docker network create "$NET" >/dev/null
 for n in "${NODES[@]}"; do
-  docker run -d --privileged --name "$n" --hostname "${n#"$E2E"-}" --network "$NET" -v "$BIN:/opt/sc:ro" \
+  docker run -d --privileged --name "$n" --hostname "${n#"$E2E"-}" --network "$NET" -v "$BIN:/opt/sc:ro" -v "$CACHE:/opt/cache:ro" \
     syncloud-e2e-node dockerd -H unix:///var/run/docker.sock >/dev/null
 done
-for n in "${NODES[@]}"; do
-  for _ in $(seq 1 60); do x "$n" docker info >/dev/null 2>&1 && break; sleep 1; done
-  x "$n" docker load -q -i /opt/sc/busybox.tar >/dev/null
-  if [ "${WITH_POSTGRES:-0}" = 1 ]; then x "$n" docker load -q -i /opt/sc/postgres.tar >/dev/null; fi
-done
+# All nodes at once: loading images is the slowest part of the setup.
+local pids=() p
+for n in "${NODES[@]}"; do prepare_node "$n" & pids+=($!); done
+for p in "${pids[@]}"; do wait "$p" || fail "preparing a node"; done
 CTL_IP=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$NET\").IPAddress}}" $E2E-ctl)
 
 echo "== controller on $CTL_IP"
@@ -104,12 +141,14 @@ for _ in $(seq 1 30); do x $E2E-ctl curl -fs localhost:7070/api/v1/system/status
 x $E2E-ctl /opt/sc/syncloud-agent join --controller http://127.0.0.1:7070 --token-file /data/local-join.token --name ctl-0 --data-dir /agent >/dev/null
 x -d $E2E-ctl sh -c "/opt/sc/syncloud-agent run --data-dir /agent --network $CTL_NETWORK > /var/log/agent.log 2>&1"
 
-# Root account and a join token for the workers.
+# Root account and a join token for the workers. A test may define
+# before_setup (run now) and set SETUP_EXTRA (more fields of the request).
+if declare -F before_setup >/dev/null; then before_setup; fi
 TOK=$(x $E2E-ctl cat /data/setup-token)
 SUF=$(x $E2E-ctl cat /data/recovery-key | tr -d '-' | tail -c 7 | tr -d '\n')
 x $E2E-ctl cp /data/recovery-key /root/recovery-key # setup deletes it; restore drills need it
 x $E2E-ctl curl -fs -c /tmp/jar -H 'content-type: application/json' localhost:7070/api/v1/setup \
-  -d "{\"setupToken\":\"$TOK\",\"email\":\"e2e@example.com\",\"name\":\"E2E\",\"password\":\"e2e-password-123\",\"recoveryKeySuffix\":\"$SUF\"}" >/dev/null
+  -d "{\"setupToken\":\"$TOK\",\"email\":\"e2e@example.com\",\"name\":\"E2E\",\"password\":\"e2e-password-123\",\"recoveryKeySuffix\":\"$SUF\"${SETUP_EXTRA:-}}" >/dev/null
 JOIN=$(x $E2E-ctl curl -fs -b /tmp/jar -H 'content-type: application/json' localhost:7070/api/v1/nodes/join-tokens -d '{"singleUse":false,"ttlMinutes":30}' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
 [ -n "$JOIN" ] || fail "no join token"
 for w in $WORKERS; do
@@ -122,14 +161,16 @@ done
 }
 api() { x $E2E-ctl curl -fsS -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "$@"; }
 mesh() { x $E2E-ctl curl -fs -b /tmp/jar localhost:7070/api/v1/network/mesh; }
+# wait_mesh [HANDSHAKES]: until every node applied the mesh and the peers
+# have shaken hands (by default every pair, from both sides).
 wait_mesh() {
   echo "== waiting for the mesh"
-  local ok=0 m applied handshakes
+  local ok=0 m applied handshakes want=${1:-$((${#NODES[@]} * (${#NODES[@]} - 1)))}
   for _ in $(seq 1 60); do
     m=$(mesh || true)
     applied=$(echo "$m" | grep -o '"appliedGeneration":[1-9]' | wc -l || true)
     handshakes=$(echo "$m" | grep -o '"lastHandshake":"' | wc -l || true)
-    if [ "$applied" -eq ${#NODES[@]} ] && [ "$handshakes" -ge $((${#NODES[@]} * (${#NODES[@]} - 1))) ]; then ok=1; break; fi
+    if [ "$applied" -eq ${#NODES[@]} ] && [ "$handshakes" -ge "$want" ]; then ok=1; break; fi
     sleep 2
   done
   [ $ok = 1 ] || { echo "$m"; fail "mesh did not converge (applied=$applied handshakes=$handshakes)"; }

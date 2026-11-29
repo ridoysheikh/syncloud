@@ -1669,8 +1669,30 @@
                         "type": "string",
                         "format": "date-time",
                         "description": "recover to this moment; omit to replay the whole archive"
+                      },
+                      "kept": {
+                        "type": "string",
+                        "description": "restore from the backup of a deleted database (GET /backups/kept) instead"
                       }
                     }
+                  },
+                  "snapshot": {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": "string",
+                        "description": "a Valkey database"
+                      },
+                      "kept": {
+                        "type": "string",
+                        "description": "a deleted Valkey database's kept backup"
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "default: the newest"
+                      }
+                    },
+                    "description": "Valkey: load a snapshot into the new database once it runs"
                   }
                 }
               }
@@ -19324,6 +19346,684 @@
           }
         }
       }
+    },
+    "/api/v1/backups/kept": {
+      "get": {
+        "tags": [
+          "backups"
+        ],
+        "operationId": "listKeptBackups",
+        "summary": "List the backups of deleted databases",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/KeptBackup"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backups/kept/{id}": {
+      "delete": {
+        "tags": [
+          "backups"
+        ],
+        "operationId": "purgeKeptBackup",
+        "summary": "Forget a deleted database's backup key (its objects in S3 can then no longer be opened)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Forgotten"
+          }
+        }
+      }
+    },
+    "/api/v1/databases/{database}/snapshots": {
+      "get": {
+        "tags": [
+          "databases"
+        ],
+        "operationId": "listDatabaseSnapshots",
+        "summary": "List a Valkey database's snapshots, newest first",
+        "parameters": [
+          {
+            "name": "database",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DatabaseSnapshot"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "databases"
+        ],
+        "operationId": "createDatabaseSnapshot",
+        "summary": "Take a snapshot of a Valkey database now (they also run every 6 hours; the newest 28 are kept)",
+        "parameters": [
+          {
+            "name": "database",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseSnapshot"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gitserver/dumps": {
+      "get": {
+        "tags": [
+          "gitserver"
+        ],
+        "operationId": "listGitServerDumps",
+        "summary": "List the Git server's dumps, newest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GitServerDump"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "gitserver"
+        ],
+        "operationId": "createGitServerDump",
+        "summary": "Dump the Git server to the recovery storage now (it also runs daily; the newest 7 are kept)",
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitServerDump"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backups/protection": {
+      "get": {
+        "tags": [
+          "backups"
+        ],
+        "operationId": "getDataProtection",
+        "summary": "What is backed up to the recovery storage and what is at risk",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ProtectionItem"
+                      }
+                    },
+                    "carry": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "region": {
+                          "type": "string"
+                        },
+                        "bucket": {
+                          "type": "string"
+                        },
+                        "prefix": {
+                          "type": "string"
+                        },
+                        "accessKeyId": {
+                          "type": "string"
+                        }
+                      },
+                      "description": "What to keep off the servers, with the secret access key and the recovery key, to rebuild the cluster"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cluster-move": {
+      "get": {
+        "tags": [
+          "backups"
+        ],
+        "operationId": "getMove",
+        "summary": "The move to a new server, if any, and what stands in the way of one",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "move": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Move"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "checks": {
+                      "type": "object",
+                      "properties": {
+                        "problems": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "warnings": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "backups"
+        ],
+        "operationId": "startMove",
+        "summary": "Start a move to a new server. Answers with the one-time token and the command to run there",
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "move": {
+                      "$ref": "#/components/schemas/Move"
+                    },
+                    "token": {
+                      "type": "string"
+                    },
+                    "command": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "backups"
+        ],
+        "operationId": "cancelMove",
+        "summary": "Cancel the move; the cluster carries on here",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "move": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Move"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "checks": {
+                      "type": "object",
+                      "properties": {
+                        "problems": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "warnings": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/cluster-move/handover": {
+      "get": {
+        "tags": [
+          "backups"
+        ],
+        "operationId": "getMoveHandover",
+        "summary": "For the new server, with the move token: how far the move got",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "move": {
+                      "$ref": "#/components/schemas/Move"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/cluster-move/handover/backup": {
+      "get": {
+        "tags": [
+          "backups"
+        ],
+        "operationId": "getMoveHandoverBackup",
+        "summary": "For the new server: an encrypted controller backup, which only the recovery key opens",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/cluster-move/handover/prepare": {
+      "post": {
+        "tags": [
+          "backups"
+        ],
+        "operationId": "prepareMoveHandover",
+        "summary": "For the new server: stop writes here and make the final backup",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "move": {
+                      "$ref": "#/components/schemas/Move"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/cluster-move/handover/commit": {
+      "post": {
+        "tags": [
+          "backups"
+        ],
+        "operationId": "commitMoveHandover",
+        "summary": "For the new server, once it verified the data: hand the cluster over",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "move": {
+                      "$ref": "#/components/schemas/Move"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/cluster-move/handover/report": {
+      "post": {
+        "tags": [
+          "backups"
+        ],
+        "operationId": "reportMoveHandover",
+        "summary": "For the new server: what it is doing, shown on the old dashboard",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "step": {
+                    "type": "string"
+                  },
+                  "problem": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "move": {
+                      "$ref": "#/components/schemas/Move"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/cluster-restore": {
+      "get": {
+        "tags": [
+          "backups"
+        ],
+        "operationId": "getRecovery",
+        "summary": "The recovery of this cluster, if one ran, and why the controller is on standby",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recovery": {
+                      "$ref": "#/components/schemas/Recovery"
+                    },
+                    "standby": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cluster-restore/items/{id}/retry": {
+      "post": {
+        "tags": [
+          "backups"
+        ],
+        "operationId": "retryRecoveryItem",
+        "summary": "Try a failed item of the recovery again, a database optionally up to an earlier moment",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recovery": {
+                      "$ref": "#/components/schemas/Recovery"
+                    },
+                    "standby": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "targetTime": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -19452,6 +20152,39 @@
           "logo": {
             "type": "string",
             "description": "Logo as a data URL or base64 PNG, JPEG or WebP (optional)"
+          },
+          "recovery": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "region": {
+                "type": "string"
+              },
+              "accessKeyId": {
+                "type": "string"
+              },
+              "secretAccessKey": {
+                "type": "string"
+              },
+              "pathStyle": {
+                "type": "boolean"
+              },
+              "bucket": {
+                "type": "string"
+              },
+              "prefix": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "url",
+              "accessKeyId",
+              "secretAccessKey",
+              "bucket"
+            ],
+            "description": "Recovery storage: where the controller, and with it every other kind of data, is backed up. Checked before the account is created."
           }
         }
       },
@@ -20224,6 +20957,12 @@
             "minimum": 1,
             "description": "default 48"
           },
+          "retainDays": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 3650,
+            "description": "also keep the newest backup of each of the last N days (default 30; -1 none)"
+          },
           "pathStyle": {
             "type": "boolean",
             "readOnly": true,
@@ -20278,6 +21017,34 @@
             "format": "date-time",
             "nullable": true,
             "description": "when the recovery key was made or last rotated (on the controller host: syncloud-controller recovery-key rotate); the key itself is never served"
+          },
+          "insideCluster": {
+            "type": "boolean",
+            "description": "the storage is on this cluster, so it would be lost with it"
+          },
+          "carry": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "region": {
+                "type": "string"
+              },
+              "bucket": {
+                "type": "string"
+              },
+              "prefix": {
+                "type": "string"
+              },
+              "accessKeyId": {
+                "type": "string"
+              }
+            },
+            "description": "What to keep off the servers, with the secret access key and the recovery key, to rebuild the cluster"
+          },
+          "standby": {
+            "type": "string"
           }
         }
       },
@@ -22642,7 +23409,8 @@
               "system_component",
               "backup",
               "certificate",
-              "controller_disk"
+              "controller_disk",
+              "protection"
             ]
           },
           "severity": {
@@ -24170,7 +24938,7 @@
               },
               "backup": {
                 "type": "object",
-                "description": "WAL archiving and base backups to S3 (point-in-time recovery)",
+                "description": "WAL archiving and base backups to S3 (point-in-time recovery) Defaults to the recovery storage when the controller's backups use an S3 connection.",
                 "properties": {
                   "endpoint": {
                     "type": "string",
@@ -24249,6 +25017,10 @@
                     "description": "MiB, 0 = unlimited"
                   }
                 }
+              },
+              "backupOff": {
+                "type": "boolean",
+                "description": "Backups turned off on purpose: the recovery storage is not used by default, and the database is shown as at risk. Removing `backup` sets it; adding one clears it."
               }
             }
           }
@@ -24307,6 +25079,7 @@
               "starting",
               "checking",
               "down",
+              "data-missing",
               "deleting"
             ]
           },
@@ -26719,6 +27492,384 @@
                   "type": "string"
                 }
               }
+            }
+          }
+        }
+      },
+      "KeptBackup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "bucket": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "database": {
+            "type": "string",
+            "description": "PostgreSQL: the app database"
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "The backups of a deleted database: where they are. Its key is kept sealed, so it can be restored with restore.kept."
+      },
+      "DatabaseSnapshot": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A Valkey snapshot in the recovery storage: every key with its TTL, encrypted with the database's own key"
+      },
+      "GitServerDump": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A dump of the built-in Git server in the recovery storage, encrypted"
+      },
+      "ProtectionItem": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "controller",
+              "postgres",
+              "valkey",
+              "gitserver",
+              "registry"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string",
+            "description": "a database's project/environment"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "protected",
+              "at-risk",
+              "not-needed"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "lastBackup": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RecoveryItem": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "database",
+              "gitserver",
+              "image",
+              "service"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "recovering",
+              "verifying",
+              "done",
+              "failed",
+              "lost"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "retryAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recoveredTo": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "targetTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "action": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Move": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "preparing",
+              "ready",
+              "committed",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "receiver": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "step": {
+            "type": "string"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "newStep": {
+            "type": "string"
+          },
+          "newProblem": {
+            "type": "string"
+          },
+          "paused": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "databases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "gitFrozen": {
+            "type": "boolean"
+          },
+          "finals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "lsn": {
+                  "type": "string"
+                },
+                "snapshot": {
+                  "type": "string"
+                },
+                "dump": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "primaries": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          }
+        }
+      },
+      "Recovery": {
+        "type": "object",
+        "properties": {
+          "move": {
+            "type": "object",
+            "description": "Set for a planned move to this server",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "switchedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "cancelled": {
+                "type": "boolean"
+              },
+              "finals": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "lsn": {
+                      "type": "string"
+                    },
+                    "snapshot": {
+                      "type": "string"
+                    },
+                    "dump": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "drill": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string"
+          },
+          "oldAddress": {
+            "type": "string"
+          },
+          "newAddress": {
+            "type": "string"
+          },
+          "oldIp": {
+            "type": "string"
+          },
+          "newIp": {
+            "type": "string"
+          },
+          "backupAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "addressedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "dnsDone": {
+            "type": "boolean"
+          },
+          "dnsChanged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "manual": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecoveryItem"
             }
           }
         }

@@ -14,8 +14,8 @@ wait_mesh
 
 P=localhost:7070/api/v1
 # as JAR curl-args…: a request as another signed-in person.
-as() { local jar=$1; shift; x sc-e2e-ctl curl -sS -b "/tmp/$jar" -c "/tmp/$jar" -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "$@"; }
-code() { x sc-e2e-ctl curl -s -o /dev/null -w '%{http_code}' -b "/tmp/$1" -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "${@:2}"; }
+as() { local jar=$1; shift; x $E2E-ctl curl -sS -b "/tmp/$jar" -c "/tmp/$jar" -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "$@"; }
+code() { x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -b "/tmp/$1" -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "${@:2}"; }
 totp() { python3 -c "
 import base64,hmac,hashlib,struct,time,sys
 k=base64.b32decode(sys.argv[1]+'='*(-len(sys.argv[1])%8)); c=struct.pack('>Q',int(time.time())//30)
@@ -54,11 +54,11 @@ CI=$(api $P/iam/users -d '{"kind":"service","name":"github-deployer"}' | grep -o
 api $P/iam/attachments -d "{\"principalType\":\"user\",\"principalId\":\"$CI\",\"policy\":\"Deployer:shop\"}" >/dev/null
 key=$(api "$P/iam/access-keys?userId=$CI" -d '{"description":"ci"}')
 KID=$(echo "$key" | grep -o '"id":"SYNAK[A-Z0-9]*"' | cut -d'"' -f4); KSEC=$(echo "$key" | grep -o '"secretAccessKey":"[^"]*"' | cut -d'"' -f4)
-ci() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" sc-e2e-ctl /opt/sc/synctl "$@"; }
+ci() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" $E2E-ctl /opt/sc/synctl "$@"; }
 ci services scale web=1 -p shop </dev/null >/dev/null || fail "the deployer cannot scale"
 ci services list -p billing </dev/null >/dev/null 2>&1 && fail "the deployer listed billing"
 ci services delete web -p shop </dev/null >/dev/null 2>&1 && fail "the deployer deleted a service"
-x sc-e2e-ctl curl -s -X POST $P/auth/login -H 'content-type: application/json' -d '{"email":"github-deployer@service.syncloud.internal","password":"!"}' | grep -q unauthorized || fail "service account signed in"
+x $E2E-ctl curl -s -X POST $P/auth/login -H 'content-type: application/json' -d '{"email":"github-deployer@service.syncloud.internal","password":"!"}' | grep -q unauthorized || fail "service account signed in"
 echo "  ✓ a service account with Deployer:shop scales shop with its access key, and nothing more"
 
 echo "== quotas"
@@ -75,7 +75,7 @@ echo "== MFA and roles"
 sec=$(as ann -X POST $P/iam/mfa | grep -o '"secret":"[A-Z2-7]*"' | cut -d'"' -f4)
 [ -n "$sec" ] || fail "begin MFA"
 as ann -X POST $P/iam/mfa/enable -d "{\"code\":\"$(totp "$sec")\"}" | grep -q '"mfaEnabled":true' || fail "enable MFA"
-x sc-e2e-ctl rm -f /tmp/ann
+x $E2E-ctl rm -f /tmp/ann
 as ann -X POST $P/auth/login -d '{"email":"ann@example.com","password":"ann-password-123"}' | grep -q mfa_required || fail "login without a code"
 as ann -X POST $P/auth/login -d "{\"email\":\"ann@example.com\",\"password\":\"ann-password-123\",\"otp\":\"$(totp "$sec")\"}" | grep -q '"email"' || fail "login with a code"
 ROLE=$(api $P/iam/roles -d "{\"name\":\"auditor\",\"trust\":{\"users\":[\"$ANN\"],\"requireMfa\":true}}" | grep -o '"id":"role_[a-z0-9]*"' | cut -d'"' -f4)
@@ -83,32 +83,32 @@ api $P/iam/attachments -d "{\"principalType\":\"role\",\"principalId\":\"$ROLE\"
 creds=$(as ann -X POST $P/sts/assume-role -d '{"role":"auditor","durationSeconds":900}')
 RK=$(echo "$creds" | grep -o '"accessKeyId":"SYNAS[A-Z0-9]*"' | cut -d'"' -f4); RS=$(echo "$creds" | grep -o '"secretAccessKey":"[^"]*"' | cut -d'"' -f4); RT=$(echo "$creds" | grep -o '"sessionToken":"[^"]*"' | cut -d'"' -f4)
 [ -n "$RT" ] || fail "assume role: $creds"
-role() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$RK" -e SYNCLOUD_SECRET_ACCESS_KEY="$RS" -e SYNCLOUD_SESSION_TOKEN="$RT" sc-e2e-ctl /opt/sc/synctl "$@"; }
+role() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$RK" -e SYNCLOUD_SECRET_ACCESS_KEY="$RS" -e SYNCLOUD_SESSION_TOKEN="$RT" $E2E-ctl /opt/sc/synctl "$@"; }
 role services list -p billing </dev/null | grep -q api || fail "the read-only role cannot read billing"
 role services scale api=2 -p billing </dev/null >/dev/null 2>&1 && fail "the read-only role scaled"
 echo "  ✓ MFA sign-in, and an MFA-only role assumed with sts (read everything, change nothing)"
 
 echo "== synctl login (device flow)"
-x -d sc-e2e-ctl sh -c "HOME=/root/dev /opt/sc/synctl login --endpoint http://127.0.0.1:7070 > /tmp/login.out 2> /tmp/login.err"
-for _ in $(seq 1 20); do ucode=$(x sc-e2e-ctl sh -c "grep -o 'code=[A-Z-]*' /tmp/login.err 2>/dev/null" | cut -d= -f2); [ -n "$ucode" ] && break; sleep 0.5; done
+x -d $E2E-ctl sh -c "HOME=/root/dev /opt/sc/synctl login --endpoint http://127.0.0.1:7070 > /tmp/login.out 2> /tmp/login.err"
+for _ in $(seq 1 20); do ucode=$(x $E2E-ctl sh -c "grep -o 'code=[A-Z-]*' /tmp/login.err 2>/dev/null" | cut -d= -f2); [ -n "$ucode" ] && break; sleep 0.5; done
 [ -n "$ucode" ] || fail "synctl login printed no code"
 [ "$(code ann -X POST $P/auth/device/approve -d "{\"userCode\":\"$ucode\"}")" = 204 ] || fail "approve device"
-for _ in $(seq 1 20); do x sc-e2e-ctl grep -q "Signed in" /tmp/login.out 2>/dev/null && break; sleep 1; done
-x sc-e2e-ctl grep -q "Signed in" /tmp/login.out || fail "synctl login did not finish: $(x sc-e2e-ctl cat /tmp/login.out /tmp/login.err)"
-x sc-e2e-ctl sh -c "HOME=/root/dev /opt/sc/synctl iam permissions" | grep -q "Developer:shop" || fail "logged-in synctl has the wrong identity"
+for _ in $(seq 1 20); do x $E2E-ctl grep -q "Signed in" /tmp/login.out 2>/dev/null && break; sleep 1; done
+x $E2E-ctl grep -q "Signed in" /tmp/login.out || fail "synctl login did not finish: $(x $E2E-ctl cat /tmp/login.out /tmp/login.err)"
+x $E2E-ctl sh -c "HOME=/root/dev /opt/sc/synctl iam permissions" | grep -q "Developer:shop" || fail "logged-in synctl has the wrong identity"
 echo "  ✓ synctl login: the person approves the code in the dashboard and synctl gets 12-hour credentials as them"
 
 echo "== Cloud Shell"
 as ann -X POST $P/shell | grep -q '"state"' || fail "start shell"
 for _ in $(seq 1 30); do as ann $P/shell | grep -q '"state":"running"' && break; sleep 1; done
 as ann $P/shell | grep -q '"state":"running"' || fail "shell not running: $(as ann $P/shell)"
-SC=$(x sc-e2e-ctl docker ps -q --filter label=syncloud.shell_user="$ANN")
-for _ in $(seq 1 20); do x sc-e2e-ctl docker exec "$SC" synctl services list -p shop 2>/dev/null | grep -q web && break; sleep 1; done
-x sc-e2e-ctl docker exec "$SC" synctl services list -p shop | grep -q web || fail "synctl in the shell: $(x sc-e2e-ctl docker exec "$SC" synctl services list -p shop 2>&1)"
-x sc-e2e-ctl docker exec "$SC" synctl services list -p billing >/dev/null 2>&1 && fail "the shell has more than ann's permissions"
+SC=$(x $E2E-ctl docker ps -q --filter label=syncloud.shell_user="$ANN")
+for _ in $(seq 1 20); do x $E2E-ctl docker exec "$SC" synctl services list -p shop 2>/dev/null | grep -q web && break; sleep 1; done
+x $E2E-ctl docker exec "$SC" synctl services list -p shop | grep -q web || fail "synctl in the shell: $(x $E2E-ctl docker exec "$SC" synctl services list -p shop 2>&1)"
+x $E2E-ctl docker exec "$SC" synctl services list -p billing >/dev/null 2>&1 && fail "the shell has more than ann's permissions"
 [ "$(code ann -X DELETE $P/shell)" = 204 ] || fail "stop shell"
-for _ in $(seq 1 10); do [ -z "$(x sc-e2e-ctl docker ps -q --filter label=syncloud.shell_user="$ANN")" ] && break; sleep 1; done
-[ -z "$(x sc-e2e-ctl docker ps -q --filter label=syncloud.shell_user="$ANN")" ] || fail "shell container left behind"
+for _ in $(seq 1 10); do [ -z "$(x $E2E-ctl docker ps -q --filter label=syncloud.shell_user="$ANN")" ] && break; sleep 1; done
+[ -z "$(x $E2E-ctl docker ps -q --filter label=syncloud.shell_user="$ANN")" ] || fail "shell container left behind"
 echo "  ✓ Cloud Shell runs synctl as the user (over the private network), with the user's permissions, and stops"
 
 echo "== audit and usage"
@@ -123,7 +123,7 @@ echo "  ✓ the audit log has denied actions with credentials; usage is metered 
 echo "== synctl iam"
 key=$(api $P/iam/access-keys -d '{"description":"e2e"}')
 KID=$(echo "$key" | grep -o '"id":"SYNAK[A-Z0-9]*"' | cut -d'"' -f4); KSEC=$(echo "$key" | grep -o '"secretAccessKey":"[^"]*"' | cut -d'"' -f4)
-synctl() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" sc-e2e-ctl /opt/sc/synctl "$@"; }
+synctl() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" $E2E-ctl /opt/sc/synctl "$@"; }
 synctl iam users list </dev/null | grep -q 'ann@example.com *user *active *true *shop-devs' || fail "synctl iam users list: $(synctl iam users list </dev/null)"
 synctl iam simulate ann@example.com service:ScaleService srn:syncloud:project/billing/env/production/service/api </dev/null | grep -q '^DENIED' || fail "synctl iam simulate"
 synctl quota list -p shop </dev/null | grep -q 'shop *0.3/0.3' || fail "synctl quota list: $(synctl quota list -p shop </dev/null)"

@@ -50,7 +50,7 @@ func create(s serverSpec) (server, error) {
 	if m == nil {
 		return server{}, fmt.Errorf("no join token in the user data")
 	}
-	name := "sc-e2e-" + s.Name
+	name := *network + "-" + s.Name
 	id, err := run("run", "-d", "--privileged", "--name", name, "--hostname", s.Name, "--network", *network, "-v", *bin+":/opt/sc:ro",
 		"--label", "cloudsim.pool="+s.Labels["syncloud-pool"], "syncloud-e2e-node", "dockerd", "-H", "unix:///var/run/docker.sock")
 	if err != nil {

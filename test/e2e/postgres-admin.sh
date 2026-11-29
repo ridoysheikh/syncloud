@@ -19,7 +19,7 @@ P=localhost:7070/api/v1/projects/shop
 ENV=$P/environments/production
 DB=localhost:7070/api/v1/databases/shopdb
 PG=$DB/pg
-apie() { x sc-e2e-ctl curl -sS -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "$@"; } # body even on errors
+apie() { x $E2E-ctl curl -sS -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "$@"; } # body even on errors
 py() { python3 -c "import json,sys; d=json.load(sys.stdin); $1"; }
 wait_for() { # description, condition (shell)
   local d=$1; shift
@@ -77,7 +77,7 @@ api -X PUT "$ENV/services/client" -d "{\"image\":\"$PG_IMAGE\",\"command\":[\"sl
 wait_for "client task running" '[ "$(api "$ENV/services/client" | py "print(d[\"running\"])")" = 1 ]'
 CNODE=$(api "$ENV/services/client/tasks" | py 'print([t["node"] for t in d["items"] if t["state"]=="running"][0])')
 CTASK=$(api "$ENV/services/client/tasks" | py 'print([t["id"] for t in d["items"] if t["state"]=="running"][0])')
-nodec() { [ "$1" = ctl-0 ] && echo sc-e2e-ctl || echo "sc-e2e-$1"; }
+nodec() { [ "$1" = ctl-0 ] && echo $E2E-ctl || echo "$E2E-$1"; }
 sql() { # url, statements (stdin)
   printf '%s\n' "$2" | docker exec -i "$(nodec "$CNODE")" sh -c "docker exec -i -e PGCONNECT_TIMEOUT=3 \$(docker ps -q --filter label=syncloud.task_id=$CTASK) psql '$1' -v ON_ERROR_STOP=1 -At" 2>&1
 }
@@ -153,7 +153,7 @@ for req in "-X PUT $PG/roles/syncloud_admin -d {\"login\":false}" \
            "$PG/extensions -d {\"name\":\"plperlu\",\"action\":\"install\"}" \
            "$PG/privileges -d {\"changes\":[{\"privileges\":[\"SELECT\"],\"grantee\":\"replicator\",\"target\":\"all-tables\",\"object\":{\"schema\":\"public\"}}]}"; do
   # shellcheck disable=SC2086
-  code=$(x sc-e2e-ctl curl -s -o /dev/null -w '%{http_code}' -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' $req)
+  code=$(x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' $req)
   [ "$code" = 400 ] || fail "expected 400 for: $req (got $code)"
 done
 set +f
@@ -161,7 +161,7 @@ echo "  ✓ platform roles, superuser and file access, the credentials role, the
 
 echo "== CLI"
 PAT=$(api localhost:7070/api/v1/iam/tokens -d '{"name":"e2e"}' | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
-S="x -i -e SYNCLOUD_TOKEN=$PAT sc-e2e-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070"
+S="x -i -e SYNCLOUD_TOKEN=$PAT $E2E-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070"
 $S db sql shopdb "SELECT count(*) AS n FROM items" | grep -q '^31' || fail "synctl db sql"
 { $S db sql shopdb "INSERT INTO items (name) VALUES ('cli')" 2>&1 || true; } | grep -q 'read-only' || fail "synctl db sql is read-only by default"
 echo "INSERT INTO items (name) VALUES ('cli')" | $S db sql shopdb --write - | grep -q 'INSERT 0 1' || fail "synctl db sql --write from stdin"

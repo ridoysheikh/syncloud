@@ -42,10 +42,12 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/certs"
 	"github.com/ridoysheikh/syncloud/internal/cli"
 	"github.com/ridoysheikh/syncloud/internal/config"
+	"github.com/ridoysheikh/syncloud/internal/ctladdr"
 	"github.com/ridoysheikh/syncloud/internal/dbs"
 	"github.com/ridoysheikh/syncloud/internal/discovery"
 	"github.com/ridoysheikh/syncloud/internal/dns"
 	"github.com/ridoysheikh/syncloud/internal/domain"
+	"github.com/ridoysheikh/syncloud/internal/dr"
 	"github.com/ridoysheikh/syncloud/internal/edge"
 	"github.com/ridoysheikh/syncloud/internal/events"
 	"github.com/ridoysheikh/syncloud/internal/execrelay"
@@ -64,12 +66,14 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/logs"
 	"github.com/ridoysheikh/syncloud/internal/mesh"
 	"github.com/ridoysheikh/syncloud/internal/metrics"
+	"github.com/ridoysheikh/syncloud/internal/move"
 	"github.com/ridoysheikh/syncloud/internal/nodedocker"
 	"github.com/ridoysheikh/syncloud/internal/nodepool"
 	"github.com/ridoysheikh/syncloud/internal/nodes"
 	"github.com/ridoysheikh/syncloud/internal/pki"
 	"github.com/ridoysheikh/syncloud/internal/ports"
 	"github.com/ridoysheikh/syncloud/internal/quota"
+	"github.com/ridoysheikh/syncloud/internal/recovery"
 	dockerregistry "github.com/ridoysheikh/syncloud/internal/registry"
 	"github.com/ridoysheikh/syncloud/internal/regmaint"
 	"github.com/ridoysheikh/syncloud/internal/regstorage"
@@ -91,14 +95,21 @@ import (
 func main() {
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "syncloud-controller:", err)
-		os.Exit(1)
+		code := 1
+		var c interface{ ExitCode() int }
+		if errors.As(err, &c) {
+			code = c.ExitCode()
+		}
+		os.Exit(code)
 	}
 }
 
 const usage = `Usage: syncloud-controller [serve] [flags]   run the controller (default)
        syncloud-controller doctor [flags]    check every component and print fixes
        syncloud-controller restore [flags]   restore a backup into the data directory
+       syncloud-controller recover [flags]   rebuild a lost cluster on this server (used by install.sh --restore)
        syncloud-controller recovery-key rotate|verify|rekey  manage the backup recovery key (host only)
+       syncloud-controller take-ownership    let a replaced controller own the recovery storage again
        syncloud-controller upgrade [flags]   upgrade to a new release, rolling back if it is unhealthy
        syncloud-controller uninstall [--purge]  remove SynCloud from this host
        syncloud-controller version`
@@ -112,8 +123,12 @@ func run(args []string) error {
 			return doctor(args[1:])
 		case "restore":
 			return restore(args[1:])
+		case "recover":
+			return recoverCmd(args[1:])
 		case "recovery-key":
 			return recoveryKeyCmd(args[1:])
+		case "take-ownership":
+			return takeOwnership(args[1:])
 		case "upgrade":
 			return upgradeCmd(args[1:])
 		case "upgrade-guard":
@@ -241,10 +256,34 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
+	// Nothing is written outside the cluster until the controller knows that
+	// it owns it (Phase 29c): a replaced one writes nothing.
+	var ownerRef atomic.Pointer[backup.Manager]
+	standby := func() (string, bool) {
+		if b := ownerRef.Load(); b != nil {
+			return b.Standby()
+		}
+		return "the controller is starting", true
+	}
+	// A recovery holds everything that acts on data or outside until it has
+	// brought it back (Phase 29c).
+	gate, err := recovery.NewGate(ctx, st)
+	if err != nil {
+		return fmt.Errorf("load the recovery state: %w", err)
+	}
+	// A planned move to a new server stops what writes here, and holds
+	// everything that changes the cluster (Phase 29d).
+	mover, err := move.New(ctx, st, log)
+	if err != nil {
+		return fmt.Errorf("load the move to a new server: %w", err)
+	}
+	hold := func(kind string) bool { return gate.Held(kind) || mover.Held(kind) }
 	certMgr := certs.New(st, box, bus, log, certs.Config{
 		ACME: cfg.ACME, DirectoryURL: cfg.ACMEDirectory, Email: cfg.ACMEEmail, HTTPClient: acmeHTTP,
 	})
+	certMgr.Standby = standby
 	dnsSvc := dns.NewService(st, box, log)
+	dnsSvc.Standby = standby
 	dnsSvc.CloudflareBase = cfg.CloudflareAPI
 	// SynCloud's own challenge server answers _acme-challenge for domains without a provider.
 	acmeDNS := acmedns.New(st, log, cfg.AcmeDNSListen)
@@ -284,7 +323,12 @@ func serve(args []string) error {
 		return fmt.Errorf("load Traefik settings and middlewares: %w", err)
 	}
 	gitServer := gitserver.New(st, box, domains.Endpoints, log)
+	gitServer.Hold = hold
+	gitServer.Frozen = mover.GitFrozen
+	gitServer.DumpHeld = func() bool { return gate.BackupHeld(recovery.KindGitServer, recovery.KindGitServer) }
+	gitServer.Standby = standby
 	gitServer.CADir = filepath.Join(cfg.DataDir, "gitserver-ca")
+	gitServer.WorkDir = cfg.DataDir
 	gitServer.TrustPEM = func() string {
 		// The dashboard (webhook target) while its certificate is self-signed.
 		base := domains.Base()
@@ -346,7 +390,7 @@ func serve(args []string) error {
 	s3Mgr.OnChange = regStorage.EndpointChanged
 	sysCfg := func(ep domain.Endpoints) system.Config {
 		return system.Config{
-			RegistryS3: regStorage.S3(), RegistryCopy: regStorage.CopyTarget(),
+			RegistryS3: regStorage.S3(), RegistryCopy: regStorage.CopyTarget(), Drill: gate.Drill(),
 			GitServer:       gitServer.Config(),
 			TraefikSettings: traefikExtras.Settings(),
 			ControllerURL:   controllerURL, HTTPAddr: cfg.PublicHTTP, HTTPSAddr: cfg.PublicHTTPS,
@@ -480,6 +524,8 @@ func serve(args []string) error {
 		return hosts
 	}
 	workloads = workload.NewManager(st, gw, registry, meshMgr.NetworkReady, bus, log)
+	workloads.Hold, workloads.ServiceHeld = hold, gate.ServiceHeld
+	workloads.Paused = mover.ServicePaused
 	if lo, hi, ok := portRange(cfg.PublicPorts); ok {
 		workloads.PublicPortRange = [2]int{lo, hi}
 	} else {
@@ -581,6 +627,7 @@ func serve(args []string) error {
 	}
 	workload.Discovery = func(sv store.Service) (string, string) { return disco.VIP(sv.ID), discovery.ServiceName(sv) }
 	jobMgr := jobs.NewManager(st, gw, workloads, registry, bus, log)
+	jobMgr.Hold, jobMgr.ServiceHeld = hold, gate.ServiceHeld
 	gw.AddHooks(jobMgr.Hooks())
 	jobMgr.OnRunAddress = disco.Kick
 	workloads.DeployHooks = jobMgr
@@ -590,6 +637,7 @@ func serve(args []string) error {
 		UpstreamAuths: func() map[string]any { return upstreams.DockerConfigAuths(context.Background()) },
 		SelfSignedCA:  platformCA,
 	})
+	buildMgr.Hold = hold
 	dashboardURL := func() string { return domains.Endpoints().DashboardURL }
 	gitConns := gitconn.New(st, box, dashboardURL, log)
 	buildMgr.Connections, buildMgr.DashboardURL = gitConns, dashboardURL
@@ -600,6 +648,20 @@ func serve(args []string) error {
 	go metricStore.Run(ctx)
 	// Managed Valkey databases (Phase 12).
 	dbMgr := dbs.New(st, gw, workloads, registry, box, bus, log)
+	dbMgr.Hold = hold
+	dbMgr.DatabaseHeld = func(id string) bool { return gate.DatabaseHeld(id) || mover.DatabaseHeld(id) }
+	dbMgr.HeldStatus = func(id string) string {
+		if mover.DatabaseHeld(id) {
+			return "stopped while the cluster moves to a new server"
+		}
+		return ""
+	}
+	// Applications a move kept out are let in once it is over, and not
+	// while a rehearsal or a move's new server only verifies.
+	dbMgr.Thaw = func(id string) bool { return !gate.Drill() && !mover.DatabaseHeld(id) }
+	dbMgr.Drill = gate.Drill
+	dbMgr.BackupHeld = func(id string) bool { return gate.BackupHeld(recovery.KindDatabase, id) }
+	dbMgr.Standby = standby
 	dbMgr.Metrics = metricStore
 	dbMgr.BaseDomain = domains.Base
 	dbMgr.PublicPortRange = [2]int{dbLo, dbHi}
@@ -639,6 +701,13 @@ func serve(args []string) error {
 	}
 	dbMgr.ImageReady = seeder.Ensure
 	gw.AddHooks(dbMgr.Hooks())
+	// A rehearsal, a move's new server while it verifies, and a controller
+	// that handed the cluster over take only this server's own agent.
+	gw.SetAllow(func(n store.Node) bool {
+		return n.Name == LocalNodeName || (!gate.Drill() && !mover.Retired())
+	})
+	volumes := &recovery.NodeTracker{} // which data each node still holds
+	gw.AddHooks(volumes.Hooks())
 	disco.Databases = dbMgr
 	workloads.ExtraUsage = dbMgr.Usage
 	// Public databases' names and ports: the lists built so far lacked them,
@@ -671,6 +740,8 @@ func serve(args []string) error {
 		go metricStore.ScrapeTraefik(ctx, "http://"+cfg.TraefikAdmin+"/metrics", LocalNodeName, serviceNames, 10*time.Second)
 	}
 	pools := nodepool.New(st, box, registry, workloads, bus, log)
+	pools.Hold = hold
+	pools.Standby = standby
 	if err := pools.Reload(ctx); err != nil {
 		return fmt.Errorf("load node pools: %w", err)
 	}
@@ -717,6 +788,7 @@ func serve(args []string) error {
 	buildMgr.BuildSlots = quotas.BuildSlots
 	go quotas.Run(ctx)
 	autoscaler := autoscale.New(st, workloads, metricStore, bus, log)
+	autoscaler.Hold = hold
 	go autoscaler.Run(ctx)
 	// Marks the uptime monitor's probes, which Traefik routes apart so they
 	// never count as traffic (a new one each start is fine).
@@ -779,6 +851,8 @@ func serve(args []string) error {
 	var regMaint *regmaint.Manager
 	if cfg.SystemTasks {
 		regMaint = regmaint.New(st, regBrowser, sysMgr, execs, workloads, bus, log)
+		regMaint.Hold = hold
+		regMaint.Standby = standby
 		regMaint.RegistryHosts = func() []string { return []string{registryHost(), domains.Endpoints().RegistryHost} }
 		workloads.ImageAvailable = regMaint.ImageAvailable
 		regMaint.StorageSize = func(ctx context.Context) (int64, error) {
@@ -800,6 +874,14 @@ func serve(args []string) error {
 	fwStats := fwstats.New(st, metricStore, logStore, log)
 	gw.AddHooks(agentgw.Hooks{OnHeartbeat: fwStats.OnHeartbeat})
 	alertMgr := alerts.New(st, box, metricStore, logStore, healthMon, bus, log)
+	alertMgr.Hold = hold
+	// Notifications still go out while ownership merely cannot be confirmed.
+	alertMgr.Standby = func() (string, bool) {
+		if b := ownerRef.Load(); b != nil {
+			return b.Silenced()
+		}
+		return "the controller is starting", true
+	}
 	alertMgr.DashboardURL = func() string { return domains.Endpoints().DashboardURL }
 	alertMgr.Brand = func() (string, []byte) {
 		if imgs := brand.Images(); imgs != nil {
@@ -972,7 +1054,7 @@ func serve(args []string) error {
 			return out
 		},
 		Settings:          traefikExtras.Settings,
-		GitHost:           gitServer.Host,
+		GitHost:           gitServer.PublicHost,
 		GitServerURL:      "http://" + system.GitServerAddr,
 		ProbeToken:        probeToken,
 		MeshControllerURL: meshControllerURL,
@@ -1027,18 +1109,89 @@ func serve(args []string) error {
 	}
 
 	backups := backup.NewManager(st, box, cfg.DataDir, bus, log)
+	backups.HoldPrune = func() bool { return hold(recovery.HoldPrune) }
+	backups.Retired = mover.Retired
+	backups.Drill = gate.Drill
 	backups.Connection, backups.Connections = backupConnection(s3Mgr), backupConnections(s3Mgr)
+	// A restore on a new server needs the controller's settings too.
+	backups.HostFiles = map[string]string{"host/controller.env": controllerEnvFile}
+	backups.Register = func(ctx context.Context, c backup.Creds) (string, error) {
+		e, err := s3Mgr.Put(ctx, "", s3.EndpointInput{Name: c.Name, URL: c.URL, Region: c.Region,
+			AccessKeyID: c.AccessKeyID, SecretAccessKey: c.SecretAccessKey, PathStyle: c.PathStyle})
+		return e.ID, err
+	}
+	// Changes a restore must not lose are backed up at once.
+	dbMgr.OnLifecycle = backups.Kick
+	dbMgr.Recovery = backups.Recovery
+	gitServer.Storage, gitServer.S3, gitServer.OnKey = backups.Recovery, s3Mgr.Client, backups.Kick
+	s3Changed := s3Mgr.OnChange
+	s3Mgr.OnChange = func(id string) {
+		if s3Changed != nil {
+			s3Changed(id)
+		}
+		backups.Kick()
+	}
 	regInUse := s3Mgr.InUse
 	s3Mgr.InUse = func(ctx context.Context, id string) string {
 		if by := regInUse(ctx, id); by != "" {
 			return by
 		}
-		return backups.EndpointInUse(ctx, id)
+		if by := backups.EndpointInUse(ctx, id); by != "" {
+			return by
+		}
+		return dbMgr.EndpointInUse(ctx, id)
+	}
+	backups.Address = func() string {
+		if cfg.AgentAdvertise != "" {
+			return cfg.AgentAdvertise
+		}
+		return publicIP
 	}
 	if err := backups.Load(ctx); err != nil {
 		return fmt.Errorf("load backup settings: %w", err)
 	}
+	// Who owns the recovery storage is read before anything writes outside.
+	go func() {
+		cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		if _, err := backups.CheckOwner(cctx); err != nil {
+			log.Warn("check who owns the recovery storage", "err", err)
+		}
+		ownerRef.Store(backups)
+		certMgr.Kick()
+	}()
 	go backups.Run(ctx)
+	// Everything is backed up to the recovery storage by default; the
+	// protection page and the "Data at risk" alert show what is not.
+	var protectRegistry dr.Registry
+	if cfg.SystemTasks {
+		protectRegistry = regStorage // only a real registry can be moved
+	}
+	drm := dr.New(backups, dbMgr, protectRegistry, gitServer, log)
+	drm.Hold = hold
+	drm.NodeAddresses = func(ctx context.Context) []string {
+		nets, err := st.ListNodeNetworks(ctx)
+		if err != nil {
+			return nil
+		}
+		var out []string
+		for _, n := range nets {
+			if n.Endpoint != "" {
+				out = append(out, n.Endpoint)
+			}
+		}
+		return out
+	}
+	go drm.Run(ctx)
+	alertMgr.Sources.Protection = func(ctx context.Context) []alerts.AtRisk {
+		var out []alerts.AtRisk
+		for _, it := range drm.Items(ctx) {
+			if it.State == dr.StateAtRisk {
+				out = append(out, alerts.AtRisk{Key: it.Kind + "/" + it.ID, Label: it.Kind + " " + it.Name, Reason: it.Reason})
+			}
+		}
+		return out
+	}
 	alertMgr.Sources.Backup = func() alerts.BackupState {
 		_, on := backups.Config()
 		b := backups.Status()
@@ -1097,6 +1250,84 @@ func serve(args []string) error {
 		}
 		return out
 	})
+	// A recovery set up by `syncloud-controller recover` runs by itself.
+	images := recoveryImages{st: st, wl: workloads, builds: buildMgr}
+	// Where workers find this controller, kept in the recovery storage: they
+	// read it when they can no longer reach it (after a recovery elsewhere).
+	publishAddress := func(ctx context.Context) error {
+		where := ctladdr.Address{Controller: domains.Endpoints().DashboardURL}
+		for _, e := range gatewayEndpoints("") {
+			where.Gateways = append(where.Gateways, ctladdr.Endpoint{Address: e.Address, ServerName: e.ServerName})
+		}
+		return backups.PublishAddress(ctx, where, ca.Sign)
+	}
+	gw.SetFollow(func(ctx context.Context) *agentv1.FollowAddress {
+		if gate.Drill() || mover.Retired() {
+			return nil
+		}
+		link, cluster, expires, err := backups.AddressLink(ctx)
+		if err != nil {
+			return nil
+		}
+		return &agentv1.FollowAddress{Url: link, ClusterId: cluster, ExpiresUnix: expires.Unix()}
+	})
+	go keepAddressPublished(ctx, gate, publishAddress, log)
+	platform := recoveryPlatform{backups: backups, dbs: dbMgr, publish: publishAddress}
+	if cfg.SystemTasks {
+		images.browser, platform.sys = regBrowser, sysMgr
+	}
+	recoveryRun := &recovery.Runner{
+		Gate: gate, Platform: platform, Databases: dbMgr, Apps: recoveryApps{st: st, wl: workloads},
+		Images: images, Git: recoveryGit{gitServer}, DNS: dnsSvc,
+		Nodes:    func(context.Context) dbs.NodeReport { return volumes.Report(registry.List()) },
+		NodeWait: nodeWait(),
+		Finished: func(context.Context) {
+			// Everything runs again: back it up and carry on as usual.
+			certMgr.Kick()
+			gitServer.Kick()
+			backups.Kick()
+			workloads.EnqueueAll()
+		},
+		Log: log,
+	}
+	if gate.State().Move != nil {
+		// This controller is taking over from one that still runs.
+		recoveryRun.Switch = moveSwitch{gate: gate, box: box, dataDir: cfg.DataDir}
+		recoveryRun.Switched = func(context.Context) {
+			// What the rehearsal switched off comes back.
+			if cfg.SystemTasks {
+				sysMgr.SetConfig(sysCfg(domains.Endpoints()))
+			}
+			gitServer.Kick()
+			certMgr.Kick()
+		}
+	}
+	go recoveryRun.Run(ctx)
+	// Planned moves: what is stopped here, and in which order.
+	moveDBs := moveDatabases{m: dbMgr, st: st}
+	moving := moveCluster{
+		st: st, nodes: registry.List,
+		volumes:    func() map[string]map[string]bool { return volumes.Report(registry.List()).Volumes },
+		databases:  moveDBs.MoveList,
+		protection: drm.Items,
+		standby:    backups.Standby,
+		recovering: gate.Active,
+		backups:    backups,
+		retire: func() {
+			gw.Disconnect(func(n store.Node) bool { return n.Name != LocalNodeName })
+		},
+	}
+	var gitSys *system.Manager
+	if cfg.SystemTasks {
+		gitSys = sysMgr
+	}
+	git := newMoveGit(gitServer, gitSys, func() {
+		if cfg.SystemTasks {
+			sysMgr.SetConfig(sysCfg(domains.Endpoints()))
+		}
+	})
+	mover.Databases, mover.Apps, mover.Git, mover.Cluster, mover.Uses = moveDBs, moveApps{st: st, wl: workloads}, git, moving, moveUses
+	mover.Resume(ctx)
 	agentRollout := rollout.New(gw, registry, cfg.DownloadsDir, version.Version, log)
 	go gc.Run(ctx, st, cfg.DataDir, store.DefaultRetention, log)
 	gw.AddHooks(agentRollout.Hooks())
@@ -1110,7 +1341,7 @@ func serve(args []string) error {
 			"POST " + system.RegistryEventsPath: regEvents,
 			"GET " + certs.ChallengePrefix:      certMgr,
 		},
-		Domains: domains, Detector: detector, Certs: certMgr, Backups: backups, Mesh: meshMgr,
+		Domains: domains, Detector: detector, Certs: certMgr, Backups: backups, DR: drm, Recovery: recoveryRun, Move: mover, Mesh: meshMgr,
 		DownloadsDir: cfg.DownloadsDir, Workloads: workloads, Databases: dbMgr, Logs: logStore, Exec: execs, NodeDocker: nodeDocker, Jobs: jobMgr, Health: healthMon,
 		RegistryBrowser:  regBrowser,
 		RegistryMaint:    regMaint,
@@ -1583,3 +1814,6 @@ func followChallengeServerIP(ctx context.Context, svc *dns.Service, det *domain.
 		}
 	}
 }
+
+// controllerEnvFile holds the controller's settings on the host (install.sh).
+const controllerEnvFile = "/etc/syncloud/controller.env"

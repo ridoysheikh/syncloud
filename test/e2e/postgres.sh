@@ -27,14 +27,14 @@ wait_for() { # description, condition (shell)
 }
 health() { api "$DB" | py 'print(d["health"])'; }
 primary() { api "$DB" | py 'print(d["state"]["primary"])'; }
-nodec() { [ "$1" = ctl-0 ] && echo sc-e2e-ctl || echo "sc-e2e-$1"; }
+nodec() { [ "$1" = ctl-0 ] && echo $E2E-ctl || echo "$E2E-$1"; }
 member() { # ordinal, field
   api "$DB" | py "print([m['$2'] for m in d['members'] if m['name']=='m$1'][0])"
 }
 
 echo "== create"
 api localhost:7070/api/v1/projects -d '{"name":"shop"}' >/dev/null
-api "$DBS" -d '{"name":"orders","engine":"postgres","project":"shop","environment":"production","spec":{"memory":{"min":512},"replicas":{"min":1,"max":1}}}' |
+api "$DBS" -d '{"name":"orders","engine":"postgres","project":"shop","environment":"production","spec":{"memory":{"min":512},"replicas":{"min":1,"max":1},"postgres":{"extensions":["timescaledb","pg_cron","pg_duckdb"]}}}' |
   py 'assert d["engine"]=="postgres" and d["port"]==5432 and d["host"]=="orders.production.shop.syncloud.internal", d'
 wait_for "healthy: a leader and a streaming replica" '[ "$(health)" = healthy ]'
 api "$DB" | py '
@@ -42,7 +42,7 @@ data=[m for m in d["members"] if m["kind"]=="data"]
 assert len(data)==2 and len({m["node"] for m in data})==2, data
 assert sorted(m["role"] for m in data)==["primary","replica"], data
 print("  ✓ m0/m1 on", ", ".join(m["node"] for m in data))'
-etcd_count() { local n=0; for c in sc-e2e-ctl sc-e2e-w1 sc-e2e-w2; do n=$((n + $(x $c docker ps -q --filter label=syncloud.service_id=etcd | wc -l))); done; echo $n; }
+etcd_count() { local n=0; for c in $E2E-ctl $E2E-w1 $E2E-w2; do n=$((n + $(x $c docker ps -q --filter label=syncloud.service_id=etcd | wc -l))); done; echo $n; }
 # One member bootstraps; the others join as learners and get their vote.
 wait_for "3 etcd members" '[ "$(etcd_count)" = 3 ]'
 echo "  ✓ platform etcd: 3 members on distinct nodes"
@@ -72,7 +72,8 @@ ro_refuses() { { sql "$RO" "INSERT INTO items (name) VALUES ('x')" || true; } | 
 wait_for "the read-only endpoint refuses writes" ro_refuses
 [ "$(sql "$URL" "SELECT current_user")" = app ] || fail "connected as the wrong user"
 { sql "$URL" "SELECT 1 FROM pg_authid" || true; } | grep -q 'permission denied' || fail "the app user is a superuser"
-[ "$(sql "$URL" "SHOW shared_preload_libraries")" = "pg_stat_statements,timescaledb,pg_cron,pg_duckdb" ] || fail "preload libraries"
+PRELOAD=$(sql "$URL" "SHOW shared_preload_libraries")
+[ "$PRELOAD" = "pg_stat_statements,pg_cron,pg_duckdb,timescaledb" ] || fail "preload libraries: $PRELOAD"
 echo "  ✓ writes on orders, reads on orders-ro, read-only enforced, app is not a superuser, extensions preloaded"
 
 echo "== failover"
@@ -100,8 +101,8 @@ echo "  ✓ switchover m$BEFORE → m$(primary)"
 echo "== failover with the controller down (HA URL)"
 wait_for "healthy before stopping the controller" '[ "$(health)" = healthy ]'
 LEAD=$(primary); LEADNODE=$(member "$LEAD" node); LEADTASK=$(member "$LEAD" id)
-pid=$(x sc-e2e-ctl sh -c 'ps -o pid=,args= | grep "^ *[0-9]* /opt/sc/syncloud-controller" | awk "{print \$1}"')
-x sc-e2e-ctl kill "$pid"
+pid=$(x $E2E-ctl sh -c 'ps -o pid=,args= | grep "^ *[0-9]* /opt/sc/syncloud-controller" | awk "{print \$1}"')
+x $E2E-ctl kill "$pid"
 x $(nodec $LEADNODE) sh -c "docker pause \$(docker ps -q --filter label=syncloud.task_id=$LEADTASK)" >/dev/null
 ok=0
 for _ in $(seq 1 45); do
@@ -111,18 +112,18 @@ done
 [ "$ok" = 1 ] || fail "no write through the HA URL while the controller was down"
 echo "  ✓ Patroni promoted a replica without the controller; the HA URL found it"
 x $(nodec $LEADNODE) sh -c "docker unpause \$(docker ps -aq --filter label=syncloud.task_id=$LEADTASK)" >/dev/null
-x -d sc-e2e-ctl sh -c "/opt/sc/syncloud-controller --dev --data-dir /data --listen 0.0.0.0:7070 --agent-listen 0.0.0.0:7443 --agent-advertise $CTL_IP:7443 --system-tasks=false --base-domain off ${CTL_FLAGS:-} >> /var/log/controller.log 2>&1"
-for _ in $(seq 1 30); do x sc-e2e-ctl curl -fs localhost:7070/api/v1/system/status >/dev/null 2>&1 && break; sleep 1; done
+x -d $E2E-ctl sh -c "/opt/sc/syncloud-controller --dev --data-dir /data --listen 0.0.0.0:7070 --agent-listen 0.0.0.0:7443 --agent-advertise $CTL_IP:7443 --system-tasks=false --base-domain off ${CTL_FLAGS:-} >> /var/log/controller.log 2>&1"
+for _ in $(seq 1 30); do x $E2E-ctl curl -fs localhost:7070/api/v1/system/status >/dev/null 2>&1 && break; sleep 1; done
 wait_for "healthy again with the controller back" '[ "$(health)" = healthy ] && [ "$(primary)" != "$LEAD" ]'
 wait_for "the read-write endpoint follows" 'ins back'
 [ "$(sql "$URL" "SELECT count(*) FROM items")" = 5 ] || fail "rows: $(sql "$URL" "SELECT count(*) FROM items")"
-! x sc-e2e-ctl grep -q "restarting database member with a new spec" /var/log/controller.log || fail "the controller restart rolled a member"
+! x $E2E-ctl grep -q "restarting database member with a new spec" /var/log/controller.log || fail "the controller restart rolled a member"
 echo "  ✓ controller back: the endpoints follow the new leader, every row kept, no member restarted"
 
 echo "== CLI"
 PAT=$(api localhost:7070/api/v1/iam/tokens -d '{"name":"e2e"}' | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
-S="x -e SYNCLOUD_TOKEN=$PAT sc-e2e-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070"
-$S db list | grep orders | grep -q 'postgres 17' || fail "synctl db list"
+S="x -e SYNCLOUD_TOKEN=$PAT $E2E-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070"
+$S db list | grep orders | grep -q 'postgres 18' || fail "synctl db list: $($S db list)"
 $S db credentials orders | grep -q 'haUrl:' || fail "synctl db credentials"
 echo "  ✓ synctl db list, credentials"
 

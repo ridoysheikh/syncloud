@@ -1,8 +1,11 @@
 package agent
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
+	"io"
 	"log/slog"
 	"sync"
 	"time"
@@ -129,20 +132,9 @@ func (e *execSessions) run(ctx context.Context, id string, st *agentv1.ExecStart
 		}
 	}()
 
-	buf := make([]byte, 32<<10)
-	for {
-		n, err := br.Read(buf)
-		if n > 0 {
-			data := append([]byte(nil), buf[:n]...)
-			if !st.GetTty() {
-				data = demux(data)
-			}
-			e.emit(&agentv1.ExecOutput{SessionId: id, Data: data})
-		}
-		if err != nil {
-			break
-		}
-	}
+	copyOutput(br, st.GetTty(), func(data []byte) {
+		e.emit(&agentv1.ExecOutput{SessionId: id, Data: data})
+	})
 	code := -1
 	for range 10 { // the exit code is set shortly after the stream closes
 		c, done, err := e.docker.ExecExitCode(context.WithoutCancel(ctx), execID)
@@ -155,19 +147,53 @@ func (e *execSessions) run(ctx context.Context, id string, st *agentv1.ExecStart
 	e.emit(&agentv1.ExecOutput{SessionId: id, Exited: true, ExitCode: int32(code)})
 }
 
-// demux strips the 8-byte stream headers of non-TTY output. Frames split
-// across reads are rare for interactive use; partial headers pass through.
-func demux(b []byte) []byte {
-	var out []byte
-	for len(b) >= 8 && (b[0] == 1 || b[0] == 2) && b[1] == 0 && b[2] == 0 && b[3] == 0 {
-		n := int(b[4])<<24 | int(b[5])<<16 | int(b[6])<<8 | int(b[7])
-		if 8+n > len(b) {
-			break
+// outputChunk is the most one output message carries.
+const outputChunk = 32 << 10
+
+// copyOutput reads a command's output until it ends, passing it on in
+// messages. A TTY's output is raw. Without one, Docker frames it (an 8-byte
+// header, then the payload) and a read can end anywhere in a frame, so the
+// frames are read whole: no header byte may reach the output.
+func copyOutput(r io.Reader, tty bool, emit func([]byte)) {
+	buf := make([]byte, outputChunk)
+	raw := func() {
+		for {
+			n, err := r.Read(buf)
+			if n > 0 {
+				emit(bytes.Clone(buf[:n]))
+			}
+			if err != nil {
+				return
+			}
 		}
-		out = append(out, b[8:8+n]...)
-		b = b[8+n:]
 	}
-	return append(out, b...)
+	if tty {
+		raw()
+		return
+	}
+	var hdr [8]byte
+	for {
+		n, err := io.ReadFull(r, hdr[:])
+		if n > 0 && (n < len(hdr) || hdr[0] > 2 || hdr[1] != 0 || hdr[2] != 0 || hdr[3] != 0) {
+			// Not a frame (an error message from Docker): as it is.
+			emit(bytes.Clone(hdr[:n]))
+			raw()
+			return
+		}
+		if err != nil {
+			return
+		}
+		for left := int(binary.BigEndian.Uint32(hdr[4:])); left > 0; {
+			k, err := io.ReadFull(r, buf[:min(left, len(buf))])
+			if k > 0 {
+				emit(bytes.Clone(buf[:k]))
+				left -= k
+			}
+			if err != nil {
+				return
+			}
+		}
+	}
 }
 
 type agentError string

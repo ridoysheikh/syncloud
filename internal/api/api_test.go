@@ -39,7 +39,7 @@ type testEnv struct {
 	dns2 *dns.Mem
 }
 
-func newEnv(t *testing.T) *testEnv {
+func newEnv(t *testing.T, with ...func(*Options)) *testEnv {
 	t.Helper()
 	ctx := context.Background()
 	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "t.db"))
@@ -82,10 +82,14 @@ func newEnv(t *testing.T) *testEnv {
 	t.Cleanup(ds.Builtin.Close)
 	ds.Resolvers = []string{"127.0.0.1:1"} // nothing is asked of the internet in tests
 	cm.SetDNS(dns.CertHost{Service: ds})
-	s := New(Options{
+	opts := Options{
 		Store: st, Secrets: box, Registry: reg, Bus: bus, Log: log, Web: web,
 		Domains: domains, Detector: domain.NewDetector("203.0.113.10"), Certs: cm, Branding: branding.New(st), DNS: ds,
-	})
+	}
+	for _, f := range with {
+		f(&opts)
+	}
+	s := New(opts)
 	srv := httptest.NewServer(s.Handler())
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)

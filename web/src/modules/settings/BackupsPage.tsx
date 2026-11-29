@@ -16,6 +16,7 @@ import { ChoiceCards } from "@/ui/choice";
 import { Select } from "@/ui/select";
 import { useS3Buckets, useS3Endpoints } from "@/lib/pg";
 import { RecoveryKeyPanel } from "./RecoveryKeyPanel";
+import { CarryPanel } from "./CarryPanel";
 
 interface BackupObject {
   name: string;
@@ -23,7 +24,7 @@ interface BackupObject {
   createdAt: string;
 }
 
-const empty: BackupConfig = { endpointId: "", endpoint: "", region: "", bucket: "", prefix: "", accessKeyId: "", secretAccessKey: "", intervalMinutes: 60, retain: 48 };
+const empty: BackupConfig = { endpointId: "", endpoint: "", region: "", bucket: "", prefix: "", accessKeyId: "", secretAccessKey: "", intervalMinutes: 60, retain: 48, retainDays: 30 };
 
 type Source = "connection" | "keys";
 
@@ -81,12 +82,12 @@ export function BackupsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["backups"] }),
   });
   const set = (k: keyof BackupConfig) => (e: { target: { value: string } }) =>
-    setForm({ ...form, [k]: k === "intervalMinutes" || k === "retain" ? Number(e.target.value) : e.target.value });
+    setForm({ ...form, [k]: k === "intervalMinutes" || k === "retain" || k === "retainDays" ? Number(e.target.value) : e.target.value });
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (source === "connection") {
-      const { endpointId, bucket, prefix, intervalMinutes, retain } = form;
-      save.mutate({ endpointId, bucket, prefix, intervalMinutes, retain, endpoint: "", region: "", accessKeyId: "" });
+      const { endpointId, bucket, prefix, intervalMinutes, retain, retainDays } = form;
+      save.mutate({ endpointId, bucket, prefix, intervalMinutes, retain, retainDays, endpoint: "", region: "", accessKeyId: "" });
     } else save.mutate({ ...form, endpointId: "" });
   };
   const inlineSaved = !!data?.configured && !data.config?.endpointId;
@@ -116,6 +117,13 @@ export function BackupsPage() {
         Each backup holds a database snapshot, the internal CA and keys, encrypted with the master key. Restoring needs the recovery key below:{" "}
         <code className="font-mono">syncloud-controller restore --s3-endpoint … --recovery-key …</code>
       </Alert>
+
+      {data?.insideCluster && (
+        <Alert tone="warn">
+          This storage runs on this cluster, so it would be lost with it. Use S3 outside these servers.
+        </Alert>
+      )}
+      {data?.carry && <CarryPanel carry={data.carry} />}
 
       <RecoveryKeyPanel />
 
@@ -222,6 +230,9 @@ export function BackupsPage() {
               </Field>
               <Field label="Keep (backups)">
                 <Input type="number" min={1} max={1000} value={form.retain} onChange={set("retain")} />
+              </Field>
+              <Field label="Daily copies (days)" hint="Also the newest backup of each day; -1 for none.">
+                <Input type="number" min={-1} max={3650} value={form.retainDays ?? 30} onChange={set("retainDays")} />
               </Field>
               {save.error && (
                 <div className="sm:col-span-2">

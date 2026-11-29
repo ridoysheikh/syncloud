@@ -52,6 +52,8 @@ type Hooks struct {
 }
 
 type Gateway struct {
+	allow  func(store.Node) bool
+	follow func(context.Context) *agentv1.FollowAddress
 	agentv1.UnimplementedAgentGatewayServiceServer
 	st       *store.Store
 	registry *nodes.Registry
@@ -66,13 +68,87 @@ type Gateway struct {
 }
 
 type session struct {
+	node store.Node
 	send chan *agentv1.ConnectResponse
+	// drop is closed to end the stream.
+	drop     chan struct{}
+	dropOnce sync.Once
+}
+
+func newSession(n store.Node) *session {
+	return &session{node: n, send: make(chan *agentv1.ConnectResponse, 64), drop: make(chan struct{})}
+}
+
+// Disconnect ends the streams of the nodes drop names; admit decides whether
+// they may come back.
+func (g *Gateway) Disconnect(drop func(store.Node) bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, s := range g.sessions {
+		if drop(s.node) {
+			s.dropOnce.Do(func() { close(s.drop) })
+		}
+	}
 }
 
 var ErrNotConnected = errors.New("node is not connected")
 
 func New(st *store.Store, registry *nodes.Registry, log *slog.Logger) *Gateway {
 	return &Gateway{st: st, registry: registry, log: log, sessions: map[string]*session{}}
+}
+
+// SetAllow limits which nodes may connect (a recovery drill, and a controller
+// that handed the cluster over, take only the local one).
+func (g *Gateway) SetAllow(allow func(store.Node) bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.allow = allow
+}
+
+// admit refuses a node that may not connect now. It asks the agent to try
+// again: it has not been removed.
+func (g *Gateway) admit(n store.Node) error {
+	g.mu.Lock()
+	allow := g.allow
+	g.mu.Unlock()
+	if allow != nil && !allow(n) {
+		return status.Error(codes.Unavailable, "this controller takes no workers now (a rehearsal, or the cluster has moved)")
+	}
+	return nil
+}
+
+// SetFollow sets what agents are told so that they find the controller again
+// if it moves; nil from f means nothing to tell.
+func (g *Gateway) SetFollow(f func(context.Context) *agentv1.FollowAddress) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.follow = f
+}
+
+// followRefresh renews the agents' links well before they end.
+const followRefresh = 24 * time.Hour
+
+// followSoon is the wait when there is nothing to tell yet (just after a
+// start, or no recovery storage yet).
+const followSoon = 30 * time.Second
+
+// sendFollow tells the agent, and returns when to tell it again.
+func (g *Gateway) sendFollow(ctx context.Context, sess *session) time.Duration {
+	g.mu.Lock()
+	f := g.follow
+	g.mu.Unlock()
+	if f == nil {
+		return followSoon
+	}
+	msg := f(ctx)
+	if msg == nil {
+		return followSoon
+	}
+	select {
+	case sess.send <- &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_FollowAddress{FollowAddress: msg}}:
+	case <-ctx.Done():
+	}
+	return followRefresh
 }
 
 // SetEndpoints sets the gateway addresses agents are told to use, in order.
@@ -162,6 +238,9 @@ func (g *Gateway) Connect(stream grpc.BidiStreamingServer[agentv1.ConnectRequest
 	if err != nil {
 		return err
 	}
+	if err := g.admit(node); err != nil {
+		return err
+	}
 
 	first, err := stream.Recv()
 	if err != nil {
@@ -182,7 +261,7 @@ func (g *Gateway) Connect(stream grpc.BidiStreamingServer[agentv1.ConnectRequest
 	}
 
 	// One writer per stream: Send() from other goroutines goes through the queue.
-	sess := &session{send: make(chan *agentv1.ConnectResponse, 64)}
+	sess := newSession(node)
 	g.mu.Lock()
 	g.sessions[node.ID] = sess // a reconnect replaces the old session
 	g.mu.Unlock()
@@ -227,6 +306,17 @@ func (g *Gateway) Connect(stream grpc.BidiStreamingServer[agentv1.ConnectRequest
 		}
 	}()
 
+	go func() {
+		for {
+			wait := g.sendFollow(ctx, sess)
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(wait):
+			}
+		}
+	}()
+
 	recv := make(chan *agentv1.ConnectRequest)
 	recvErr := make(chan error, 1)
 	go func() {
@@ -245,6 +335,9 @@ func (g *Gateway) Connect(stream grpc.BidiStreamingServer[agentv1.ConnectRequest
 	}()
 	for {
 		select {
+		case <-sess.drop:
+			g.log.Info("agent disconnected", "node", node.Name, "reason", "no longer taken")
+			return status.Error(codes.Unavailable, "this controller no longer takes this server")
 		case err := <-writeErr:
 			g.log.Info("agent disconnected", "node", node.Name, "err", err)
 			return nil

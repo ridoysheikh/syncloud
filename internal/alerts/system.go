@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/ridoysheikh/syncloud/internal/store"
@@ -22,6 +23,8 @@ type Sources struct {
 	Components func() []ComponentState
 	// Backup is the controller backup status.
 	Backup func() BackupState
+	// Protection lists the data that is not backed up (Phase 29b).
+	Protection func(ctx context.Context) []AtRisk
 	// ControllerDisk is the controller data disk's usage.
 	ControllerDisk func() (used, total uint64, err error)
 	// ServiceRecovered reports whether the revision a service's failed
@@ -29,9 +32,12 @@ type Sources struct {
 	ServiceRecovered func(ctx context.Context, serviceID string) (bool, error)
 }
 
+// AtRisk is something whose data is not backed up.
+type AtRisk struct{ Key, Label, Reason string }
+
 type DatabaseState struct {
 	ID, Name, Project, Environment, Engine string
-	Health                                 string // healthy | degraded | starting | down | deleting
+	Health                                 string // healthy | degraded | starting | down | data-missing | deleting
 	Reason                                 string
 }
 
@@ -55,7 +61,7 @@ func (r *Rule) validateSystem() (ok bool, err error) {
 		"controller_disk": {1, 100, 85},
 	}
 	switch r.Type {
-	case "node_overload", "backup", "certificate", "controller_disk", "system_component":
+	case "node_overload", "backup", "certificate", "controller_disk", "system_component", "protection":
 		r.Project, r.Environment, r.Service = "", "", ""
 	case "database_failover", "database_health":
 		r.Service = ""
@@ -102,6 +108,8 @@ func (m *Manager) observeSystem(ctx context.Context, r Rule) ([]observation, err
 		return m.observeComponents()
 	case "backup":
 		return m.observeBackup(r)
+	case "protection":
+		return m.observeProtection(ctx)
 	case "certificate":
 		return m.observeCertificates(ctx, r)
 	case "controller_disk":
@@ -155,7 +163,7 @@ func (m *Manager) observeDatabases(ctx context.Context, r Rule) ([]observation, 
 	}
 	var out []observation
 	for _, d := range dbs {
-		if !inScope(r, d.Project, d.Environment, "") || (d.Health != "degraded" && d.Health != "down") {
+		if !inScope(r, d.Project, d.Environment, "") || (d.Health != "degraded" && d.Health != "down" && d.Health != "data-missing") {
 			continue
 		}
 		msg := d.Engine + " database " + d.Health
@@ -206,6 +214,17 @@ func (m *Manager) observeBackup(r Rule) ([]observation, error) {
 			message: fmt.Sprintf("no backup has succeeded for %s hours (limit %s)", fmtNum(h), fmtNum(r.Threshold))}}, nil
 	}
 	return nil, nil
+}
+
+func (m *Manager) observeProtection(ctx context.Context) ([]observation, error) {
+	if m.Sources.Protection == nil {
+		return nil, errors.New("disaster recovery is not available")
+	}
+	var out []observation
+	for _, x := range m.Sources.Protection(ctx) {
+		out = append(out, observation{key: x.Key, label: x.Label, message: "not backed up: " + x.Reason})
+	}
+	return out, nil
 }
 
 func (m *Manager) observeCertificates(ctx context.Context, r Rule) ([]observation, error) {
@@ -305,6 +324,8 @@ func (m *Manager) failovers(ctx context.Context, r Rule, events []store.Database
 
 const (
 	settingDefaults = "alerts.defaults_v1"
+	// settingNewDefaults: the rules in newDefaults have been added.
+	settingNewDefaults = "alerts.defaults_v2"
 	// AdminsChannel is the email channel the default rules notify.
 	AdminsChannel = "Admins"
 )
@@ -327,6 +348,7 @@ func DefaultRules() []Rule {
 		r("Database down or degraded", "database_health", "critical", func(x *Rule) { x.ForSeconds = 120 }),
 		r("System component down", "system_component", "critical", func(x *Rule) { x.ForSeconds = 120 }),
 		r("Backups failing", "backup", "warning", func(x *Rule) { x.Threshold = 26 }),
+		r("Data at risk", "protection", "warning", func(x *Rule) { x.ForSeconds = 3600; x.RepeatHours = 24 }),
 		r("Certificate expiring", "certificate", "warning", func(x *Rule) { x.Threshold = 14; x.RepeatHours = 24 }),
 		r("Controller disk almost full", "controller_disk", "warning", func(x *Rule) { x.Threshold = 85 }),
 		r("Service down or degraded", "health", "critical", func(x *Rule) { x.ForSeconds = 120 }),
@@ -337,8 +359,10 @@ func DefaultRules() []Rule {
 // rules once per install. Later calls do nothing, so deleted rules stay
 // deleted; RestoreDefaults brings them back.
 func (m *Manager) EnsureDefaults(ctx context.Context, email string) error {
-	if _, ok, err := m.st.GetSetting(ctx, settingDefaults); err != nil || ok {
+	if _, ok, err := m.st.GetSetting(ctx, settingDefaults); err != nil {
 		return err
+	} else if ok {
+		return m.addNewDefaults(ctx)
 	}
 	if email == "" {
 		return nil // before setup: try again once the root user exists
@@ -346,7 +370,46 @@ func (m *Manager) EnsureDefaults(ctx context.Context, email string) error {
 	if _, err := m.RestoreDefaults(ctx, email); err != nil {
 		return err
 	}
-	return m.st.SetSetting(ctx, settingDefaults, m.now().UTC().Format(time.RFC3339))
+	if err := m.st.SetSetting(ctx, settingDefaults, m.now().UTC().Format(time.RFC3339)); err != nil {
+		return err
+	}
+	return m.st.SetSetting(ctx, settingNewDefaults, m.now().UTC().Format(time.RFC3339))
+}
+
+// newDefaults are System rules added after the first set: an upgraded
+// install gets them once.
+var newDefaults = []string{"Data at risk"}
+
+// addNewDefaults gives an upgraded install the newer System rules, notifying
+// the Admins channel if it is still there.
+func (m *Manager) addNewDefaults(ctx context.Context) error {
+	if _, ok, err := m.st.GetSetting(ctx, settingNewDefaults); err != nil || ok {
+		return err
+	}
+	chans, err := m.Channels(ctx)
+	if err != nil {
+		return err
+	}
+	var admins []string
+	for _, c := range chans {
+		if c.Name == AdminsChannel {
+			admins = []string{c.ID}
+		}
+	}
+	rules, err := m.Rules(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range DefaultRules() {
+		if !slices.Contains(newDefaults, r.Name) || slices.ContainsFunc(rules, func(x Rule) bool { return x.Name == r.Name }) {
+			continue
+		}
+		r.Channels = admins
+		if _, err := m.PutRule(ctx, r); err != nil {
+			return fmt.Errorf("%s: %w", r.Name, err)
+		}
+	}
+	return m.st.SetSetting(ctx, settingNewDefaults, m.now().UTC().Format(time.RFC3339))
 }
 
 // RestoreDefaults recreates missing System rules (by name) and the Admins

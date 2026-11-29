@@ -296,3 +296,29 @@ func (s *Server) handleGitServerCredentials(w http.ResponseWriter, r *http.Reque
 	s.audit(r, u.ID, "gitserver:GetGitServerCredentials", "srn:syncloud:gitserver", nil)
 	writeJSON(w, http.StatusOK, map[string]string{"username": user, "password": password, "url": s.gitServer.RootURL()})
 }
+
+func (s *Server) handleListGitServerDumps(w http.ResponseWriter, r *http.Request) {
+	if !s.requireGitServer(w) {
+		return
+	}
+	items, err := s.gitServer.Dumps(r.Context())
+	if err != nil {
+		writeError(w, http.StatusBadGateway, CodeInternal, "list dumps: "+err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (s *Server) handleCreateGitServerDump(w http.ResponseWriter, r *http.Request) {
+	if !s.requireGitServer(w) {
+		return
+	}
+	d, err := s.gitServer.Dump(r.Context())
+	if err != nil {
+		writeError(w, http.StatusConflict, CodeConflict, err.Error())
+		return
+	}
+	u, _ := currentUser(r.Context())
+	s.audit(r, u.ID, "gitserver:CreateGitServerDump", "srn:syncloud:gitserver", map[string]any{"dump": d.Name})
+	writeJSON(w, http.StatusCreated, d)
+}

@@ -39,7 +39,7 @@ wait_nodes "w2,w2,w2" "tasks move off a node the project no longer allows"
 echo "  ✓ tasks moved to w2 (replacements first)"
 
 echo "== a service cannot widen its project's nodes"
-code=$(x sc-e2e-ctl curl -s -o /dev/null -w '%{http_code}' -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' -X PUT "$SVC" -d "$(spec 3 '{"nodes":["w1"]}')")
+code=$(x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' -X PUT "$SVC" -d "$(spec 3 '{"nodes":["w1"]}')")
 [ "$code" = 400 ] || fail "service placement outside the project: HTTP $code"
 echo "  ✓ rejected (HTTP 400)"
 
@@ -48,7 +48,7 @@ api -X PUT $P/nodes -d '{"nodes":[]}' >/dev/null
 api -X PUT "$SVC" -d "$(spec 2 '{"nodes":["ctl-0"]}')" >/dev/null
 wait_nodes "ctl-0,ctl-0" "service limited to the controller node"
 echo "  ✓ 2 tasks on ctl-0"
-code=$(x sc-e2e-ctl curl -s -o /dev/null -w '%{http_code}' -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' -X PUT $P/nodes -d '{"nodes":["w1"]}')
+code=$(x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' -X PUT $P/nodes -d '{"nodes":["w1"]}')
 [ "$code" = 409 ] || fail "project list leaving out a node a service needs: HTTP $code"
 echo "  ✓ the project cannot drop a node a service is limited to (HTTP 409)"
 
@@ -73,14 +73,14 @@ print(f"  ✓ ctl-0 history: memory used and total, {tasks:.0f} tasks, CPU by se
 
 echo "== node shell"
 PAT=$(api localhost:7070/api/v1/iam/tokens -d '{"name":"e2e"}' | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
-out=$(x -e SYNCLOUD_TOKEN="$PAT" sc-e2e-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070 nodes shell w1 -- sh -c 'hostname; id -u')
+out=$(x -e SYNCLOUD_TOKEN="$PAT" $E2E-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070 nodes shell w1 -- sh -c 'hostname; id -u')
 echo "$out" | grep -qx "w1" || fail "node shell on w1: $out"
 echo "$out" | grep -qx "0" || fail "node shell user: $out"
-out=$(echo 'echo piped-$((6*7))' | x -i -e SYNCLOUD_TOKEN="$PAT" sc-e2e-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070 nodes shell ctl-0 -- sh)
+out=$(echo 'echo piped-$((6*7))' | x -i -e SYNCLOUD_TOKEN="$PAT" $E2E-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070 nodes shell ctl-0 -- sh)
 echo "$out" | grep -q "piped-42" || fail "node shell stdin: $out"
 api "localhost:7070/api/v1/audit?action=node:Shell" | grep -q '"node:Shell"' || fail "node shells are not audited"
 echo "  ✓ a command and a piped shell on w1 and ctl-0, as root, audited"
-x -e SYNCLOUD_TOKEN="$PAT" sc-e2e-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070 nodes metrics w1 --range 15m | grep -q '^cpu' || fail "synctl nodes metrics"
-x -e SYNCLOUD_TOKEN="$PAT" sc-e2e-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070 projects nodes shop | grep -q 'any schedulable node' || fail "synctl projects nodes"
+x -e SYNCLOUD_TOKEN="$PAT" $E2E-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070 nodes metrics w1 --range 15m | grep -q '^cpu' || fail "synctl nodes metrics"
+x -e SYNCLOUD_TOKEN="$PAT" $E2E-ctl /opt/sc/synctl --endpoint http://127.0.0.1:7070 projects nodes shop | grep -q 'any schedulable node' || fail "synctl projects nodes"
 echo "  ✓ synctl nodes metrics, projects nodes"
 echo "PASS"

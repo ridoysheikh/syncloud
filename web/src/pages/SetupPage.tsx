@@ -7,6 +7,7 @@ import {
   Building2,
   Check,
   ClipboardCheck,
+  HardDrive,
   KeyRound,
   Lock,
   ShieldCheck,
@@ -20,7 +21,7 @@ import {
   LogoPicker,
   type Branding,
 } from "@/lib/branding";
-import { Alert, Button, Field, Input } from "@/ui/controls";
+import { Alert, Button, Field, Input, Toggle } from "@/ui/controls";
 import { cn } from "@/ui/cn";
 
 const MIN_PASSWORD = 12;
@@ -35,12 +36,19 @@ type Form = {
   email: string;
   password: string;
   confirm: string;
+  s3Url: string;
+  s3Region: string;
+  s3Bucket: string;
+  s3Prefix: string;
+  s3AccessKeyId: string;
+  s3Secret: string;
 };
 
 const steps = [
   { title: "Verify", text: "Prove you run this server", icon: ShieldCheck },
   { title: "Workspace", text: "Name, tab title and logo", icon: Building2 },
   { title: "Root account", text: "The first administrator", icon: UserRound },
+  { title: "Recovery", text: "Where backups go (optional)", icon: HardDrive },
   { title: "Review", text: "Check and create", icon: ClipboardCheck },
 ] as const;
 
@@ -71,7 +79,19 @@ export function SetupPage() {
     email: "",
     password: "",
     confirm: "",
+    s3Url: "",
+    s3Region: "",
+    s3Bucket: "",
+    s3Prefix: "",
+    s3AccessKeyId: "",
+    s3Secret: "",
   });
+  const [pathStyle, setPathStyle] = useState(false);
+  const recovery = !!(
+    form.s3Url.trim() ||
+    form.s3Bucket.trim() ||
+    form.s3AccessKeyId.trim()
+  );
   const [logo, setLogo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -94,6 +114,15 @@ export function SetupPage() {
           : form.password !== form.confirm
             ? "The passwords don't match."
             : null,
+    !recovery
+      ? null
+      : !/^https?:\/\/./.test(form.s3Url.trim())
+        ? "Enter the S3 address, like https://s3.eu-central-1.amazonaws.com."
+        : !form.s3Bucket.trim()
+          ? "Enter the bucket."
+          : !form.s3AccessKeyId.trim() || !form.s3Secret
+            ? "Enter the access key ID and the secret access key."
+            : null,
     null,
   ];
   const done = (i: number) => i < step && !problems[i];
@@ -109,10 +138,30 @@ export function SetupPage() {
   const create = async () => {
     setBusy(true);
     try {
-      const { confirm: _, ...body } = form;
+      const {
+        confirm: _,
+        s3Url,
+        s3Region,
+        s3Bucket,
+        s3Prefix,
+        s3AccessKeyId,
+        s3Secret,
+        ...body
+      } = form;
       const user = await api<User>("POST", "/setup", {
         ...body,
         logo: logo ?? "",
+        recovery: recovery
+          ? {
+              url: s3Url.trim(),
+              region: s3Region.trim(),
+              bucket: s3Bucket.trim(),
+              prefix: s3Prefix.trim(),
+              accessKeyId: s3AccessKeyId.trim(),
+              secretAccessKey: s3Secret,
+              pathStyle,
+            }
+          : null,
       });
       qc.setQueryData(["auth", "me"], user);
       await qc.invalidateQueries({ queryKey: ["branding"] });
@@ -128,6 +177,7 @@ export function SetupPage() {
       if (/setup token|recovery key/i.test(msg)) setStep(0);
       else if (/logo|name may|title may/i.test(msg)) setStep(1);
       else if (/password|email|name must/i.test(msg)) setStep(2);
+      else if (/recovery storage/i.test(msg)) setStep(3);
     } finally {
       setBusy(false);
     }
@@ -397,7 +447,63 @@ export function SetupPage() {
             )}
 
             {step === 3 && (
-              <div className="grid gap-3 md:grid-cols-3">
+              <>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <Field
+                    label="S3 address"
+                    hint="AWS, Cloudflare R2, Backblaze B2, Wasabi, MinIO…"
+                  >
+                    <Input
+                      value={form.s3Url}
+                      onChange={set("s3Url")}
+                      placeholder="https://s3.eu-central-1.amazonaws.com"
+                      autoFocus
+                    />
+                  </Field>
+                  <Field label="Region" hint="Empty for most providers.">
+                    <Input value={form.s3Region} onChange={set("s3Region")} />
+                  </Field>
+                  <Field label="Bucket" hint="It must exist.">
+                    <Input value={form.s3Bucket} onChange={set("s3Bucket")} />
+                  </Field>
+                  <Field label="Folder" hint="Optional, such as syncloud/prod.">
+                    <Input value={form.s3Prefix} onChange={set("s3Prefix")} />
+                  </Field>
+                  <Field label="Access key ID">
+                    <Input
+                      value={form.s3AccessKeyId}
+                      onChange={set("s3AccessKeyId")}
+                      autoComplete="off"
+                    />
+                  </Field>
+                  <Field label="Secret access key">
+                    <Input
+                      type="password"
+                      value={form.s3Secret}
+                      onChange={set("s3Secret")}
+                      autoComplete="new-password"
+                    />
+                  </Field>
+                </div>
+                <Toggle
+                  checked={pathStyle}
+                  onChange={setPathStyle}
+                  label="Path-style addresses"
+                  hint="For MinIO, Garage and other self-hosted S3."
+                />
+                <Callout icon={HardDrive}>
+                  The controller, databases, Git repositories and images are all
+                  backed up here. With this storage and the recovery key, the
+                  whole cluster can be rebuilt on a new server. Use storage
+                  outside this server. Leave it empty to set it up later, under{" "}
+                  <span className="text-fg">Settings → Backups</span>; until
+                  then nothing is backed up.
+                </Callout>
+              </>
+            )}
+
+            {step === 4 && (
+              <div className="grid gap-3 md:grid-cols-2">
                 <Summary title="Verify" onEdit={() => go(0)}>
                   <Row
                     k="Setup token"
@@ -438,16 +544,39 @@ export function SetupPage() {
                     v={"•".repeat(Math.min(form.password.length, 16))}
                   />
                 </Summary>
+                <Summary title="Recovery storage" onEdit={() => go(3)}>
+                  {recovery ? (
+                    <>
+                      <Row k="Address" v={form.s3Url.trim()} />
+                      <Row
+                        k="Bucket"
+                        v={[form.s3Bucket.trim(), form.s3Prefix.trim()]
+                          .filter(Boolean)
+                          .join("/")}
+                        mono
+                      />
+                    </>
+                  ) : (
+                    <Row k="Backups" v="off, set up later" />
+                  )}
+                </Summary>
               </div>
             )}
 
-            {step === 3 && (
+            {step === 4 && (
               <Callout icon={ClipboardCheck}>
                 After you create it: add an SMTP server under{" "}
                 <span className="text-fg">Settings → Email</span> so the
-                built-in alerts reach you, an S3 destination under{" "}
-                <span className="text-fg">Settings → Backups</span>, and your
-                other servers under{" "}
+                built-in alerts reach you
+                {recovery ? (
+                  ""
+                ) : (
+                  <>
+                    , recovery storage under{" "}
+                    <span className="text-fg">Settings → Backups</span>
+                  </>
+                )}
+                , and your other servers under{" "}
                 <span className="text-fg">Compute → Nodes</span>.
               </Callout>
             )}
@@ -496,12 +625,14 @@ const stepTitle = [
   "Verify this server",
   "Your workspace",
   "Root account",
+  "Recovery storage",
   "Review and create",
 ];
 const stepIntro = [
   "Only someone with access to the controller's log can finish setup.",
   "How the dashboard, browser tab and alert emails present your workspace.",
   "The first administrator. More users come later, under IAM.",
+  "An S3 bucket outside this server, where everything is backed up.",
   "Check the details. Everything except the account can be changed under Settings → General.",
 ];
 

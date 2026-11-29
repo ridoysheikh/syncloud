@@ -40,7 +40,17 @@ message ConnectResponse {
     PullImage pull_image = 9;
     UpgradeAgent upgrade_agent = 10;
     DockerRequest docker_request = 11;
+    FollowAddress follow_address = 12;
   }
+}
+
+// FollowAddress gives an agent a temporary read-only link to the signed file
+// that says where its controller is. An agent that cannot reach its
+// controller reads it (after a recovery on another server).
+message FollowAddress {
+  string url = 1;
+  string cluster_id = 2;
+  int64 expires_unix = 3;
 }
 
 // DockerRequest asks the agent to measure or clean the node's Docker host
@@ -92,6 +102,11 @@ message Hello {
   // Every SynCloud-managed container on the node, so the controller can
   // reconcile after a reconnect (§6.3).
   repeated TaskStatus tasks = 3;
+  // The database and platform etcd volumes on the node, so a recovery knows
+  // where data survived. reports_volumes is false when the agent could not
+  // list them (or is too old to).
+  repeated string volumes = 4;
+  bool reports_volumes = 5;
 }
 
 message NodeInfo {

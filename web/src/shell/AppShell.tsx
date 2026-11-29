@@ -9,6 +9,7 @@ import { ShellPanel } from "@/modules/api/ApiPage";
 import { IconButton } from "@/ui/controls";
 import { pad } from "@/ui/cn";
 import { Header } from "./Header";
+import { RecoveryBanner } from "./RecoveryBanner";
 import { SideNav } from "./SideNav";
 
 /** Signed-in layout: header, modular side nav, page, bottom drawer (§10). */
@@ -57,6 +58,7 @@ export function AppShell() {
           />
         )}
         <div className="flex min-w-0 flex-1 flex-col">
+          <RecoveryBanner />
           <main className={`min-h-0 flex-1 overflow-y-auto ${pad}`}>
             <Outlet />
           </main>

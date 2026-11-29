@@ -23,6 +23,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
+const moveHandover = "used by the new server during a move (syncloud-controller recover --move-from), with the move token"
+
 // Operations deliberately without a dedicated command, and why.
 var noCommand = map[string]string{
 	"completeSetup":          "browser-only: first-run wizard",
@@ -45,6 +47,11 @@ var noCommand = map[string]string{
 	"listCommands":           "for the dashboard's API docs; synctl --help lists commands",
 	"getFirewallAddressBook": "suggestions for the dashboard's address pickers; `synctl firewall` lists the same rules and blocks",
 	"getOverviewMetrics":     "charts for the dashboard's Overview; `synctl metrics query` reads the same series",
+	"getMoveHandover":        moveHandover,
+	"getMoveHandoverBackup":  moveHandover,
+	"prepareMoveHandover":    moveHandover,
+	"commitMoveHandover":     moveHandover,
+	"reportMoveHandover":     moveHandover,
 }
 
 // Every API operation has a synctl command (§5.1 parity check).

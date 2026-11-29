@@ -4,6 +4,8 @@ PostgreSQL databases back up with [WAL-G](https://github.com/wal-g/wal-g) to any
 
 ## Turn backups on
 
+With [recovery storage](../operations/backup-restore.md#recovery-storage) set up, **backups are on by default**: new databases archive there from the start, and existing ones are switched on one at a time. Create one without backups with `synctl db create … --no-backup`. Set your own destination or schedule as below.
+
 On the database's **Backups** tab, or:
 
 ```sh
@@ -38,6 +40,16 @@ The new database:
 - replays the archive up to that moment, then opens for writes on a new timeline;
 - keeps the source's database name, roles and passwords, so apps switch by changing only the host;
 - archives to the same bucket under its own prefix.
+
+## If a database loses its data
+
+When a database's volumes are gone, for example after a server was wiped and the controller was restored on a new one, SynCloud **does not start it empty**. It shows as **data-missing**, raises the database alert and takes no more backups, so what is already in S3 stays as it was.
+
+Restore it into a new database (**Backups → Restore**, or `synctl db restore orders orders-recovered`), check the data, and point your apps at the new one. Delete the old database when you no longer need it. Its archive and key are [kept](../operations/backup-restore.md#deleted-databases) until you purge them.
+
+If the data comes back, for example a disk is mounted again, the database recovers by itself.
+
+Archived WAL isn't overwritten: a segment that differs from one already in S3 under the same name is refused. A database that was already running when you upgraded gets this setting the next time its container is sent to its server, which includes every time its data is lost.
 
 ## Restore from another server
 
