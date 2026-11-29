@@ -2,12 +2,13 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org): from 1.0, breaking changes come only in a new major version. Releases before 1.0 could break things in a minor version, and each entry says how to upgrade.
 
-## [Unreleased]
+## [1.1.0] - 2026-11-29
 
 ### Upgrading
 
-- If controller backups are set up, databases without backups get them one at a time after the upgrade (a single-server PostgreSQL database **restarts once**), and the registry's images move to that storage. Turn it off per database with `synctl db backup config NAME --off`.
-- Upgrade the controller **and the agents** as usual. Workers can follow a moved controller only with the new agent, and daily Git server dumps need it on the controller's server. Running databases are not restarted. A database gets the new protections the next time its container is sent to its server, which always happens after its data was lost.
+- Upgrade the controller **and the agents** as usual. Workers can follow a moved controller only with the new agent, and daily Git server dumps need it on the controller's server.
+- **PostgreSQL databases restart after the upgrade**, to move to the new images (`17-r5`, `18-r4`). Members move one at a time, replicas first, with a switchover before the primary, so a database with one server is unavailable while it restarts. The platform etcd moves to the new image too.
+- If controller backups are set up, databases without backups get them one at a time after the upgrade (a single-server PostgreSQL database restarts for this), and the registry's images move to that storage. Turn it off per database with `synctl db backup config NAME --off`.
 
 ### Added
 
@@ -22,9 +23,11 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ### Fixed
 
+- **After-build checks ran in the previous image.** For a service that had been deployed before, the checks tested the image already running, not the one just built, so a broken build could pass them and deploy, and a good one could fail.
 - **Command output sent without a terminal could be damaged.** When a command in a container printed more than a few kilobytes (`synctl exec` without a terminal, for example), Docker's internal framing bytes could end up in the output. Agents now remove them correctly; upgrade the agents too.
 - **PostgreSQL databases could not start after a server was wiped and the controller restored.** The controller assumed the platform etcd still had authentication on, so it could not use the new, empty one, and no database or restore could start.
 - **A PostgreSQL database that lost its data could start empty.** It now shows as **data-missing** and is never initialised again; restore it from its backups. Without this, the empty database could overwrite WAL in its own backup archive.
+- **A database's first base backup could wait an hour.** It often started while the database restarted to turn backups on, and failed. A database without any backup now tries again after a minute.
 - **Archived WAL can no longer be overwritten.**
 - **Volumes of replaced etcd members were never removed.**
 
