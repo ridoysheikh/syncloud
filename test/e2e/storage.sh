@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# End-to-end test of S3 storage (§16) and the metrics explorer (§9.1): MinIO
-# deployed as an ordinary service is registered as an S3 endpoint; buckets
+# End-to-end test of S3 storage (§16) and the metrics explorer (§9.1): an S3
+# server (VersityGW; MinIO images are no longer freely pullable) deployed as
+# an ordinary service is registered as an S3 endpoint; buckets
 # are created, browsed, uploaded to, downloaded from and deleted from through
 # the API and synctl; a bucket bound to a service reaches its tasks as
 # environment variables with a new revision; PromQL runs over stored metrics.
@@ -8,12 +9,12 @@
 #   test/e2e/storage.sh          # run and clean up
 #   KEEP=1 test/e2e/storage.sh   # leave the nodes running for inspection
 WITH_METRICS=1
-MINIO=minio/minio:RELEASE.2025-04-22T22-12-26Z
+S3IMG=versity/versitygw:v1.8.0
 . "$(dirname "$0")/lib.sh"
-docker image inspect $MINIO >/dev/null 2>&1 || docker pull -q $MINIO >/dev/null
+docker image inspect $S3IMG >/dev/null 2>&1 || docker pull -q $S3IMG >/dev/null
 setup_cluster
-docker save $MINIO -o "$BIN/minio.tar"
-x $E2E-w1 docker load -q -i /opt/sc/minio.tar >/dev/null
+docker save $S3IMG -o "$BIN/s3.tar"
+x $E2E-w1 docker load -q -i /opt/sc/s3.tar >/dev/null
 start_vmetrics
 wait_mesh
 
@@ -21,13 +22,13 @@ P=localhost:7070/api/v1
 ENV=$P/projects/shop/environments/production
 api $P/projects -d '{"name":"shop"}' >/dev/null
 
-echo "== MinIO as a service"
-api -X PUT $ENV/services/minio -d "{\"image\":\"$MINIO\",\"command\":[\"server\",\"/data\"],\"env\":{\"MINIO_ROOT_USER\":\"syncloud\",\"MINIO_ROOT_PASSWORD\":\"minio-secret-123\"},\"ports\":[{\"container\":9000}],\"resources\":{\"cpu\":0.2,\"memory\":256},\"placement\":{\"node\":\"w1\"},\"desiredCount\":1}" >/dev/null
+echo "== an S3 server as a service"
+api -X PUT $ENV/services/minio -d "{\"image\":\"$S3IMG\",\"command\":[\"--access\",\"syncloud\",\"--secret\",\"minio-secret-123\",\"--port\",\":9000\",\"posix\",\"/tmp\"],\"ports\":[{\"container\":9000}],\"resources\":{\"cpu\":0.2,\"memory\":256},\"placement\":{\"node\":\"w1\"},\"desiredCount\":1}" >/dev/null
 for _ in $(seq 1 60); do api $ENV/services/minio/tasks | grep -q '"state":"running","ip":"10\.' && break; sleep 2; done
 MIP=$(api $ENV/services/minio/tasks | grep -o '"state":"running","ip":"[0-9.]*"' | head -1 | grep -o '10\.[0-9.]*')
-[ -n "$MIP" ] || fail "MinIO not running: $(api $ENV/services/minio/tasks)"
-for _ in $(seq 1 30); do x $E2E-ctl curl -fs "http://$MIP:9000/minio/health/live" >/dev/null 2>&1 && break; sleep 1; done
-echo "  ✓ MinIO runs at $MIP:9000"
+[ -n "$MIP" ] || fail "the S3 server is not running: $(api $ENV/services/minio/tasks)"
+for _ in $(seq 1 30); do x $E2E-ctl curl -s -o /dev/null "http://$MIP:9000/" && break; sleep 1; done
+echo "  ✓ the S3 server runs at $MIP:9000"
 
 echo "== endpoint"
 code=$(x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' $P/s3/endpoints \

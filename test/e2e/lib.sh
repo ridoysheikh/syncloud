@@ -34,11 +34,11 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 x() { docker exec "$@"; }
 
 # cached_images NAME IMAGE...: saves the images once and prints the archive's
-# path inside the nodes. The file is named after the images' IDs, so a rebuilt
-# image is saved again.
+# path inside the nodes. The file is named after the images' names and IDs, so a
+# rebuilt image is saved again, and so is one under a new tag.
 cached_images() {
   local name=$1 id f tmp; shift
-  id=$(docker image inspect -f '{{.Id}}' "$@" | sha256sum | cut -c1-16)
+  id=$({ echo "$@"; docker image inspect -f '{{.Id}}' "$@"; } | sha256sum | cut -c1-16)
   f=$name-$id.tar
   if [ ! -s "$CACHE/$f" ]; then
     tmp=$(mktemp "$CACHE/.saving-XXXXXX")

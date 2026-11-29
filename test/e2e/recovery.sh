@@ -43,8 +43,9 @@ expect() { # description, seconds, condition
   if until_true "$s" "$@"; then ok "$d"; else bad "$d"; fi
 }
 # The default disk alerts are about this machine's disk, which the nodes
-# share: they say nothing about the test.
-active() { api $A/active | py 'print("\n".join(sorted("%s | %s | %s | %s" % (a["rule"], a["label"], a["state"], a["message"][:160]) for a in d["items"] if "disk" not in a["rule"])))'; }
+# share, and this cluster has no backup storage, so its data is rightly at
+# risk: neither says anything about the test.
+active() { api $A/active | py 'print("\n".join(sorted("%s | %s | %s | %s" % (a["rule"], a["label"], a["state"], a["message"][:160]) for a in d["items"] if "disk" not in a["rule"] and a["rule"] != "Data at risk")))'; }
 # quiet CONTEXT: within 2 minutes no alert is active.
 quiet() {
   if until_true 120 '[ -z "$(active)" ]'; then ok "no alert left active ($1)"; else
