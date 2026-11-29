@@ -929,7 +929,9 @@ func (m *Manager) startCheck(ctx context.Context, b store.Build, checks []string
 		fail(err.Error())
 		return
 	}
-	spec.Image = b.Image
+	// The revision's digest pins the image it runs now, not the new one, which
+	// has a tag of its own.
+	spec.Image, spec.ImageDigest = b.Image, ""
 	spec.Entrypoint, spec.Command = []string{"sh", "-c"}, []string{checkScript(checks)}
 	run, err := m.jobs.StartCheck(ctx, sv, spec)
 	if err != nil {
