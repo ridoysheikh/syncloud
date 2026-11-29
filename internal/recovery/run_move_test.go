@@ -202,3 +202,26 @@ func TestMoveWaitsForNodes(t *testing.T) {
 		t.Errorf("item %+v, log %v", it, x.w.log)
 	}
 }
+
+// What was copied ahead of the switch is taken over, not restored.
+func TestMoveAdoptsCopies(t *testing.T) {
+	x, f, _ := moveRig(t)
+	if err := x.g.Update(context.Background(), func(s *State) { s.Move.Copied = map[string]string{"db_pg": "0/4000000"} }); err != nil {
+		t.Fatal(err)
+	}
+	x.tick(2)
+	if x.w.count("adopt db_pg 0/4000000") != 1 || x.w.count("rebuild db_pg") != 0 || x.w.count("survivor db_pg") != 0 {
+		t.Fatalf("log %v", x.w.log)
+	}
+	// Still shown to have everything before the switch.
+	restored(x)
+	x.tick(6)
+	if x.w.count("reached db_pg 0/3000148") != 1 || x.w.count("commit") != 1 {
+		t.Fatalf("log %v", x.w.log)
+	}
+	// After it, the data is kept as it is.
+	x.tick(6)
+	if x.w.count("adopt db_pg") != 1 || x.w.count("rebuild db_pg") != 0 || f.w.count("commit") != 1 {
+		t.Errorf("after the switch: %v", x.w.log)
+	}
+}

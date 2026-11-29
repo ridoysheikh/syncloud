@@ -488,6 +488,7 @@ func (s *Server) Routes() []Route {
 		{Method: "DELETE", Path: "/api/v1/cluster-move", h: s.handleCancelMove},
 		{Method: "GET", Path: "/api/v1/cluster-move/handover", Public: true, h: s.handover(s.handleGetMoveHandover)},
 		{Method: "GET", Path: "/api/v1/cluster-move/handover/backup", Public: true, h: s.handover(s.handleGetMoveHandoverBackup)},
+		{Method: "POST", Path: "/api/v1/cluster-move/handover/copy", Public: true, h: s.handover(s.handleCopyMoveHandover)},
 		{Method: "POST", Path: "/api/v1/cluster-move/handover/prepare", Public: true, h: s.handover(s.handlePrepareMoveHandover)},
 		{Method: "POST", Path: "/api/v1/cluster-move/handover/commit", Public: true, h: s.handover(s.handleCommitMoveHandover)},
 		{Method: "POST", Path: "/api/v1/cluster-move/handover/report", Public: true, h: s.handover(s.handleReportMoveHandover)},

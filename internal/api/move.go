@@ -23,6 +23,10 @@ type Mover interface {
 	View() move.View
 	ChangesBlocked() (string, bool)
 	Authorize(token, receiver string) (move.View, error)
+	// Copy has the move wait while the new server copies the databases, and
+	// Positions are what its copies have to reach.
+	Copy(ctx context.Context, receiver, address string) error
+	Positions(ctx context.Context) (map[string]string, error)
 	Prepare(ctx context.Context, receiver, address string) error
 	Commit(ctx context.Context, receiver string) error
 	Report(ctx context.Context, receiver, step, problem string) error
@@ -168,8 +172,32 @@ func (s *Server) writeHandover(w http.ResponseWriter, v move.View) {
 	writeJSON(w, http.StatusOK, map[string]any{"move": v, "version": version.Version})
 }
 
-func (s *Server) handleGetMoveHandover(w http.ResponseWriter, _ *http.Request, _ string, v move.View) {
-	s.writeHandover(w, v)
+func (s *Server) handleGetMoveHandover(w http.ResponseWriter, r *http.Request, _ string, v move.View) {
+	if v.State != move.Copying {
+		s.writeHandover(w, v)
+		return
+	}
+	// A database that cannot answer just now is asked again next time.
+	positions, err := s.mover.Positions(r.Context())
+	if err != nil {
+		s.log.Warn("where the databases to copy are", "err", err)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"move": v, "version": version.Version, "positions": positions})
+}
+
+func (s *Server) handleCopyMoveHandover(w http.ResponseWriter, r *http.Request, receiver string, v move.View) {
+	var req struct {
+		Address string `json:"address"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if err := s.mover.Copy(r.Context(), receiver, clip(req.Address)); err != nil {
+		s.moveError(w, err)
+		return
+	}
+	s.audit(r, "", "backup:CopyForMove", "srn:syncloud:move/"+v.ID, map[string]any{"to": clip(req.Address), "from": clientIP(r)})
+	s.writeHandover(w, s.mover.View())
 }
 
 // The backup is the one a person can download: useless without the recovery
@@ -200,6 +228,12 @@ func (s *Server) handlePrepareMoveHandover(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if err := s.mover.Prepare(r.Context(), receiver, clip(req.Address)); err != nil {
+		// Something busy after the copying: told apart, so that the new server
+		// keeps its copies and asks again.
+		if checks := new(move.ChecksError); errors.As(err, &checks) {
+			writeError(w, http.StatusUnprocessableEntity, CodeConflict, err.Error())
+			return
+		}
 		s.moveError(w, err)
 		return
 	}

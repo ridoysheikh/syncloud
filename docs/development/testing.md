@@ -50,7 +50,7 @@ Run one script with `test/e2e/<name>.sh`. Add `KEEP=1` to leave the nodes runnin
 | `protect.sh` | Recovery storage given at setup: the controller, PostgreSQL, Valkey, the Git server and the registry are backed up by themselves; deleted databases come back |
 | `pg-wipe.sh` | A database's data and the platform etcd are wiped: nothing starts empty, the backup archive is untouched, a restore brings the rows back |
 | `dr.sh` | The controller's server is lost: `recover` brings everything back on a new one, twice; the old controller writes nothing; a drill changes nothing |
-| `migrate.sh` | A running cluster moved to a new server while an application writes: cancelled once, then moved with no answered write lost |
+| `migrate.sh` | A running cluster moved to a new server while an application writes: cancelled once, then moved with no answered write lost; the database is copied while the old cluster runs, and the test prints how long writes were stopped |
 | `chaos.sh` | A worker freezes and returns, the controller is killed, the mesh is partitioned |
 
 ## Real-user tests

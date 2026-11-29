@@ -101,6 +101,9 @@ func recoverCmd(args []string) error {
 	moveFrom := fs.String("move-from", "", "take over from a controller that still runs: its dashboard address")
 	movePin := fs.String("move-pin", "", "the old certificate's public key, while it is self-signed")
 	tokenFile := fs.String("move-token-file", "", "file holding the move token (or $SYNCLOUD_MOVE_TOKEN, or asked)")
+	pgImage := fs.String("postgres-image", os.Getenv("SYNCLOUD_POSTGRES_IMAGE"), "with --move-from: the images the controller will run databases with, as VERSION=IMAGE")
+	releaseURL := fs.String("release-url", envOr("SYNCLOUD_RELEASE_URL", version.Repository), "with --move-from: where the release's images are downloaded from")
+	downloads := fs.String("downloads-dir", envOr("SYNCLOUD_DOWNLOADS_DIR", "/usr/local/lib/syncloud/downloads"), "with --move-from: release files placed by hand")
 	agentDir := fs.String("agent-data-dir", envOr("SYNCLOUD_AGENT_DATA_DIR", "/var/lib/syncloud-agent"), "this server's agent state, which a fresh recovery must not have")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -111,7 +114,8 @@ func recoverCmd(args []string) error {
 		return errors.New("--move-from takes the backup from the old controller: leave out the S3 options, --restore-file, --drill and --take-over")
 	case *moveFrom != "":
 		return recoverMove(moveOptions{from: *moveFrom, pin: *movePin, tokenFile: *tokenFile, keyFile: *keyFile,
-			dataDir: *dataDir, envFile: *envFile, agentDir: *agentDir, publicIP: *publicIP, yes: *yes})
+			dataDir: *dataDir, envFile: *envFile, agentDir: *agentDir, publicIP: *publicIP, yes: *yes,
+			postgresImage: *pgImage, releaseURL: *releaseURL, downloads: *downloads})
 	case *restoreFile != "" && (src.URL != "" || src.Bucket != "" || src.AccessKeyID != "" || src.Prefix != ""):
 		return errors.New("give --restore-file or the --s3-* options, not both")
 	case *restoreFile == "" && (src.URL == "" || src.Bucket == "" || src.AccessKeyID == ""):

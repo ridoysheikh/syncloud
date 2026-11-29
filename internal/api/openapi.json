@@ -19727,6 +19727,13 @@
                     },
                     "version": {
                       "type": "string"
+                    },
+                    "positions": {
+                      "type": "object",
+                      "description": "While copying: how far the writes of each database to copy got",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
                     }
                   }
                 }
@@ -19764,6 +19771,63 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/cluster-move/handover/copy": {
+      "post": {
+        "tags": [
+          "backups"
+        ],
+        "operationId": "copyMoveHandover",
+        "summary": "For the new server: wait while it copies the databases from the storage; nothing stops here",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "move": {
+                      "$ref": "#/components/schemas/Move"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -19832,6 +19896,9 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -27678,6 +27745,7 @@
             "type": "string",
             "enum": [
               "waiting",
+              "copying",
               "preparing",
               "ready",
               "committed",

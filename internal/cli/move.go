@@ -33,6 +33,9 @@ func (a *app) printMove(out moveOut) {
 		fmt.Fprintln(a.out, "No move was started.")
 	} else {
 		fmt.Fprintf(a.out, "Move: %s\n", m.State)
+		if m.State == "copying" {
+			fmt.Fprintln(a.out, "The new server is copying the databases. Nothing has stopped here yet.")
+		}
 		for _, line := range [][2]string{{"Step", m.Step}, {"Problem", m.Problem}, {"New server", m.Address}, {"It reports", m.NewStep}, {"Its problem", m.NewProblem}} {
 			if line[1] != "" {
 				fmt.Fprintf(a.out, "%s: %s\n", line[0], line[1])

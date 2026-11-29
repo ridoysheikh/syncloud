@@ -156,14 +156,18 @@ While the cluster runs, you can move its controller to another server without lo
 
    It asks for the token and the recovery key (neither is shown). Before anything stops, it checks that the key opens the old controller's backup and that it can read the storage, then asks you to confirm.
 
-The rest happens by itself:
+The rest happens by itself. First, **while the old cluster keeps running**, the new server copies every PostgreSQL database that has to move: the newest base backup and then the archive, which it keeps following. The command and the move page show how far each copy is. Nothing stops until the copies are close behind, so this takes as long as it takes. Then:
 
 1. A database on the old server with an up-to-date replica elsewhere **switches over** to it.
 2. Services that use a database still on the old server stop. That database stops taking writes (PostgreSQL applications are signed out; Valkey pauses writes), puts everything it has in the storage and notes where it stopped. The Git server is restarted and dumped. Then the controller is backed up.
-3. The new server restores that backup, copies the data and **verifies** that it reaches the noted positions. It writes nothing outside itself.
+3. The new server finishes each copy to the noted position, restores that backup and whatever was not copied ahead (Valkey, the Git server), and **verifies** that all of it reaches the noted positions. It writes nothing outside itself.
 4. The new server takes the cluster over: workers, DNS and backups move to it, services start, and each database and the Git server is backed up again.
 
-**What is down meanwhile:** the services that use a database on the old server, and the Git server, for as long as the copy takes. Changes (deploys, settings, new servers) are paused. Other services keep running, with a short pause for their databases at the switch.
+**What is down meanwhile:** the services that use a database on the old server, and the Git server, from the first of these steps until the switch. That is usually a few minutes and does not grow with the size of the PostgreSQL databases; Valkey data and Git repositories are copied during it, so they do add to it. Changes (deploys, settings, new servers) are paused for the same time. Other services keep running, with a short pause for their databases at the switch.
+
+A copy that cannot be made or trusted (no room, the image cannot be fetched, no progress for 10 minutes, the database failed over while it was copied) is reported, and that database is restored during the switch instead, which makes the downtime longer. The new server needs room for the databases and, from a release, downloads the PostgreSQL image before copying. Copies are removed when a move is cancelled or the command is run again.
+
+If something on the old server is busy when the copies are ready (a deployment or a build, for example), the command waits and asks again.
 
 **Cancel** at any time before the switch (**Cancel the move**, or `synctl cluster move cancel`): the old cluster carries on and everything stopped starts again. If a step fails on the old server, that happens by itself. If the new server cannot verify the data, it reports why and waits; cancel and start over. Run the command again on the new server after an interruption.
 

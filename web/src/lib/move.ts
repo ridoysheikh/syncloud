@@ -3,7 +3,7 @@ import { api } from "./api";
 
 export interface Move {
   id: string;
-  state: "waiting" | "preparing" | "ready" | "committed" | "failed" | "cancelled";
+  state: "waiting" | "copying" | "preparing" | "ready" | "committed" | "failed" | "cancelled";
   createdAt?: string;
   expiresAt?: string;
   address?: string;
@@ -20,7 +20,7 @@ export interface MoveView {
   checks: { problems: string[]; warnings: string[] };
 }
 
-export const moveOpen = (m?: Move | null) => !!m && ["waiting", "preparing", "ready"].includes(m.state);
+export const moveOpen = (m?: Move | null) => !!m && ["waiting", "copying", "preparing", "ready"].includes(m.state);
 
 export const moveQuery = queryOptions({
   queryKey: ["cluster-move"],

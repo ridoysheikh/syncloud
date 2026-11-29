@@ -28,6 +28,10 @@ type moveDatabases struct {
 	st *store.Store
 }
 
+func (a moveDatabases) Position(ctx context.Context, id string) (string, error) {
+	return a.m.Position(ctx, id)
+}
+
 func (a moveDatabases) node(ctx context.Context) (string, error) {
 	n, err := a.st.NodeByName(ctx, LocalNodeName)
 	if err != nil {

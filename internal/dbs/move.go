@@ -59,6 +59,8 @@ type pgAdmin interface {
 	SwitchWAL(ctx context.Context) error
 	// Archived is the file last put in the archive.
 	Archived(ctx context.Context) (string, error)
+	// Current is how far the writes got, asked without writing anything.
+	Current(ctx context.Context) (string, error)
 	// ReplayedTo is how far a recovery replayed ("" when it cannot say).
 	ReplayedTo(ctx context.Context) (string, error)
 	Close()
@@ -568,6 +570,12 @@ func (a sqlAdmin) Archived(ctx context.Context) (string, error) {
 	var name string
 	err := a.c.QueryRow(ctx, `SELECT coalesce(last_archived_wal, '') FROM pg_stat_archiver`).Scan(&name)
 	return name, err
+}
+
+func (a sqlAdmin) Current(ctx context.Context) (string, error) {
+	var lsn string
+	err := a.c.QueryRow(ctx, `SELECT pg_current_wal_lsn()::text`).Scan(&lsn)
+	return lsn, err
 }
 
 func (a sqlAdmin) ReplayedTo(ctx context.Context) (string, error) {

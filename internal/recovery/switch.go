@@ -31,6 +31,14 @@ func (s State) final(id string) (move.Final, bool) {
 	return s.Move.Finals[i], true
 }
 
+// copied is how far the copy made of a database got ("" when there is none).
+func (s State) copied(id string) string {
+	if s.Move == nil {
+		return ""
+	}
+	return s.Move.Copied[id]
+}
+
 // movedItems are what has to be shown whole before the switch.
 func (r *Runner) movedItems(s State, databases []dbs.RecoveryDatabase) ([]Item, error) {
 	var out []Item

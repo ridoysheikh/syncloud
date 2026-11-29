@@ -86,7 +86,8 @@ if [ -n "$MOVE_FROM" ]; then
     esac
   done
   RESTORE=1
-  RECOVER_ARGS+=("${MOVE_ARGS[@]}")
+  # The release's images are fetched ahead, to copy the databases with.
+  RECOVER_ARGS+=("${MOVE_ARGS[@]}" --release-url "$RELEASE_URL" --downloads-dir "$DL_DIR")
 elif [ ${#MOVE_ARGS[@]} -gt 0 ]; then
   echo "${MOVE_ARGS[0]} is only used with --move-from" >&2; exit 2
 fi

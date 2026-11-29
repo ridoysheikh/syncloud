@@ -23,7 +23,7 @@ func TestFollowAfterThreeRounds(t *testing.T) {
 		round int
 		last  time.Time
 		want  bool
-	}{{0, time.Time{}, false}, {2, time.Time{}, false}, {3, time.Time{}, true}, {9, now.Add(-30 * time.Second), false}, {9, now.Add(-2 * time.Minute), true}} {
+	}{{0, time.Time{}, false}, {2, time.Time{}, false}, {3, time.Time{}, true}, {9, now.Add(-10 * time.Second), false}, {9, now.Add(-16 * time.Second), true}} {
 		if got := followDue(c.round, c.last, now); got != c.want {
 			t.Errorf("round %d: %v", c.round, got)
 		}

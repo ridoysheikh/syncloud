@@ -24,7 +24,10 @@ type fakeAdmin struct {
 	calls    []string
 	archived []string // last archived file, one per question
 	replayed string
+	current  string
 }
+
+func (f *fakeAdmin) Current(context.Context) (string, error) { return f.current, nil }
 
 func (f *fakeAdmin) LoginRoles(context.Context) ([]string, error) { return slices.Clone(f.roles), nil }
 func (f *fakeAdmin) SetLogin(ctx context.Context, role string, on bool) error {

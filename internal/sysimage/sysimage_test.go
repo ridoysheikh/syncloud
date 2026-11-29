@@ -242,3 +242,40 @@ func TestPackPushAndSeed(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+// A move's new server needs the image before there is a registry: the layout
+// is handed out, and the archive stays for the controller.
+func TestFetch(t *testing.T) {
+	layout := t.TempDir()
+	dockerSaveLayout(t, layout)
+	if err := registry.CompressLayout(layout, "18-r3"); err != nil {
+		t.Fatal(err)
+	}
+	release := t.TempDir()
+	name := Archive("syncloud-system/postgres", "18-r3", "amd64")
+	if err := os.MkdirAll(filepath.Join(release, "9.9.9"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tarGz(t, layout, filepath.Join(release, "9.9.9", name))
+	raw, _ := os.ReadFile(filepath.Join(release, "9.9.9", name))
+	writeFile(t, filepath.Join(release, "9.9.9", "SHA256SUMS"), []byte(strings.TrimPrefix(digest(raw), "sha256:")+"  "+name+"\n"))
+	work := filepath.Join(t.TempDir(), "images")
+	s := &Seeder{Source: upgrade.Source{Base: "file://" + release}, Version: "9.9.9", WorkDir: work, Arch: "amd64"}
+	dir, done, err := s.Fetch(context.Background(), "@registry/syncloud-system/postgres:18-r3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "index.json")); err != nil {
+		t.Errorf("no layout: %v", err)
+	}
+	done()
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("the unpacked layout stays: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(work, name)); err != nil {
+		t.Errorf("the archive is gone: %v", err)
+	}
+	if _, _, err := s.Fetch(context.Background(), "nginx:1.27"); err == nil {
+		t.Error("an image from elsewhere has no release archive")
+	}
+}

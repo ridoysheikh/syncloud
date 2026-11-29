@@ -26,6 +26,11 @@ func oldController(t *testing.T, calls *[]string) http.Handler {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/backup"):
 			w.Write([]byte("bundle"))
+		case strings.HasSuffix(r.URL.Path, "/prepare") && strings.Contains(string(b), "busy"):
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			io.WriteString(w, `{"error":{"code":"conflict","message":"a build is under way: wait for it to finish"}}`)
+		case r.Method == http.MethodGet && !strings.HasSuffix(r.URL.Path, "/backup"):
+			json.NewEncoder(w).Encode(map[string]any{"version": "1.2.0", "move": map[string]any{"state": "ready", "step": "waiting"}, "positions": map[string]string{"db_1": "0/5"}})
 		case strings.HasSuffix(r.URL.Path, "/commit"):
 			w.WriteHeader(http.StatusConflict)
 			io.WriteString(w, `{"error":{"code":"conflict","message":"the move is not open any more"}}`)
@@ -54,6 +59,16 @@ func TestClient(t *testing.T) {
 	if err := c.Prepare(ctx, "203.0.113.9"); err != nil {
 		t.Fatal(err)
 	}
+	if s.Positions["db_1"] != "0/5" {
+		t.Errorf("positions: %v", s.Positions)
+	}
+	if err := c.Copy(ctx, "203.0.113.9"); err != nil {
+		t.Fatal(err)
+	}
+	var checks *ChecksError
+	if err := c.Prepare(ctx, "busy"); !errors.As(err, &checks) || !strings.Contains(err.Error(), "build") {
+		t.Errorf("checks refused: %v", err)
+	}
 	if err := c.Report(ctx, "restoring", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +76,7 @@ func TestClient(t *testing.T) {
 	if !errors.Is(err, ErrNotOpen) || !strings.Contains(err.Error(), "not open") {
 		t.Errorf("a refused commit: %v", err)
 	}
-	want := []string{"GET", "GET /backup", `POST /prepare {"address":"203.0.113.9"}`, `POST /report {"problem":"","step":"restoring"}`, "POST /commit"}
+	want := []string{"GET", "GET /backup", `POST /prepare {"address":"203.0.113.9"}`, `POST /copy {"address":"203.0.113.9"}`, `POST /prepare {"address":"busy"}`, `POST /report {"problem":"","step":"restoring"}`, "POST /commit"}
 	if !slices.Equal(calls, want) {
 		t.Errorf("calls\n got %q\nwant %q", calls, want)
 	}

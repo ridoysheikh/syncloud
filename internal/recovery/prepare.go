@@ -48,6 +48,8 @@ type Options struct {
 type MoveSource struct {
 	From, Pin, Token, Receiver string
 	AllowHTTP                  bool
+	// Copied are the finished copies on this server (Phase 29e).
+	Copied map[string]string
 }
 
 // Report is what Prepare did.
@@ -161,13 +163,13 @@ func moveFrom(ctx context.Context, st *store.Store, dataDir string, from MoveSou
 	if err != nil {
 		return nil, err
 	}
-	return &Move{From: from.From, Pin: from.Pin, Receiver: from.Receiver, AllowHTTP: from.AllowHTTP, Finals: r.Finals,
+	return &Move{From: from.From, Pin: from.Pin, Receiver: from.Receiver, AllowHTTP: from.AllowHTTP, Finals: r.Finals, Copied: from.Copied,
 		Token: base64.StdEncoding.EncodeToString(box.Seal([]byte(from.Token), []byte(moveTokenAAD)))}, nil
 }
 
-// CheckStorage reports whether this server can read the recovery storage a
-// backup names. work is a folder for a temporary copy, removed again.
-func CheckStorage(ctx context.Context, c Candidate, recoveryKey, work string) error {
+// Inspect reads a backup without restoring it: it is opened in a folder under
+// work (dir), removed again once look returns.
+func Inspect(ctx context.Context, c Candidate, recoveryKey, work string, look func(st *store.Store, box *secrets.Box, dir string) error) error {
 	if err := os.MkdirAll(work, 0o755); err != nil {
 		return err
 	}
@@ -188,19 +190,27 @@ func CheckStorage(ctx context.Context, c Candidate, recoveryKey, work string) er
 	if err != nil {
 		return err
 	}
-	m := backup.NewManager(st, box, tmp, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	conns := s3.New(st, box)
-	m.Connection = func(ctx context.Context, ref string) (backup.Creds, error) {
-		a, err := conns.Credentials(ctx, ref)
-		return backup.Creds{ID: ref, URL: a.URL, Region: a.Region, AccessKeyID: a.AccessKeyID, SecretAccessKey: a.SecretAccessKey, PathStyle: a.PathStyle}, err
-	}
-	if err := m.Load(ctx); err != nil {
-		return err
-	}
-	if err := m.Reachable(ctx); err != nil {
-		return fmt.Errorf("this server cannot read the recovery storage: %w", err)
-	}
-	return nil
+	return look(st, box, tmp)
+}
+
+// CheckStorage reports whether this server can read the recovery storage a
+// backup names. work is a folder for a temporary copy, removed again.
+func CheckStorage(ctx context.Context, c Candidate, recoveryKey, work string) error {
+	return Inspect(ctx, c, recoveryKey, work, func(st *store.Store, box *secrets.Box, dir string) error {
+		m := backup.NewManager(st, box, dir, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		conns := s3.New(st, box)
+		m.Connection = func(ctx context.Context, ref string) (backup.Creds, error) {
+			a, err := conns.Credentials(ctx, ref)
+			return backup.Creds{ID: ref, URL: a.URL, Region: a.Region, AccessKeyID: a.AccessKeyID, SecretAccessKey: a.SecretAccessKey, PathStyle: a.PathStyle}, err
+		}
+		if err := m.Load(ctx); err != nil {
+			return err
+		}
+		if err := m.Reachable(ctx); err != nil {
+			return fmt.Errorf("this server cannot read the recovery storage: %w", err)
+		}
+		return nil
+	})
 }
 
 // CheckVersion refuses a backup made by a newer release than this one.

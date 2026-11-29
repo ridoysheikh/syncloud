@@ -28,6 +28,9 @@ type Client struct {
 type Status struct {
 	Move    View   `json:"move"`
 	Version string `json:"version"`
+	// Positions are how far the writes of the databases to copy got, while
+	// the move is copying.
+	Positions map[string]string `json:"positions,omitempty"`
 }
 
 const bundleLimit = 512 << 20
@@ -98,6 +101,9 @@ func (c Client) call(ctx context.Context, method, path string, body any) ([]byte
 	if e.Error.Message == "" {
 		e.Error.Message = fmt.Sprintf("the old controller answered HTTP %d", res.StatusCode)
 	}
+	if res.StatusCode == http.StatusUnprocessableEntity {
+		return nil, &ChecksError{Problems: []string{e.Error.Message}}
+	}
 	why := remoteError{message: e.Error.Message}
 	switch res.StatusCode {
 	case http.StatusUnauthorized:
@@ -123,6 +129,12 @@ func (c Client) Status(ctx context.Context) (Status, error) {
 // Backup downloads an encrypted controller backup, made now.
 func (c Client) Backup(ctx context.Context) ([]byte, error) {
 	return c.call(ctx, http.MethodGet, "/backup", nil)
+}
+
+// Copy has the old controller wait while this server copies the databases.
+func (c Client) Copy(ctx context.Context, address string) error {
+	_, err := c.call(ctx, http.MethodPost, "/copy", map[string]string{"address": address})
+	return err
 }
 
 // Prepare asks the old controller to stop writes and back up.

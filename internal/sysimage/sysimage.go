@@ -153,6 +153,39 @@ func (s *Seeder) setPhase(j *job, phase string) {
 }
 
 func (s *Seeder) load(ctx context.Context, j *job, repo, tag string) error {
+	file, placed, tmp, err := s.layout(ctx, j, repo, tag)
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	s.setPhase(j, "loading into the registry")
+	if err := s.Registry.PushLayout(ctx, repo, tag, tmp); err != nil {
+		return err
+	}
+	if !placed {
+		_ = os.Remove(file) // the registry has it now
+	}
+	return nil
+}
+
+// Fetch unpacks a release image's archive, downloading it first if it is not
+// there, for use without a registry. The archive stays; done removes what was
+// unpacked.
+func (s *Seeder) Fetch(ctx context.Context, image string) (dir string, done func(), err error) {
+	repo, tag, ok := split(image)
+	if !ok {
+		return "", nil, fmt.Errorf("%s is not a release image", image)
+	}
+	_, _, dir, err = s.layout(ctx, &job{}, repo, tag)
+	if err != nil {
+		return "", nil, err
+	}
+	return dir, func() { _ = os.RemoveAll(dir) }, nil
+}
+
+// layout finds or downloads an image's archive and unpacks it into a folder
+// of its own. placed says the archive was there already.
+func (s *Seeder) layout(ctx context.Context, j *job, repo, tag string) (file string, placed bool, dir string, err error) {
 	arch := s.Arch
 	if arch == "" {
 		arch = runtime.GOARCH
@@ -163,9 +196,8 @@ func (s *Seeder) load(ctx context.Context, j *job, repo, tag string) error {
 		work = s.Dir
 	}
 	if err := os.MkdirAll(work, 0o755); err != nil {
-		return err
+		return "", false, "", err
 	}
-	file, placed := "", false
 	for _, dir := range []string{s.Dir, work} {
 		if f := filepath.Join(dir, name); dir != "" && file == "" {
 			if _, err := os.Stat(f); err == nil {
@@ -175,31 +207,24 @@ func (s *Seeder) load(ctx context.Context, j *job, repo, tag string) error {
 	}
 	if file == "" {
 		if devVersion(s.Version) {
-			return fmt.Errorf("a development build has no release to take %s from: build it with make postgres-image and pass --postgres-image, or place %s in %s", repo+":"+tag, name, s.Dir)
+			return "", false, "", fmt.Errorf("a development build has no release to take %s from: build it with make postgres-image and pass --postgres-image, or place %s in %s", repo+":"+tag, name, s.Dir)
 		}
 		file = filepath.Join(work, name)
 		s.setPhase(j, "downloading "+name)
 		if err := s.Source.FetchFile(ctx, s.Version, name, file); err != nil {
-			return fmt.Errorf("download %s: %w", name, err)
+			return "", false, "", fmt.Errorf("download %s: %w", name, err)
 		}
 	}
 	tmp, err := os.MkdirTemp(work, ".layout-*")
 	if err != nil {
-		return err
+		return "", false, "", err
 	}
-	defer os.RemoveAll(tmp)
 	s.setPhase(j, "unpacking "+name)
 	if err := untarGz(file, tmp); err != nil {
-		return fmt.Errorf("unpack %s: %w", name, err)
+		_ = os.RemoveAll(tmp)
+		return "", false, "", fmt.Errorf("unpack %s: %w", name, err)
 	}
-	s.setPhase(j, "loading into the registry")
-	if err := s.Registry.PushLayout(ctx, repo, tag, tmp); err != nil {
-		return err
-	}
-	if !placed {
-		_ = os.Remove(file) // the registry has it now
-	}
-	return nil
+	return file, placed, tmp, nil
 }
 
 // devVersion reports a build that was not released.

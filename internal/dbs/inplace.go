@@ -2,11 +2,9 @@ package dbs
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/ridoysheikh/syncloud/internal/backup"
@@ -28,7 +26,9 @@ type RebuildState struct {
 	Target *time.Time `json:"target,omitempty"`
 	// Done: a primary of this database runs again; from then on it never
 	// initialises or restores by itself.
-	Done        bool       `json:"done,omitempty"`
+	Done bool `json:"done,omitempty"`
+	// Copied: the data was built ahead of a move and taken over as it was.
+	Copied      bool       `json:"copied,omitempty"`
 	RecoveredTo *time.Time `json:"recoveredTo,omitempty"`
 	// RecoveredLSN is the last write position replayed from the archive.
 	RecoveredLSN string `json:"recoveredLsn,omitempty"`
@@ -405,16 +405,8 @@ func (m *Manager) StartRebuild(ctx context.Context, id string, since time.Time, 
 	if err != nil {
 		return fmt.Errorf("%s: %w", d.Name, err)
 	}
-	// An etcd that survived in part still names the old cluster, and Patroni
-	// would wait for its leader instead of restoring.
-	if !m.etcdHealthy() {
-		return errors.New("the platform etcd is not ready yet")
-	}
-	prefix := pgNamespace + d.ID + "/"
-	end := prefix[:len(prefix)-1] + string(prefix[len(prefix)-1]+1)
-	b64 := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
-	if err := m.etcdCall(ctx, "kv/deleterange", map[string]string{"key": b64(prefix), "range_end": b64(end)}, nil); err != nil && !strings.Contains(err.Error(), "not found") {
-		return fmt.Errorf("clear the old cluster from etcd: %w", err)
+	if err := m.forgetCluster(ctx, d); err != nil {
+		return err
 	}
 	// What is rebuilt from stays reachable, also after the database is gone.
 	old := *b

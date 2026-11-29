@@ -74,6 +74,9 @@ type Move struct {
 	// network, asked for with SYNCLOUD_MOVE_ALLOW_HTTP).
 	AllowHTTP bool         `json:"allowHttp,omitempty"`
 	Finals    []move.Final `json:"finals,omitempty"`
+	// Copied are the databases whose data was copied here ahead of the
+	// switch, and how far each copy got.
+	Copied map[string]string `json:"copied,omitempty"`
 	// SwitchedAt: the old controller handed the cluster over.
 	SwitchedAt *time.Time `json:"switchedAt,omitempty"`
 	// Cancelled: the move was cancelled there; nothing more is done here.

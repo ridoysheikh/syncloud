@@ -25,7 +25,7 @@ import (
 const (
 	// followRounds is how many times every gateway address is tried first.
 	followRounds = 3
-	followEvery  = time.Minute
+	followEvery  = 15 * time.Second
 	followLimit  = 64 << 10
 )
 

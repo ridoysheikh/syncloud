@@ -49,6 +49,7 @@ var noCommand = map[string]string{
 	"getOverviewMetrics":     "charts for the dashboard's Overview; `synctl metrics query` reads the same series",
 	"getMoveHandover":        moveHandover,
 	"getMoveHandoverBackup":  moveHandover,
+	"copyMoveHandover":       moveHandover,
 	"prepareMoveHandover":    moveHandover,
 	"commitMoveHandover":     moveHandover,
 	"reportMoveHandover":     moveHandover,

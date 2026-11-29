@@ -21,6 +21,14 @@ type fakeMover struct {
 	err     error // what the next change answers
 }
 
+func (f *fakeMover) Copy(_ context.Context, receiver, address string) error {
+	f.calls = append(f.calls, "copy "+receiver+" "+address)
+	return f.err
+}
+func (f *fakeMover) Positions(context.Context) (map[string]string, error) {
+	return map[string]string{"db_1": "0/5000000"}, nil
+}
+
 func (f *fakeMover) Check(context.Context) (move.Report, error) { return f.report, nil }
 func (f *fakeMover) Start(context.Context) (string, move.View, error) {
 	if f.err != nil {
@@ -143,7 +151,7 @@ func TestMoveHandover(t *testing.T) {
 		"wrong token":    {hdr("SYN-MOVE-NO", "new"), 401},
 		"another server": {hdr("SYN-MOVE-SECRET", "other"), 403},
 	} {
-		for _, call := range [][2]string{{"GET", ""}, {"GET", "/backup"}, {"POST", "/prepare"}, {"POST", "/commit"}, {"POST", "/report"}} {
+		for _, call := range [][2]string{{"GET", ""}, {"GET", "/backup"}, {"POST", "/copy"}, {"POST", "/prepare"}, {"POST", "/commit"}, {"POST", "/report"}} {
 			resp, _ := anon.do(t, call[0], "/api/v1/cluster-move/handover"+call[1], map[string]string{}, c.hdr)
 			if resp.StatusCode != c.want {
 				t.Errorf("%s, %s %s: %d", name, call[0], call[1], resp.StatusCode)
@@ -157,6 +165,24 @@ func TestMoveHandover(t *testing.T) {
 	if m, _ := body["move"].(map[string]any); resp.StatusCode != 200 || m == nil || m["state"] != "waiting" || body["version"] == "" {
 		t.Fatalf("status: %d %v", resp.StatusCode, body)
 	}
+
+	if body["positions"] != nil {
+		t.Errorf("positions before copying: %v", body)
+	}
+	if resp, body := anon.do(t, "POST", "/api/v1/cluster-move/handover/copy", map[string]string{"address": "203.0.113.9"}, good); resp.StatusCode != 200 {
+		t.Errorf("copy: %d %v", resp.StatusCode, body)
+	}
+	f.view.State = move.Copying
+	resp, body = anon.do(t, "GET", "/api/v1/cluster-move/handover", nil, good)
+	if p, _ := body["positions"].(map[string]any); resp.StatusCode != 200 || p["db_1"] != "0/5000000" {
+		t.Errorf("positions while copying: %d %v", resp.StatusCode, body)
+	}
+	// Something busy: the new server keeps its copies and asks again.
+	f.err = &move.ChecksError{Problems: []string{"a build is under way"}}
+	if resp, body := anon.do(t, "POST", "/api/v1/cluster-move/handover/prepare", map[string]string{"address": "a"}, good); resp.StatusCode != 422 || !strings.Contains(errMessage(body), "build") {
+		t.Errorf("checks at the switch: %d %v", resp.StatusCode, body)
+	}
+	f.err, f.calls, f.view.State = nil, f.calls[:1], move.Waiting
 
 	req, _ := http.NewRequest("GET", e.srv.URL+"/api/v1/cluster-move/handover/backup", nil)
 	for k, v := range good {
@@ -183,7 +209,7 @@ func TestMoveHandover(t *testing.T) {
 			t.Errorf("%s: %d %v", c.path, resp.StatusCode, body)
 		}
 	}
-	want := []string{"prepare new 203.0.113.9", "commit new", "report restoring slow"}
+	want := []string{"copy new 203.0.113.9", "prepare new 203.0.113.9", "commit new", "report restoring slow"}
 	if !slices.Equal(f.calls, want) {
 		t.Errorf("calls %v", f.calls)
 	}

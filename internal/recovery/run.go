@@ -48,7 +48,7 @@ const (
 	dnsTries     = 5
 	moveLook     = 10 * time.Second // how often a move's old controller is asked
 	// followWait is how long a service waits for the servers that run it to
-	// find this controller (an agent looks for a moved one every minute).
+	// find this controller (an agent looks for a moved one a few times a minute).
 	followWait = 3 * time.Minute
 	// actionRestore: the item's data is being brought back from the storage.
 	actionRestore  = "restore"
@@ -67,6 +67,7 @@ type Databases interface {
 	BackupNow(ctx context.Context, id string) error
 	ResetLostEtcd(ctx context.Context, nodes dbs.NodeReport, since time.Time) (bool, error)
 	Reached(ctx context.Context, id string, p dbs.Position) error
+	AdoptCopy(ctx context.Context, id string, since time.Time, lsn string) error
 }
 
 // Service is a service as the recovery sees it.
@@ -448,6 +449,17 @@ func (r *Runner) startDatabase(ctx context.Context, it Item, d dbs.RecoveryDatab
 			return r.Databases.StartRebuild(ctx, it.ID, s.StartedAt, it.TargetTime)
 		}
 		return r.Databases.RebuildValkey(ctx, it.ID, s.StartedAt)
+	}
+	if lsn := s.copied(it.ID); lsn != "" && s.verifying() {
+		// Copied here while the old cluster still ran: taken over as it is,
+		// and shown to be whole like a restored one.
+		if err := r.Databases.AdoptCopy(ctx, it.ID, s.StartedAt, lsn); err != nil {
+			r.fail(ctx, it, err)
+			return
+		}
+		it.State, it.Detail = ItemRecovering, "taking over the copy made before the switch"
+		r.set(ctx, it)
+		return
 	}
 	if _, moved := s.final(it.ID); moved && !s.Drill && it.Action != actionRestore {
 		// Its data is on this server, copied and verified before the switch.

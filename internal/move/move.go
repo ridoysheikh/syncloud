@@ -29,6 +29,7 @@ const SettingState = "cluster.move"
 // States of a move.
 const (
 	Waiting   = "waiting"   // for the new server
+	Copying   = "copying"   // it copies the databases ahead; nothing is stopped
 	Preparing = "preparing" // stopping writes
 	Ready     = "ready"     // the new server restores and verifies
 	Committed = "committed" // handed over
@@ -109,6 +110,8 @@ type Databases interface {
 	StopMembers(ctx context.Context, id string) error
 	// Release gives a frozen database back.
 	Release(ctx context.Context, id string) error
+	// Position is how far a database's writes got.
+	Position(ctx context.Context, id string) (string, error)
 }
 
 // Apps are the services.
@@ -165,7 +168,7 @@ type View = Record
 
 // Open reports whether the move still goes on.
 func (r Record) Open() bool {
-	return r.State == Waiting || r.State == Preparing || r.State == Ready
+	return r.State == Waiting || r.State == Copying || r.State == Preparing || r.State == Ready
 }
 
 // holding: writes are stopped and changes paused.
@@ -354,8 +357,51 @@ func (m *Mover) Authorize(token, receiver string) (View, error) {
 	return r, nil
 }
 
+// Copy binds the move to the new server, which copies the databases from the
+// recovery storage before it asks for anything to stop.
+func (m *Mover) Copy(ctx context.Context, receiver, address string) error {
+	m.op.Lock()
+	defer m.op.Unlock()
+	r := m.record()
+	if err := m.allowed(r, receiver); err != nil {
+		return err
+	}
+	switch r.State {
+	case Copying:
+		return nil // asked again
+	case Waiting:
+	default:
+		return ErrNotOpen
+	}
+	return m.update(ctx, func(r *Record) {
+		r.State, r.Receiver, r.Address, r.Step = Copying, receiver, address, "the new server is copying the databases"
+	})
+}
+
+// Positions are how far the writes of each database got that moves by way of
+// the storage: what the new server's copies have to reach.
+func (m *Mover) Positions(ctx context.Context) (map[string]string, error) {
+	list, err := m.Databases.MoveList(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, d := range list {
+		if d.Engine != "postgres" || !d.Here || d.CanSwitch || d.Cache || !d.BackedUp {
+			continue
+		}
+		at, err := m.Databases.Position(ctx, d.ID)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", d.Name, err)
+		}
+		out[d.ID] = at
+	}
+	return out, nil
+}
+
 // Prepare binds the move to the new server and starts stopping writes; the
-// steps run in the background.
+// steps run in the background. A server that copied ahead is told what stands
+// in the way and asks again, rather than losing its copies.
 func (m *Mover) Prepare(ctx context.Context, receiver, address string) error {
 	m.op.Lock()
 	defer m.op.Unlock()
@@ -367,6 +413,14 @@ func (m *Mover) Prepare(ctx context.Context, receiver, address string) error {
 	case Preparing, Ready:
 		return nil // asked again
 	case Waiting:
+	case Copying:
+		report, err := m.report(ctx)
+		if err != nil {
+			return err
+		}
+		if len(report.Problems) > 0 {
+			return &ChecksError{report.Problems}
+		}
 	default:
 		return ErrNotOpen
 	}
@@ -618,7 +672,7 @@ func (m *Mover) Report(ctx context.Context, receiver, step, problem string) erro
 	if r.Receiver != receiver {
 		return ErrOtherServer
 	}
-	if r.State != Preparing && r.State != Ready && r.State != Committed {
+	if r.State != Copying && r.State != Preparing && r.State != Ready && r.State != Committed {
 		return ErrNotOpen
 	}
 	return m.update(ctx, func(r *Record) { r.NewStep, r.NewProblem = step, problem })

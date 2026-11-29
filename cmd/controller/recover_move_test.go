@@ -33,8 +33,10 @@ type oldOne struct {
 	m     *backup.Manager
 	state string
 	ends  string // what the preparation ends in
-	calls []string
-	rcv   string
+	// cancels: the move is cancelled there while this server copies.
+	cancels bool
+	calls   []string
+	rcv     string
 }
 
 func (o *oldOne) set(t *testing.T, state string) {
@@ -64,6 +66,11 @@ func (o *oldOne) serve(t *testing.T) *httptest.Server {
 				t.Error(err)
 			}
 			return
+		case "/copy":
+			o.set(t, move.Copying)
+			if o.cancels {
+				defer o.set(t, move.Cancelled)
+			}
 		case "/prepare":
 			o.set(t, move.Preparing)
 		case "":
@@ -71,8 +78,12 @@ func (o *oldOne) serve(t *testing.T) *httptest.Server {
 				defer o.set(t, o.ends) // seen on the next look
 			}
 		}
-		json.NewEncoder(w).Encode(map[string]any{"version": version.Version,
-			"move": map[string]any{"state": o.state, "step": "stopping writes to orders", "problem": "the dump failed"}})
+		answer := map[string]any{"version": version.Version,
+			"move": map[string]any{"state": o.state, "step": "stopping writes to orders", "problem": "the dump failed"}}
+		if o.state == move.Copying {
+			answer["positions"] = map[string]string{}
+		}
+		json.NewEncoder(w).Encode(answer)
 	}))
 	t.Cleanup(srv.Close)
 	return srv
@@ -112,6 +123,16 @@ func TestRecoverMoveFrom(t *testing.T) {
 	old.set(t, move.Waiting)
 	srv := old.serve(t)
 
+	// The copies are tested by themselves; here there is nothing to copy.
+	copies := newCopyWorld()
+	oldTools := newCopyTools
+	newCopyTools = func(moveOptions, string) (copyTools, error) {
+		w := copies.run().tools
+		return w, nil
+	}
+	defer func() { newCopyTools = oldTools }()
+	copies.specs = nil
+
 	oldAsk, oldPoll := ask, movePoll
 	ask = func(string, bool) (string, error) { return "", errNoTerminal }
 	movePoll = time.Millisecond
@@ -149,6 +170,7 @@ func TestRecoverMoveFrom(t *testing.T) {
 	}
 	untouched("flags")
 	// Nothing is stopped on the old server until this one can do its part.
+	// (No copy is made before that either.)
 	_, wrong, err := secrets.LoadOrCreate(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -168,6 +190,10 @@ func TestRecoverMoveFrom(t *testing.T) {
 	}
 	untouched("no confirmation")
 
+	if len(copies.calls) != 0 {
+		t.Errorf("copies were touched before the move was confirmed: %v", copies.calls)
+	}
+
 	// The old controller cannot prepare: it carries on, nothing here.
 	old.ends = move.Failed
 	if err := run(args("--yes")); err == nil || !strings.Contains(err.Error(), "the dump failed") || !strings.Contains(err.Error(), "carries on") {
@@ -177,6 +203,26 @@ func TestRecoverMoveFrom(t *testing.T) {
 		t.Fatal("restored after a failed preparation")
 	}
 
+	// However it ends there, nothing copied here stays.
+	cleared := func(why string) {
+		t.Helper()
+		if n := copies.count("clear"); n != 2 {
+			t.Errorf("%s: copies removed %d times, want before and after: %v", why, n, copies.calls)
+		}
+		copies.calls = nil
+	}
+	cleared("a failed preparation")
+	old.cancels, old.calls = true, nil
+	old.set(t, move.Waiting)
+	if err := run(args("--yes")); err == nil || !strings.Contains(err.Error(), "cancelled") {
+		t.Errorf("a cancel while copying: %v", err)
+	}
+	if old.asked("POST /prepare") {
+		t.Errorf("it asked to stop writes after a cancel: %v", old.calls)
+	}
+	cleared("a cancel")
+	old.cancels = false
+
 	old.ends, old.calls = move.Ready, nil
 	old.set(t, move.Waiting)
 	if err := run(args("--yes")); err != nil {
@@ -184,6 +230,12 @@ func TestRecoverMoveFrom(t *testing.T) {
 	}
 	if !old.asked("POST /prepare") || old.asked("POST /commit") {
 		t.Errorf("calls %v", old.calls)
+	}
+	if i := slices.Index(old.calls, "POST /copy"); i < 0 || i > slices.Index(old.calls, "POST /prepare") {
+		t.Errorf("it does not copy before it asks to stop: %v", old.calls)
+	}
+	if len(copies.calls) == 0 || copies.calls[0] != "clear" {
+		t.Errorf("earlier copies are not removed first: %v", copies.calls)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "controller.claim")); err == nil {
 		t.Error("it claims the storage before it verified anything")
@@ -218,9 +270,12 @@ func TestRecoverMoveFrom(t *testing.T) {
 	}
 	dst.Close()
 	// Run again: it carries on without asking the old controller anything.
-	old.calls = nil
+	old.calls, copies.calls = nil, nil
 	if err := run(args("--yes")); err != nil {
 		t.Errorf("run again: %v", err)
+	}
+	if len(copies.calls) != 0 {
+		t.Errorf("a restored server's copies were touched: %v", copies.calls)
 	}
 	if len(old.calls) != 0 {
 		t.Errorf("asked again: %v", old.calls)

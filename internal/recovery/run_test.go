@@ -42,7 +42,12 @@ type fakeWorld struct {
 	gitOn, gitReady bool
 	gitErr          error
 
-	reachedErr error
+	reachedErr, adoptErr error
+}
+
+func (w *fakeWorld) AdoptCopy(_ context.Context, id string, _ time.Time, lsn string) error {
+	w.note("adopt %s %s", id, lsn)
+	return w.adoptErr
 }
 
 func (w *fakeWorld) Reached(_ context.Context, id string, p dbs.Position) error {

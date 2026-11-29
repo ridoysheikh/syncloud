@@ -80,6 +80,10 @@ func (c *cluster) Freeze(ctx context.Context, id string) (Final, error) {
 	return Final{Kind: KindDatabase, ID: id, Name: id, LSN: "0/3000000"}, nil
 }
 
+func (c *cluster) Position(_ context.Context, id string) (string, error) {
+	return "0/1000000", c.log("position " + id)
+}
+
 func (c *cluster) StopMembers(_ context.Context, id string) error { return c.log("stop " + id) }
 func (c *cluster) Release(_ context.Context, id string) error     { return c.log("release " + id) }
 
@@ -523,5 +527,100 @@ func TestReport(t *testing.T) {
 	}
 	if v := r.View(); v.NewStep != "restoring orders" || v.NewProblem != "disk full" {
 		t.Errorf("view %+v", v)
+	}
+}
+
+// While the new server copies the databases, nothing here stops.
+func TestCopyingStopsNothing(t *testing.T) {
+	ctx := context.Background()
+	r := newRig(t)
+	token, _, err := r.Start(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Copy(ctx, "new", "203.0.113.9"); err != nil {
+		t.Fatal(err)
+	}
+	if v := r.View(); v.State != Copying || v.Address != "203.0.113.9" || !v.Open() {
+		t.Fatalf("copying: %+v", v)
+	}
+	r.clean(t, "copying")
+	if calls := r.c.did(); len(calls) != 0 {
+		t.Errorf("something was done here: %v", calls)
+	}
+	if err := r.Copy(ctx, "new", "203.0.113.9"); err != nil {
+		t.Errorf("asking again: %v", err)
+	}
+	if err := r.Copy(ctx, "other", "x"); !errors.Is(err, ErrOtherServer) {
+		t.Errorf("another server: %v", err)
+	}
+	if _, _, err := r.Start(ctx); !errors.Is(err, ErrOpen) {
+		t.Errorf("a second move: %v", err)
+	}
+	r.now = r.now.Add(2 * time.Hour) // a large database takes its time
+	if _, err := r.Authorize(token, "new"); err != nil {
+		t.Errorf("the token later: %v", err)
+	}
+	if err := r.Report(ctx, "new", "copying orders", ""); err != nil || r.View().NewStep != "copying orders" {
+		t.Errorf("report: %v %+v", err, r.View())
+	}
+	m := r.open(t)
+	m.Resume(ctx)
+	if m.View().State != Copying {
+		t.Errorf("after a restart: %+v", m.View())
+	}
+	if err := m.Cancel(ctx); err != nil || m.View().State != Cancelled {
+		t.Fatalf("cancel: %v %+v", err, m.View())
+	}
+	if err := m.Copy(ctx, "new", "x"); !errors.Is(err, ErrNotOpen) {
+		t.Errorf("copy after a cancel: %v", err)
+	}
+	if _, _, err := m.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	r.now = r.now.Add(2 * time.Hour)
+	if err := m.Copy(ctx, "new", "x"); !errors.Is(err, ErrExpired) {
+		t.Errorf("an expired token: %v", err)
+	}
+}
+
+// After copying for hours, something busy at that moment must not end the
+// move: the new server asks again.
+func TestPrepareFromCopying(t *testing.T) {
+	ctx := context.Background()
+	r := newRig(t)
+	if _, _, err := r.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Copy(ctx, "new", "a"); err != nil {
+		t.Fatal(err)
+	}
+	r.c.facts.Busy = []string{"a deployment of web"}
+	var checks *ChecksError
+	if err := r.Prepare(ctx, "new", "a"); !errors.As(err, &checks) || !strings.Contains(err.Error(), "deployment") {
+		t.Fatalf("busy: %v", err)
+	}
+	if v := r.View(); v.State != Copying || len(r.c.did()) != 0 {
+		t.Fatalf("after the refusal: %+v %v", v, r.c.did())
+	}
+	r.c.facts.Busy = nil
+	if err := r.Prepare(ctx, "new", "a"); err != nil {
+		t.Fatal(err)
+	}
+	r.Wait()
+	if v := r.View(); v.State != Ready {
+		t.Errorf("state %s: %s", v.State, v.Problem)
+	}
+}
+
+// Only what will move by way of the storage can be copied ahead.
+func TestPositions(t *testing.T) {
+	r := newRig(t)
+	r.c.dbs = append(r.c.dbs,
+		Database{ID: "kv", Name: "kv", Engine: "valkey", Here: true, BackedUp: true},
+		Database{ID: "scratch", Name: "scratch", Engine: "postgres", Here: true})
+	got, err := r.Positions(context.Background())
+	if err != nil || len(got) != 1 || got["orders"] != "0/1000000" {
+		t.Errorf("%v %v", got, err)
 	}
 }

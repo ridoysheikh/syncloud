@@ -21,13 +21,14 @@ import (
 
 type moveOptions struct {
 	from, pin, tokenFile, keyFile, dataDir, envFile, agentDir, publicIP string
+	postgresImage, releaseURL, downloads                                string
 	yes                                                                 bool
 }
 
 // movedSource names a backup that came from the old controller.
 const movedSource = "the old controller"
 
-// moveWait bounds the whole hand-over before the controller starts.
+// moveWait bounds the hand-over once the databases are copied.
 const moveWait = 2 * time.Hour
 
 // receiverID is what this server is to the old controller: the same when the
@@ -39,9 +40,10 @@ func receiverID(token string) string {
 	return "srv_" + hex.EncodeToString(sum[:12])
 }
 
-// recoverMove checks that this server can do its part, has the old controller
-// stop its writes and make a final backup, and restores that. The controller,
-// once started, verifies the data and only then takes the cluster over.
+// recoverMove checks that this server can do its part, copies the databases
+// while the old cluster runs, has the old controller stop its writes and make
+// a final backup, and restores that. The controller, once started, verifies
+// the data and only then takes the cluster over.
 func recoverMove(o moveOptions) error {
 	ctx, cancel := context.WithTimeout(context.Background(), moveWait)
 	defer cancel()
@@ -85,7 +87,7 @@ func recoverMove(o moveOptions) error {
 		return err
 	}
 	switch status.Move.State {
-	case move.Waiting, move.Preparing, move.Ready:
+	case move.Waiting, move.Copying, move.Preparing, move.Ready:
 	case move.Committed:
 		return errors.New("the old controller already handed the cluster over: recover it from the storage with --restore")
 	default:
@@ -116,8 +118,9 @@ func recoverMove(o moveOptions) error {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "\nFrom:    %s (SynCloud %s)\n\n", from, status.Version)
-	fmt.Fprintln(os.Stderr, "The old server stops what writes to its data, and changes are paused there,")
-	fmt.Fprintln(os.Stderr, "until this server has copied and verified it. Cancel there at any time before.")
+	fmt.Fprintln(os.Stderr, "This server first copies the databases while the old one keeps running. Then")
+	fmt.Fprintln(os.Stderr, "the old server stops what writes to its data, and changes are paused there,")
+	fmt.Fprintln(os.Stderr, "until this server has verified its copy. Cancel there at any time before.")
 	if !o.yes {
 		v, aerr := ask("\nMove this cluster onto this server? [y/N] ", false)
 		if aerr != nil {
@@ -131,21 +134,51 @@ func recoverMove(o moveOptions) error {
 	if err != nil {
 		return err
 	}
-	if status.Move.State == move.Waiting {
-		if err := old.Prepare(ctx, o.publicIP); err != nil {
+	tools, err := newCopyTools(o, source.Receiver)
+	if err != nil {
+		return err
+	}
+	// What an earlier run copied is stale: it is neither used nor restored over.
+	if err := tools.copier.Clear(ctx); err != nil {
+		return fmt.Errorf("remove the copies of an earlier run: %w", err)
+	}
+	copies := newCopying(old, tools)
+	kept := false
+	defer func() {
+		if !kept {
+			if err := tools.copier.Clear(context.Background()); err != nil {
+				fmt.Fprintf(os.Stderr, "remove the copies: %v\n", err)
+			}
+		}
+	}()
+	if s := status.Move.State; s == move.Waiting || s == move.Copying {
+		// Copying a large database takes as long as it takes: only a copy
+		// that gets nowhere, or a cancel on the old server, ends it.
+		if err := copies.ahead(context.Background(), c, key, o.publicIP); err != nil {
+			return err
+		}
+		var done context.CancelFunc
+		ctx, done = context.WithTimeout(context.Background(), moveWait)
+		defer done()
+		if err := copies.switchOver(ctx, o.publicIP); err != nil {
 			return err
 		}
 	}
-	if err := waitReady(ctx, old); err != nil {
+	ready, err := waitReady(ctx, old)
+	if err != nil {
 		return err
 	}
+	copied := copies.finish(ctx, ready.Move.Finals)
 	if c, err = fetch(); err != nil {
 		return err
 	}
+	source.Copied = copies.confirm(ctx, c, key, copied)
 	r, err := recovery.Prepare(ctx, c, key, opts)
 	if err != nil {
 		return fmt.Errorf("%w (the old controller waits: run this again, or cancel the move there)", err)
 	}
+	kept = true
+	keepImages(o.dataDir)
 	fmt.Fprintf(os.Stderr, "\nRestored %d files. Start the controller: it copies the data, verifies it and\nthen takes the cluster over by itself.\n", r.Files)
 	return nil
 }
@@ -154,33 +187,33 @@ func recoverMove(o moveOptions) error {
 const moveRetries = 60
 
 // waitReady follows the old controller's preparation.
-func waitReady(ctx context.Context, old move.Client) error {
+func waitReady(ctx context.Context, old oldController) (move.Status, error) {
 	step, failed := "", 0
 	for {
 		s, err := old.Status(ctx)
 		if err != nil {
 			if failed++; failed >= moveRetries {
-				return fmt.Errorf("%w (run this again, or cancel the move on the old server)", err)
+				return s, fmt.Errorf("%w (run this again, or cancel the move on the old server)", err)
 			}
 		} else {
 			failed = 0
 			switch s.Move.State {
 			case move.Ready:
-				return nil
+				return s, nil
 			case move.Failed:
-				return fmt.Errorf("the old server could not prepare: %s. It carries on as before", s.Move.Problem)
+				return s, fmt.Errorf("the old server could not prepare: %s. It carries on as before", s.Move.Problem)
 			case move.Preparing:
 				if s.Move.Step != "" && s.Move.Step != step {
 					step = s.Move.Step
 					fmt.Fprintf(os.Stderr, "  old server: %s\n", step)
 				}
 			default:
-				return fmt.Errorf("the move is %s on the old server. It carries on as before", s.Move.State)
+				return s, fmt.Errorf("the move is %s on the old server. It carries on as before", s.Move.State)
 			}
 		}
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return move.Status{}, ctx.Err()
 		case <-time.After(movePoll):
 		}
 	}
