@@ -279,6 +279,14 @@ const backupStale = 12 * time.Hour
 // backupRetry is the wait after a failed run.
 const backupRetry = time.Hour
 
+// A database that has never had a backup tries again after firstBackupRetry,
+// firstBackupTries times in all: its first run often meets the restart that
+// turns backups on.
+const (
+	firstBackupRetry = time.Minute
+	firstBackupTries = 5
+)
+
 // backupTick starts due base backups and gives up on lost runs.
 func (m *Manager) backupTick(ctx context.Context, d store.Database) {
 	spec, err := parseSpec(d.Spec)
@@ -295,6 +303,7 @@ func (m *Manager) backupTick(ctx context.Context, d store.Database) {
 	}
 	now := m.now().UTC()
 	var lastOK, lastFail time.Time
+	failed := 0
 	for _, r := range runs {
 		switch r.State {
 		case "running":
@@ -307,15 +316,20 @@ func (m *Manager) backupTick(ctx context.Context, d store.Database) {
 				lastOK = r.StartedAt
 			}
 		case "failed":
+			failed++
 			if lastFail.IsZero() {
 				lastFail = r.StartedAt
 			}
 		}
 	}
 	every := time.Duration(spec.Postgres.Backup.EveryHours) * time.Hour
+	wait := backupRetry
+	if lastOK.IsZero() && failed < firstBackupTries {
+		wait = firstBackupRetry
+	}
 	switch {
 	case !lastOK.IsZero() && now.Sub(lastOK) < every:
-	case !lastFail.IsZero() && lastFail.After(lastOK) && now.Sub(lastFail) < backupRetry:
+	case !lastFail.IsZero() && lastFail.After(lastOK) && now.Sub(lastFail) < wait:
 	default:
 		if _, err := m.startBackup(ctx, d, "schedule"); err != nil && !errors.Is(err, ErrUnavailable) {
 			m.log.Warn("start backup", "database", d.Name, "err", err)
