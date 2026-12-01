@@ -2,6 +2,25 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org): from 1.0, breaking changes come only in a new major version. Releases before 1.0 could break things in a minor version, and each entry says how to upgrade.
 
+## [1.2.0] - 2026-12-01
+
+### Upgrading
+
+- **Databases move to shared memory.** Their members no longer reserve it, so idle databases stop filling servers. Nothing restarts. To keep a database's memory set aside, run `synctl db update NAME --memory-mode reserved` after the upgrade.
+
+### Added
+
+- **Valkey backup settings.** A Valkey database has a **Backups** tab: its snapshots, **Back up now**, restore into a new database, and where they go (the recovery storage or a bucket of its own), how often, how many are kept, or off. `synctl db backup config` and `synctl db backup now` work for Valkey too. An S3 connection a database backs up to can't be deleted.
+
+### Changed
+
+- **Database memory is shared by default**, as for services: placement and Valkey memory autoscaling go by what a server really uses, and **reserved** is a choice per database. With shared memory, many databases growing at once can leave a server out of memory.
+
+### Fixed
+
+- **Node pool scale-in could delete a server that held a database.** It counted only services, so an underused server could be removed with a database's data on its disk. A server holding a database member is now kept.
+- The new-database wizard no longer rules servers out by CPU, which is shared, and no longer calls it reserved.
+
 ## [1.1.0] - 2026-11-29
 
 ### Upgrading
