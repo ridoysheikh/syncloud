@@ -10,6 +10,7 @@ import {
 } from "./pg/Config";
 import {
   CapacityFit,
+  MemoryModeField,
   CountSelect,
   Section,
   SizeSelect,
@@ -23,7 +24,7 @@ export function PgCapacityStep({
   f,
   set,
 }: {
-  f: Pick<Form, "memMin" | "repMin" | "cpu" | "pg">;
+  f: Pick<Form, "memMin" | "repMin" | "cpu" | "pg" | "memoryMode">;
   set: SetFn;
 }) {
   return (
@@ -47,9 +48,12 @@ export function PgCapacityStep({
             />
           </Field>
         </div>
+        <MemoryModeField
+          value={f.memoryMode}
+          onChange={(v) => set("memoryMode", v)}
+        />
         <CapacityFit
           mem={f.memMin}
-          cpu={Number(f.cpu) || 0}
           members={1 + f.repMin}
         />
       </Section>

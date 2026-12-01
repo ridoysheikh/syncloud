@@ -719,11 +719,12 @@ func (m *Manager) candidates(ctx context.Context, spec Spec, serviceID string, r
 		u.cpu += s.Resources.ReservedCPU()
 		u.mem += s.Resources.ReservedMemory()
 	}
-	if m.ExtraUsage != nil { // database members (Phase 12): their memory is reserved, their CPU shared
+	if m.ExtraUsage != nil { // database members (Phase 12); their CPU is shared
 		for nodeID, x := range m.ExtraUsage(ctx) {
 			u := at(nodeID)
-			u.mem += x.MemoryMiB
-			u.expected += x.MemoryMiB
+			u.mem += x.Reserved
+			u.expected += x.Expected
+			u.starting += x.Starting
 			u.all += x.Count
 		}
 	}
@@ -887,35 +888,26 @@ func (m *Manager) RestrictToEnvironment(ctx context.Context, envID string, spec 
 	return spec.WithProjectNodes(p.Nodes)
 }
 
-// Reserved is every node's reservations: service tasks plus ExtraUsage.
-func (m *Manager) Reserved(ctx context.Context) map[string]Usage {
-	out := map[string]Usage{}
-	if all, err := m.st.ActiveTasks(ctx); err == nil {
-		for _, t := range all {
-			u := out[t.NodeID]
-			if s, err := m.SpecFor(ctx, t.ServiceID, t.Revision); err == nil {
-				u.CPU += s.Resources.CPU
-				u.MemoryMiB += s.Resources.Memory
-			}
-			u.Count++
-			out[t.NodeID] = u
-		}
+// FreeMemory is the memory, in MiB, each node can still give: what is
+// neither reserved nor in use.
+func (m *Manager) FreeMemory(ctx context.Context) map[string]int {
+	out := map[string]int{}
+	cands, err := m.candidates(ctx, Spec{}, "", 0, false)
+	if err != nil {
+		return out
 	}
-	if m.ExtraUsage != nil {
-		for id, x := range m.ExtraUsage(ctx) {
-			u := out[id]
-			u.CPU, u.MemoryMiB, u.Count = u.CPU+x.CPU, u.MemoryMiB+x.MemoryMiB, u.Count+x.Count
-			out[id] = u
-		}
+	for _, c := range cands {
+		out[c.ID] = c.FreeMemory()
 	}
 	return out
 }
 
-// Usage is resources reserved on a node outside service tasks.
+// Usage is what runs on a node outside service tasks: its CPU weight, the
+// memory it reserves, is expected to use, and (of that) is not running yet.
 type Usage struct {
-	CPU       float64
-	MemoryMiB int
-	Count     int
+	CPU                          float64
+	Reserved, Expected, Starting int // MiB
+	Count                        int
 }
 
 // PlaceSpec picks a node for a one-off task with spec's resources.

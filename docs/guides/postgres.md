@@ -51,6 +51,7 @@ To use ports of your own choice instead, set them under **Connectivity → Publi
 | Setting | Notes |
 | --- | --- |
 | **Memory** | sets `shared_buffers` (25%), `effective_cache_size` (75%) and `max_connections` (about one per 8 MiB, 50–500) |
+| **Memory mode** | **shared** (default): members use what their node really has free. **reserved**: their memory is set aside ([Size](scaling.md#size)) |
 | **Read replicas** | 0–5. They stream from the primary on other nodes and serve `readUrl`. |
 | **CPU** | per member, shared: it weights the member under contention but never blocks placement |
 

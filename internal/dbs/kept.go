@@ -79,8 +79,18 @@ func (m *Manager) addKept(ctx context.Context, d store.Database, k store.KeptArc
 }
 
 // EndpointInUse blocks deleting an S3 connection that holds the backups of a
-// deleted database: without it they could not be restored.
+// deleted database, which could then not be restored, or that a database
+// backs up to.
 func (m *Manager) EndpointInUse(ctx context.Context, id string) string {
+	all, err := m.st.ListDatabases(ctx)
+	if err != nil {
+		return "database backups (the databases could not be read: " + err.Error() + ")"
+	}
+	for _, d := range all {
+		if spec, err := parseSpec(d.Spec); err == nil && spec.Backup != nil && spec.Backup.Endpoint == id {
+			return "the backups of the database " + d.Name + "; choose another place for them first"
+		}
+	}
 	ks, err := m.st.KeptArchives(ctx)
 	if err != nil {
 		return "kept database backups (they could not be read: " + err.Error() + ")"

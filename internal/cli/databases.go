@@ -103,7 +103,7 @@ func (d dbView) owner() string {
 type dbSpecFlags struct {
 	memory, maxMemory, replicas, maxReplicas int
 	cpu, cpuTarget                           float64
-	persistence, eviction                    string
+	persistence, eviction, memoryMode        string
 	nodes                                    []string
 }
 
@@ -112,7 +112,8 @@ func (f *dbSpecFlags) add(cmd *cobra.Command) {
 	cmd.Flags().IntVar(&f.maxMemory, "max-memory", 0, "autoscale memory up to this many MiB (default: --memory)")
 	cmd.Flags().IntVar(&f.replicas, "replicas", 0, "read replicas (the minimum when autoscaling)")
 	cmd.Flags().IntVar(&f.maxReplicas, "max-replicas", -1, "autoscale read replicas up to this many (default: --replicas)")
-	cmd.Flags().Float64Var(&f.cpu, "cpu", 0, "CPU reserved per member, in cores (default 0.1)")
+	cmd.Flags().Float64Var(&f.cpu, "cpu", 0, "CPU weight per member, in cores: its share when the node is busy (default 0.1)")
+	cmd.Flags().StringVar(&f.memoryMode, "memory-mode", "", "shared (default: members use what the node really has free) or reserved")
 	cmd.Flags().Float64Var(&f.cpuTarget, "cpu-target", 0, "replica autoscaling target: read CPU % of one core (default 60)")
 	cmd.Flags().StringVar(&f.persistence, "persistence", "", "aof (default), rdb or none")
 	cmd.Flags().StringVar(&f.eviction, "eviction", "", "maxmemory-policy, e.g. allkeys-lru (default noeviction)")
@@ -154,6 +155,9 @@ func (f *dbSpecFlags) apply(cmd *cobra.Command, spec map[string]any) {
 	}
 	if ch("cpu") {
 		spec["cpu"] = f.cpu
+	}
+	if ch("memory-mode") {
+		spec["memoryMode"] = f.memoryMode
 	}
 	if ch("cpu-target") {
 		sub("autoscaling")["cpuTarget"] = f.cpuTarget

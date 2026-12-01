@@ -49,8 +49,12 @@ type Spec struct {
 	Memory Range `json:"memory"`
 	// Replicas is the read-replica count; autoscaled between Min and Max.
 	Replicas Range `json:"replicas"`
-	// CPU reserved per data member, in cores.
+	// CPU weight of a data member, in cores: its share when the node is busy.
 	CPU float64 `json:"cpu"`
+	// MemoryMode is "" (shared: members use what their node really has
+	// free) or "reserved" (their memory is set aside); "shared" is accepted
+	// for "".
+	MemoryMode string `json:"memoryMode,omitempty"`
 	// Persistence: aof (AOF everysec + RDB snapshots, default), rdb or none.
 	Persistence string `json:"persistence"`
 	// EvictionPolicy is maxmemory-policy (default noeviction).
@@ -59,6 +63,9 @@ type Spec struct {
 	Nodes []string `json:"nodes,omitempty"`
 	// Autoscaling settings.
 	Autoscaling Autoscaling `json:"autoscaling"`
+	// Backup says where and how often a Valkey database is copied; left
+	// out, to the recovery storage with the defaults.
+	Backup *SnapshotSpec `json:"backup,omitempty"`
 	// Postgres is set for PostgreSQL databases (and only for them).
 	Postgres *PostgresSpec `json:"postgres,omitempty"`
 }
@@ -75,6 +82,9 @@ type Autoscaling struct {
 // ForEngine prepares a spec for an engine: PostgreSQL specs carry their
 // own section, Valkey specs never do.
 func (s *Spec) ForEngine(engine string) {
+	if engine == EnginePostgres {
+		s.Backup = nil // PostgreSQL has its own, under postgres
+	}
 	if engine == EnginePostgres && s.Postgres == nil {
 		s.Postgres = &PostgresSpec{}
 	} else if engine != EnginePostgres {
@@ -84,6 +94,13 @@ func (s *Spec) ForEngine(engine string) {
 
 // Normalize fills in defaults and validates (call ForEngine first).
 func (s *Spec) Normalize() error {
+	switch s.MemoryMode {
+	case "shared":
+		s.MemoryMode = workload.ResourceShared
+	case workload.ResourceShared, workload.ResourceReserved:
+	default:
+		return errors.New("memoryMode must be shared or reserved")
+	}
 	if s.Postgres != nil {
 		if err := s.normalizePostgres(); err != nil {
 			return err
@@ -120,6 +137,11 @@ func (s *Spec) Normalize() error {
 	}
 	if !slices.Contains(EvictionPolicies, s.EvictionPolicy) {
 		return errors.New("evictionPolicy must be one of " + strings.Join(EvictionPolicies, ", "))
+	}
+	if s.Backup != nil {
+		if err := s.Backup.normalize(); err != nil {
+			return err
+		}
 	}
 	if err := s.normalizeNodes(); err != nil {
 		return err
@@ -222,12 +244,12 @@ func encode(v any) string {
 // room for buffers, replication backlog and fork copy-on-write.
 func containerLimit(maxMiB int) int { return maxMiB*5/4 + 64 }
 
-// reservation is what the scheduler counts for a data member at the
-// current memory.
+// reservation is what a data member at this memory takes: what the
+// scheduler expects it to use, and what is set aside when it is reserved.
 func reservation(memMiB int) int { return memMiB*6/5 + 32 }
 
-// memberReservation is a data member's reservation for its engine: a
-// PostgreSQL member's memory is its container size.
+// memberReservation is a data member's size for its engine: a PostgreSQL
+// member's memory is its container size.
 func memberReservation(spec Spec, st State) int {
 	if spec.Postgres != nil {
 		return st.MemoryMiB

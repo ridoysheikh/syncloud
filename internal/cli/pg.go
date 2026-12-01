@@ -901,10 +901,23 @@ func pgCommands(a *app) []*cobra.Command {
 			return nil
 		},
 	}
-	backup := &cobra.Command{Use: "backup", Short: "Take a base backup now, or set up backups"}
+	backup := &cobra.Command{Use: "backup", Short: "Take a backup now, or set up backups (PostgreSQL and Valkey)"}
 	backupNow := &cobra.Command{
-		Use: "now NAME", Short: "Take a base backup now", Args: cobra.ExactArgs(1), Annotations: op("startDatabaseBackup"),
+		Use: "now NAME", Short: "Take a backup now", Args: cobra.ExactArgs(1), Annotations: op("startDatabaseBackup"),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if engine, err := a.engineOf(cmd, args[0]); err != nil {
+				return err
+			} else if engine == "valkey" {
+				var s struct {
+					Name string `json:"name"`
+					Size int64  `json:"size"`
+				}
+				if err := a.do(cmd, "POST", dbItem(args[0])+"/snapshots", nil, &s); err != nil {
+					return err
+				}
+				fmt.Fprintf(a.out, "Took %s (%s).\n", s.Name, bytesIEC(uint64(s.Size)))
+				return nil
+			}
 			var out struct {
 				ID     string `json:"id"`
 				Member string `json:"member"`
@@ -918,24 +931,74 @@ func pgCommands(a *app) []*cobra.Command {
 	}
 	var bc struct {
 		endpoint, bucket, prefix string
-		every, full, days        int
-		off                      bool
+		every, full, days, keep  int
+		off, recoveryStorage     bool
 	}
 	backupConfig := &cobra.Command{
-		Use: "config NAME", Short: "Turn on WAL archiving and base backups to an S3 endpoint (or --off)", Args: cobra.ExactArgs(1),
+		Use: "config NAME", Short: "Set where and how often a database is backed up (or --off)", Args: cobra.ExactArgs(1),
 		Example: `  synctl db backup config orders --endpoint minio --bucket pg-backups
   synctl db backup config orders --every 6 --retain-days 14
+  synctl db backup config cache --endpoint offsite --bucket valkey-copies --every 2 --keep 84
+  synctl db backup config cache --recovery-storage
   synctl db backup config orders --off`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var cur struct {
-				Spec map[string]any `json:"spec"`
+				Engine string         `json:"engine"`
+				Spec   map[string]any `json:"spec"`
 			}
 			if err := a.do(cmd, "GET", dbItem(args[0]), nil, &cur); err != nil {
 				return err
 			}
+			f := cmd.Flags()
+			if cur.Engine == "valkey" {
+				for _, flag := range []string{"prefix", "retain-full", "retain-days"} {
+					if f.Changed(flag) {
+						return fmt.Errorf("--%s is for PostgreSQL", flag)
+					}
+				}
+				if bc.recoveryStorage && (f.Changed("endpoint") || f.Changed("bucket")) {
+					return errors.New("give --recovery-storage, or --endpoint and --bucket")
+				}
+				b, _ := cur.Spec["backup"].(map[string]any)
+				if b == nil {
+					b = map[string]any{}
+				}
+				b["off"] = bc.off // any other change turns them on
+				if bc.recoveryStorage {
+					delete(b, "endpoint")
+					delete(b, "bucket")
+				}
+				for flag, key := range map[string]string{"endpoint": "endpoint", "bucket": "bucket"} {
+					if f.Changed(flag) {
+						v, _ := f.GetString(flag)
+						b[key] = v
+					}
+				}
+				for flag, key := range map[string]string{"every": "everyHours", "keep": "keep"} {
+					if f.Changed(flag) {
+						v, _ := f.GetInt(flag)
+						b[key] = v
+					}
+				}
+				cur.Spec["backup"] = b
+				if err := a.do(cmd, "PUT", dbItem(args[0]), map[string]any{"spec": cur.Spec}, nil); err != nil {
+					return err
+				}
+				if bc.off {
+					fmt.Fprintf(a.out, "Backups of %s are off (the snapshots taken so far stay)\n", args[0])
+				} else {
+					fmt.Fprintf(a.out, "Backups of %s are on\n", args[0])
+				}
+				return nil
+			}
+			for _, flag := range []string{"keep", "recovery-storage"} {
+				if f.Changed(flag) {
+					return fmt.Errorf("--%s is for Valkey", flag)
+				}
+			}
 			pg, _ := cur.Spec["postgres"].(map[string]any)
 			if pg == nil {
-				return errors.New(args[0] + " is not a PostgreSQL database")
+				return errors.New(args[0] + " has no backup settings")
 			}
 			if bc.off {
 				delete(pg, "backup")
@@ -947,7 +1010,6 @@ func pgCommands(a *app) []*cobra.Command {
 				if b == nil {
 					b = map[string]any{}
 				}
-				f := cmd.Flags()
 				for flag, key := range map[string]string{"endpoint": "endpoint", "bucket": "bucket", "prefix": "prefix"} {
 					if f.Changed(flag) {
 						v, _ := f.GetString(flag)
@@ -977,10 +1039,12 @@ func pgCommands(a *app) []*cobra.Command {
 	f2.StringVar(&bc.endpoint, "endpoint", "", "S3 endpoint (synctl s3 endpoints)")
 	f2.StringVar(&bc.bucket, "bucket", "", "bucket")
 	f2.StringVar(&bc.prefix, "prefix", "", "prefix in the bucket (default syncloud-pg/<database ID>)")
-	f2.IntVar(&bc.every, "every", 24, "hours between base backups")
+	f2.IntVar(&bc.every, "every", 24, "hours between backups (Valkey default 6)")
+	f2.IntVar(&bc.keep, "keep", 28, "Valkey: snapshots to keep")
+	f2.BoolVar(&bc.recoveryStorage, "recovery-storage", false, "Valkey: back up to the recovery storage")
 	f2.IntVar(&bc.full, "retain-full", 7, "base backups to keep")
 	f2.IntVar(&bc.days, "retain-days", 7, "also keep every backup of the last N days (how far back a restore can go)")
-	f2.BoolVar(&bc.off, "off", false, "stop archiving and base backups")
+	f2.BoolVar(&bc.off, "off", false, "stop taking backups")
 	backup.AddCommand(backupNow, backupConfig)
 
 	return append([]*cobra.Command{sqlCmd, databases, database, roles, role, grant, revoke, privileges, schema, describe, rowsCmd, extensions, extension, sessions, session, backups, backup}, pgConfigCommands(a)...)
@@ -1053,4 +1117,13 @@ func parseWhere(s string) (map[string]string, error) {
 		}
 	}
 	return nil, fmt.Errorf("--where %q: use COLUMN=VALUE (or <> < <= > >= ~ ~* :null :notnull)", s)
+}
+
+// engineOf is a database's engine.
+func (a *app) engineOf(cmd *cobra.Command, name string) (string, error) {
+	var v struct {
+		Engine string `json:"engine"`
+	}
+	err := a.do(cmd, "GET", dbItem(name), nil, &v)
+	return v.Engine, err
 }

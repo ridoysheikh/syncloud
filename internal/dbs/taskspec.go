@@ -184,11 +184,14 @@ func taskSpec(d store.Database, spec Spec, st State, sec Secrets, m store.Databa
 	return ts
 }
 
-// memberWeights gives a data member the CPU weight of its cpu (shared) and
-// keeps its memory under pressure, as placement reserves it (Manager.Usage).
+// memberWeights gives a data member the CPU weight of its cpu (shared) and,
+// when its memory is reserved, keeps that under pressure, as placement sets
+// it aside (Manager.Usage).
 func memberWeights(ts *agentv1.TaskSpec, spec Spec, st State) {
 	ts.CpuShares = workload.CPUShares(workload.Resources{CPU: spec.CPU})
-	ts.MemoryReservationBytes = int64(memberReservation(spec, st)) << 20
+	if spec.MemoryMode == workload.ResourceReserved {
+		ts.MemoryReservationBytes = int64(memberReservation(spec, st)) << 20
+	}
 }
 
 // specHash identifies a member's container spec. Resource weights are

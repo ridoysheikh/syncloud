@@ -57,7 +57,7 @@ const SIZES = [
 ];
 
 /** What one member can have on each node that takes databases: the
- * scheduler's allocatable share (90% of memory, cores less 0.1). */
+ * scheduler's allocatable memory (90%). CPU is shared and rules no node out. */
 export function useNodeFit() {
   const { data: nodes = [] } = useNodes();
   const fit = nodes
@@ -65,13 +65,11 @@ export function useNodeFit() {
     .map((n) => ({
       name: n.name,
       mem: Math.floor(((n.info.memoryBytes / 2 ** 20) * 9) / 10),
-      cpu: Math.max(0, n.info.cpuCores - 0.1),
     }));
   return {
     nodes: fit,
     /** Nodes one member of this size fits on (when empty). */
-    fitting: (mem: number, cpu: number) =>
-      fit.filter((n) => n.mem >= mem && n.cpu >= cpu),
+    fitting: (mem: number) => fit.filter((n) => n.mem >= mem),
   };
 }
 
@@ -79,33 +77,29 @@ export function useNodeFit() {
 export function capacityProblem(
   fit: ReturnType<typeof useNodeFit>,
   mem: number,
-  cpu: number,
 ): string {
   if (fit.nodes.length === 0) return "";
-  if (fit.fitting(mem, cpu).length > 0) return "";
+  if (fit.fitting(mem).length > 0) return "";
   const big = Math.max(...fit.nodes.map((n) => n.mem));
-  const cores = Math.max(...fit.nodes.map((n) => n.cpu));
-  return `No node fits a member of ${mib(mem)} and ${cpu} cores: the largest has ${mib(big)} and ${cores.toFixed(1)} cores to give.`;
+  return `No node fits a member of ${mib(mem)}: the largest has ${mib(big)} to give.`;
 }
 
 /** A line on how members of this size spread over the nodes. */
 export function CapacityFit({
   mem,
-  cpu,
   members,
 }: {
   mem: number;
-  cpu: number;
   members: number;
 }) {
   const fit = useNodeFit();
   if (fit.nodes.length === 0) return null;
-  const ok = fit.fitting(mem, cpu);
+  const ok = fit.fitting(mem);
   return (
     <p className="text-faint">
       Each node can give a member:{" "}
       {fit.nodes
-        .map((n) => `${n.name} ${mib(n.mem)} / ${n.cpu.toFixed(1)} cores`)
+        .map((n) => `${n.name} ${mib(n.mem)}`)
         .join(", ")}
       .{" "}
       {ok.length > 0 && ok.length < members
@@ -114,6 +108,44 @@ export function CapacityFit({
           ? `${members === 1 ? "The member fits" : `All ${members} members fit on separate nodes`}.`
           : ""}
     </p>
+  );
+}
+
+export type MemoryMode = "shared" | "reserved";
+
+export const memoryModeOf = (s: DatabaseSpec): MemoryMode =>
+  s.memoryMode === "reserved" ? "reserved" : "shared";
+
+/** Whether members' memory is set aside or shared, as for services. */
+export function MemoryModeField({
+  value,
+  onChange,
+}: {
+  value: MemoryMode;
+  onChange: (v: MemoryMode) => void;
+}) {
+  return (
+    <ChoiceField
+      label="Memory"
+      hint={
+        value === "reserved"
+          ? "Set aside on the node for every member, used or not, and kept for it when memory runs low."
+          : "Members use what the node really has free; unused memory stays free for others. If many grow at once, a node can run out and stop a database process."
+      }
+    >
+      <div>
+        <Segmented
+          label="Memory mode"
+          size="sm"
+          value={value}
+          onChange={(v) => onChange(v as MemoryMode)}
+          options={[
+            { value: "shared", label: "Shared" },
+            { value: "reserved", label: "Reserved" },
+          ]}
+        />
+      </div>
+    </ChoiceField>
   );
 }
 
@@ -130,6 +162,7 @@ export interface Form {
   repMax: number;
   cpu: string;
   cpuTarget: string;
+  memoryMode: MemoryMode;
   persistence: DatabaseSpec["persistence"];
   eviction: string;
   nodes: string[];
@@ -159,6 +192,7 @@ export function specOf(f: {
   repMax: number;
   cpu: string;
   cpuTarget: string;
+  memoryMode: MemoryMode;
   persistence: DatabaseSpec["persistence"];
   eviction: string;
   nodes: string[];
@@ -175,6 +209,7 @@ export function specOf(f: {
       memory: { min: f.memMin, max: f.memMin },
       replicas: { min: f.repMin, max: f.repMin },
       cpu: Number(f.cpu) || 0.5,
+      memoryMode: f.memoryMode,
       nodes: f.nodes,
       autoscaling: { cpuTarget: Number(f.cpuTarget) || 60, memoryHigh: 85 },
       postgres: {
@@ -202,6 +237,7 @@ export function specOf(f: {
     memory: { min: f.memMin, max: f.memMax },
     replicas: { min: f.repMin, max: f.repMax },
     cpu: Number(f.cpu) || 0.1,
+    memoryMode: f.memoryMode,
     persistence: f.persistence,
     evictionPolicy: f.eviction,
     nodes: f.nodes,
@@ -236,6 +272,7 @@ export function NewDatabaseWizard() {
     repMax: 2,
     cpu: "0.1",
     cpuTarget: "60",
+    memoryMode: "shared",
     persistence: "aof",
     eviction: "noeviction",
     nodes: [],
@@ -287,7 +324,6 @@ export function NewDatabaseWizard() {
             : capacityProblem(
                 fit,
                 f.engine === "postgres" ? f.memMin : f.memMax,
-                Number(f.cpu),
               ),
     Data: "",
     Network: "",
@@ -651,7 +687,13 @@ export function CapacityStep({
 }: {
   f: Pick<
     Form,
-    "memMin" | "memMax" | "repMin" | "repMax" | "cpu" | "cpuTarget"
+    | "memMin"
+    | "memMax"
+    | "repMin"
+    | "repMax"
+    | "cpu"
+    | "cpuTarget"
+    | "memoryMode"
   >;
   set: SetFn;
 }) {
@@ -677,11 +719,11 @@ export function CapacityStep({
             ? `Autoscaled online, without restarts: +50% when more than 85% is used, −25% after 30 minutes under 40%.`
             : "Fixed size. Set a higher maximum to let it grow."}
         </p>
-        <CapacityFit
-          mem={f.memMax}
-          cpu={Number(f.cpu) || 0}
-          members={1 + f.repMax}
+        <MemoryModeField
+          value={f.memoryMode}
+          onChange={(v) => set("memoryMode", v)}
         />
+        <CapacityFit mem={f.memMax} members={1 + f.repMax} />
       </Section>
       <Section title="Read replicas and failover">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -708,7 +750,10 @@ export function CapacityStep({
         </p>
       </Section>
       <Section title="CPU">
-        <Field label="Reserved per member (cores)">
+        <Field
+          label="Weight per member (cores)"
+          hint="CPU is shared: this is a member's share when the node is busy."
+        >
           <Input
             type="number"
             step="0.05"

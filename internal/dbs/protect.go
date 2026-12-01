@@ -237,6 +237,11 @@ func valkeyProtection(m *Manager, d store.Database, spec Spec, now time.Time, it
 		it.State, it.Reason = dr.StateNotNeeded, "memory only (a cache): nothing to back up"
 		return
 	}
+	settings := spec.snapshots()
+	if settings.Off {
+		it.Reason = "backups are turned off for this database"
+		return
+	}
 	s, ok := m.snapshotStorage(d)
 	if !ok {
 		it.Reason = "no recovery storage"
@@ -247,8 +252,8 @@ func valkeyProtection(m *Manager, d store.Database, spec Spec, now time.Time, it
 	it.LastBackup = r.At
 	switch {
 	case r.stale(s):
-		it.Reason = "no snapshot in the current recovery storage yet"
-	case r.At != nil && now.Sub(*r.At) <= 2*snapshotEvery+time.Hour:
+		it.Reason = "no snapshot in the current storage yet"
+	case r.At != nil && now.Sub(*r.At) <= 2*time.Duration(settings.EveryHours)*time.Hour+time.Hour:
 		it.State = dr.StateProtected
 		return
 	default:

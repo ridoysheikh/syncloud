@@ -439,6 +439,12 @@ func (m *Manager) Update(ctx context.Context, id string, spec Spec, actor string
 			spec.Postgres.BackupOff = spec.Postgres.BackupOff || old.Postgres.BackupOff
 		}
 	}
+	if d.Engine == EngineValkey && spec.Backup == nil {
+		spec.Backup = old.Backup // left out; empty settings reset them
+	}
+	if spec.MemoryMode == "" {
+		spec.MemoryMode = old.MemoryMode // left out; "shared" changes it
+	}
 	if err := spec.Normalize(); err != nil {
 		return View{}, ErrInvalid{err}
 	}
@@ -772,7 +778,7 @@ func (m *Manager) reconcile(ctx context.Context, id string) {
 		if kind == KindSentinel {
 			res, mem = 0.02, 16
 		}
-		ws := workload.Spec{Resources: workload.Resources{CPU: res, Memory: mem}, Placement: workload.Placement{Strategy: "spread", Nodes: spec.Nodes}}
+		ws := workload.Spec{Resources: workload.Resources{CPU: res, Memory: mem, MemoryMode: spec.MemoryMode}, Placement: workload.Placement{Strategy: "spread", Nodes: spec.Nodes}}
 		ws = ws.WithProjectNodes(m.projectNodes(ctx, d.EnvironmentID)).Avoiding(avoid)
 		nodeID, why := m.wl.PlaceSpec(ctx, ws)
 		if nodeID == "" && len(avoid) > 0 {
@@ -1259,7 +1265,7 @@ func (m *Manager) onConnect(c agentgw.Conn) {
 
 // ── usage and directory ─────────────────────────────────────────────────────
 
-// Usage is the per-node reservation of every database member, for the scheduler.
+// Usage is what every database member takes on its node, for the scheduler.
 func (m *Manager) Usage(ctx context.Context) map[string]workload.Usage {
 	out := map[string]workload.Usage{}
 	dbs, err := m.st.ListDatabases(ctx)
@@ -1281,13 +1287,18 @@ func (m *Manager) Usage(ctx context.Context) map[string]workload.Usage {
 		}
 		u := out[mb.NodeID]
 		u.Count++
-		if mb.Kind == KindSentinel {
-			u.CPU += 0.02
-			u.MemoryMiB += 16
-		} else {
-			spec, _ := parseSpec(d.Spec)
-			u.CPU += spec.CPU
-			u.MemoryMiB += memberReservation(spec, parseState(d.State))
+		spec, _ := parseSpec(d.Spec)
+		cpu, mem := 0.02, 16 // a sentinel
+		if mb.Kind != KindSentinel {
+			cpu, mem = spec.CPU, memberReservation(spec, parseState(d.State))
+		}
+		u.CPU += cpu
+		u.Expected += mem
+		if spec.MemoryMode == workload.ResourceReserved {
+			u.Reserved += mem
+		}
+		if mb.State != store.TaskRunning {
+			u.Starting += mem
 		}
 		out[mb.NodeID] = u
 	}

@@ -19430,6 +19430,25 @@
                       "items": {
                         "$ref": "#/components/schemas/DatabaseSnapshot"
                       }
+                    },
+                    "off": {
+                      "type": "boolean"
+                    },
+                    "location": {
+                      "type": "string",
+                      "description": "Where new snapshots go, or with backups off where the existing ones are."
+                    },
+                    "lastAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "error": {
+                      "type": "string",
+                      "description": "Why the last attempt failed."
+                    },
+                    "listError": {
+                      "type": "string",
+                      "description": "Why the snapshots could not be listed."
                     }
                   }
                 }
@@ -19443,7 +19462,7 @@
           "databases"
         ],
         "operationId": "createDatabaseSnapshot",
-        "summary": "Take a snapshot of a Valkey database now (they also run every 6 hours; the newest 28 are kept)",
+        "summary": "Take a snapshot of a Valkey database now (they also run on its backup schedule)",
         "parameters": [
           {
             "name": "database",
@@ -24963,7 +24982,40 @@
             }
           },
           "cpu": {
-            "type": "number"
+            "type": "number",
+            "description": "CPU weight per member, in cores: its share when the node is busy."
+          },
+          "backup": {
+            "type": "object",
+            "description": "Valkey: where and how often it is backed up. Left out of an update, the settings stay; an empty object restores the defaults.",
+            "properties": {
+              "off": {
+                "type": "boolean"
+              },
+              "endpoint": {
+                "type": "string",
+                "description": "An S3 connection of its own (with bucket); both empty for the recovery storage."
+              },
+              "bucket": {
+                "type": "string"
+              },
+              "everyHours": {
+                "type": "integer",
+                "description": "1–168 (default 6)."
+              },
+              "keep": {
+                "type": "integer",
+                "description": "1–500 (default 28)."
+              }
+            }
+          },
+          "memoryMode": {
+            "type": "string",
+            "enum": [
+              "shared",
+              "reserved"
+            ],
+            "description": "shared (default): members use what their node really has free. reserved: their memory is set aside. Left out of an update, it stays as it is."
           },
           "persistence": {
             "type": "string",

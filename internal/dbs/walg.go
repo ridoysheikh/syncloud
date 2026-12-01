@@ -751,6 +751,21 @@ func reaches(backups []PgBaseBackup, r PgRestore) bool {
 
 // checkBackupEndpoint makes sure the backup endpoint exists.
 func (m *Manager) checkBackupEndpoint(ctx context.Context, spec Spec) error {
+	if b := spec.Backup; b != nil && b.Endpoint != "" {
+		if m.S3 == nil {
+			return ErrInvalid{errors.New("S3 endpoints are not available")}
+		}
+		if _, err := m.S3(ctx, b.Endpoint); err != nil {
+			return ErrInvalid{fmt.Errorf("backup.endpoint: no S3 endpoint %q", b.Endpoint)}
+		}
+		// Kept by ID, whether it was given by ID or by name.
+		e, err := m.st.S3EndpointByRef(ctx, b.Endpoint)
+		if err == nil {
+			b.Endpoint = e.ID
+		} else if !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
+	}
 	if spec.Postgres == nil || spec.Postgres.Backup == nil {
 		return nil
 	}

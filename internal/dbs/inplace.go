@@ -280,6 +280,10 @@ func (m *Manager) RebuildValkey(ctx context.Context, id string, since time.Time)
 	var snapshot *SnapshotRestoreState
 	var key string
 	if spec.Persistence != "none" {
+		if spec.snapshots().Off {
+			// What was copied before is older data: loaded only when asked.
+			return fmt.Errorf("%s: %w: its backups are turned off", d.Name, backup.ErrNothingToRestore)
+		}
 		loc, ok := m.snapshotLocation(d)
 		sec, err := m.secrets(d)
 		if err != nil {
@@ -524,7 +528,7 @@ func (m *Manager) rebuiltValkey(ctx context.Context, d store.Database, since tim
 		_, cerr := m.primaryClient(ctx, d)
 		healthy = cerr == nil
 	}
-	backedUp = spec.Persistence == "none" || (!loading && record.At != nil && !record.At.Before(since))
+	backedUp = spec.Persistence == "none" || spec.snapshots().Off || (!loading && record.At != nil && !record.At.Before(since))
 	return healthy, backedUp, recoveredTo, nil
 }
 

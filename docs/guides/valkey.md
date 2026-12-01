@@ -68,6 +68,7 @@ If a cloud firewall sits in front of your servers, allow 21000–21999/tcp from 
 - **Failover:** with replicas, three Sentinels on different nodes watch the primary. If it stops answering for 5 seconds, the most up-to-date replica is promoted, and clients only need to reconnect.
 - **One server:** members go to different nodes when there are enough. On a single-server cluster they share the node: replicas still serve reads and take over when a container fails, but not when the server is lost. The database page says so.
 - **Memory** (`maxmemory`) scales online: +50% above 85% used, −25% after 30 minutes under 40%.
+- **Memory is shared** by default: members take what their node really has free, and memory grows only while it has room. [Reserve it](scaling.md#size) for a database that must always be able to use its size. CPU is always shared.
 - **Read replicas** follow read CPU (60% of a core by default): one more after a minute above, one fewer after 10 minutes under half.
 
 The **Autoscaling** tab lists every change with its reason.
@@ -86,9 +87,26 @@ Data lives in node-local volumes, and deleting the database deletes them.
 
 With [recovery storage](../operations/backup-restore.md#recovery-storage) set up, every database with persistence is copied there every 6 hours. The newest 28 copies are kept, each encrypted with the database's own key. A cache with persistence `none` is not copied.
 
+The database's **Backups** tab lists the snapshots, takes one now, loads one into a new database, and changes the settings:
+
+| Setting | Choices |
+| --- | --- |
+| **Store snapshots in** | the recovery storage (default), or an S3 connection and bucket of the database's own, in `syncloud-valkey/<database id>/` |
+| **Every** | 1–168 hours (default 6) |
+| **Keep** | the newest 1–500 (default 28) |
+| **Off** | no new snapshots. Those taken stay, and you can load them by hand |
+
+- **A new place** gets a snapshot right away. The earlier ones stay where they were; the new database restore and the list use the new place once it has one.
+- **Disaster recovery** finds a bucket of its own too: its S3 connection is in the controller backup. With backups off, a recovery loads no old snapshot by itself.
+- With backups off, the database shows as **at risk** under disaster recovery, and a [planned move](../operations/backup-restore.md) can't start until backups are on again.
+- An S3 connection a database backs up to can't be deleted.
+
 ```sh
 synctl db snapshots cache                       # what there is
-synctl db snapshot cache                        # take one now
+synctl db backup now cache                      # take one now (also: synctl db snapshot cache)
+synctl db backup config cache --endpoint offsite --bucket valkey-copies --every 2 --keep 84
+synctl db backup config cache --recovery-storage
+synctl db backup config cache --off
 synctl db create cache-copy --from-snapshot cache                       # the newest
 synctl db create cache-then --from-snapshot cache --snapshot snap-20261129T060000Z.svk
 ```

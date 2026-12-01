@@ -27,10 +27,17 @@ import { NodeLink } from "@/entities/nodes";
 import { TaskState } from "@/entities/tasks";
 import { cn, gap } from "@/ui/cn";
 import { fmtOps } from "./DatabasesPage";
-import { CapacityStep, DataStep, specOf } from "./NewDatabaseWizard";
+import {
+  CapacityStep,
+  DataStep,
+  MemoryModeField,
+  memoryModeOf,
+  specOf,
+} from "./NewDatabaseWizard";
 import { Console, Explorer } from "./Explorer";
 import { PgDataStep } from "./PostgresSteps";
 import { PgBackupsTab } from "./pg/Backups";
+import { ValkeyBackupsTab } from "./ValkeyBackups";
 import { PgConfigTab, PgReplicationTab } from "./pg/Config";
 import { PgConsole } from "./pg/Console";
 import { PgDatabases, PgSessions } from "./pg/Databases";
@@ -62,6 +69,7 @@ const valkeyTabs: Tab[] = [
   "metrics",
   "explorer",
   "console",
+  "backups",
   "autoscaling",
   "logs",
   "settings",
@@ -207,7 +215,12 @@ export function DatabasePage() {
             <Console path={path} />
           ))}
         {tab === "sessions" && pg && <PgSessions path={path} />}
-        {tab === "backups" && pg && <PgBackupsTab d={d} path={path} />}
+        {tab === "backups" &&
+          (pg ? (
+            <PgBackupsTab d={d} path={path} />
+          ) : (
+            <ValkeyBackupsTab d={d} path={path} />
+          ))}
         {tab === "replication" && pg && <PgReplicationTab path={path} />}
         {tab === "configuration" && pg && <PgConfigTab d={d} path={path} />}
         {tab === "autoscaling" && !pg && <Autoscaling d={d} path={path} />}
@@ -933,6 +946,7 @@ function Autoscaling({ d, path }: { d: Database; path: string }) {
       repMax: d.spec.replicas.max,
       cpu: String(d.spec.cpu),
       cpuTarget: String(d.spec.autoscaling.cpuTarget),
+      memoryMode: memoryModeOf(d.spec),
     }),
     [d.spec],
   );
@@ -1050,6 +1064,7 @@ function Settings({ d, path }: { d: Database; path: string }) {
       persistence: d.spec.persistence,
       eviction: d.spec.evictionPolicy,
       nodes: d.spec.nodes ?? [],
+      memoryMode: memoryModeOf(d.spec),
     }),
     [d.spec],
   );
@@ -1085,6 +1100,12 @@ function Settings({ d, path }: { d: Database; path: string }) {
     <div className={cn("grid grid-cols-1 items-start lg:grid-cols-2", gap)}>
       <Panel title="Data and placement">
         <div className="flex flex-col gap-3">
+          {d.engine === "postgres" && (
+            <MemoryModeField
+              value={f.memoryMode}
+              onChange={(v) => set("memoryMode", v)}
+            />
+          )}
           {d.engine === "postgres" ? (
             <PgDataStep f={{ ...f, name: d.name }} set={set as never} />
           ) : (

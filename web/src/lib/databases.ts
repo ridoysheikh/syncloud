@@ -12,10 +12,14 @@ export interface DatabaseSpec {
   memory: Range;
   replicas: Range;
   cpu: number;
+  /** Left out or "shared": members use what their node really has free. */
+  memoryMode?: "shared" | "reserved";
   persistence: "aof" | "rdb" | "none";
   evictionPolicy: string;
   nodes?: string[];
   autoscaling: { cpuTarget: number; memoryHigh: number };
+  /** Valkey only; left out: the recovery storage with the defaults. */
+  backup?: ValkeyBackupSpec;
   /** PostgreSQL only. */
   postgres?: {
     synchronous: boolean;
@@ -27,6 +31,16 @@ export interface DatabaseSpec {
     parameters?: Record<string, string>;
     replication?: PgReplicationSpec;
   };
+}
+
+/** Where and how often a Valkey database is copied. */
+export interface ValkeyBackupSpec {
+  off?: boolean;
+  /** An S3 connection and bucket of its own; neither: the recovery storage. */
+  endpoint?: string;
+  bucket?: string;
+  everyHours: number;
+  keep: number;
 }
 
 /** How PostgreSQL members replicate and fail over (§13c2). */

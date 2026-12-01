@@ -2,19 +2,19 @@ package api
 
 import "net/http"
 
-// Valkey snapshots in the recovery storage (Phase 29b).
+// Valkey snapshots, in the recovery storage or the database's own bucket.
 
 func (s *Server) handleListDatabaseSnapshots(w http.ResponseWriter, r *http.Request) {
 	d, ok := s.valkey(w, r)
 	if !ok {
 		return
 	}
-	items, err := s.databases.Snapshots(r.Context(), d)
+	status, err := s.databases.SnapshotStatus(r.Context(), d)
 	if err != nil {
 		s.databaseErr(w, "list snapshots", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	writeJSON(w, http.StatusOK, status)
 }
 
 func (s *Server) handleCreateDatabaseSnapshot(w http.ResponseWriter, r *http.Request) {

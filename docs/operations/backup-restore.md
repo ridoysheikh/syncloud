@@ -12,7 +12,7 @@ The controller's backup destination is also the **recovery storage**: once it is
 | --- | --- | --- |
 | Controller | `syncloud-<time>.synbak` | hourly, and soon after a database is created or deleted or an S3 connection changes |
 | PostgreSQL | `syncloud-pg/<database id>/` | continuously ([PostgreSQL backups](../guides/postgres-backups.md)) |
-| Valkey with persistence | `syncloud-valkey/<database id>/` | every 6 hours, the newest 28 kept ([Valkey](../guides/valkey.md#snapshots)) |
+| Valkey with persistence | `syncloud-valkey/<database id>/` | every 6 hours, the newest 28 kept; each database can change this, use a bucket of its own or turn it off ([Valkey](../guides/valkey.md#snapshots)) |
 | Built-in Git server | `syncloud-git/` | daily, the newest 7 kept |
 | Registry images | `syncloud-registry/` | moved there once ([S3 storage](../guides/storage.md#registry-images-in-s3)) |
 

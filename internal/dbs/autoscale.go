@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"strconv"
 	"time"
-
-	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
 // Autoscaling timings (Phase 12).
@@ -177,17 +175,17 @@ func (m *Manager) autoscale(ctx context.Context, id string) {
 	}
 }
 
-// room checks every node of the database can reserve extra MiB more.
+// room checks every node of the database has extra MiB free: what is
+// neither reserved nor in use.
 func (m *Manager) room(ctx context.Context, nodeIDs []string, extra int) string {
-	reserved := m.wl.Reserved(ctx)
+	free := m.wl.FreeMemory(ctx)
 	for _, id := range nodeIDs {
 		n, ok := m.nodes.Get(id)
 		if !ok {
 			continue
 		}
-		_, alloc := workload.Allocatable(n.Info.CPUCores, n.Info.MemoryBytes)
-		if free := alloc - reserved[id].MemoryMiB; free < extra {
-			return fmt.Sprintf("node %s has %d MiB free, %d MiB needed", n.Name, max(free, 0), extra)
+		if f := free[id]; f < extra {
+			return fmt.Sprintf("node %s has %d MiB free, %d MiB needed", n.Name, max(f, 0), extra)
 		}
 	}
 	return ""

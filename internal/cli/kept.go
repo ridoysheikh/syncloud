@@ -94,12 +94,18 @@ func snapshotCommands(a *app) []*cobra.Command {
 		CreatedAt time.Time
 	}
 	list := &cobra.Command{
-		Use: "snapshots NAME", Short: "A Valkey database's snapshots in the recovery storage, newest first", Args: cobra.ExactArgs(1),
+		Use: "snapshots NAME", Short: "A Valkey database's snapshots, newest first", Args: cobra.ExactArgs(1),
 		Annotations: op("listDatabaseSnapshots"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			var out struct{ Items []snap }
+			var out struct {
+				Items     []snap
+				ListError string
+			}
 			if err := a.do(cmd, "GET", dbItem(args[0])+"/snapshots", nil, &out); err != nil {
 				return err
+			}
+			if out.ListError != "" {
+				return fmt.Errorf("the snapshots cannot be read: %s", out.ListError)
 			}
 			rows := [][]string{}
 			for _, s := range out.Items {

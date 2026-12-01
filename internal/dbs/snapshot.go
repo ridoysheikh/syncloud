@@ -22,7 +22,8 @@ import (
 )
 
 // Valkey snapshots (Phase 29b): the controller copies every key with DUMP
-// and PTTL into an encrypted object in the recovery storage, and loads one
+// and PTTL into an encrypted object in the recovery storage, or in a bucket
+// chosen for the database, and loads one
 // with RESTORE into a new database. Keys are copied one after another, so a
 // snapshot is not one instant across keys: a key written during it may be
 // copied before or after the change.
@@ -30,23 +31,80 @@ import (
 const (
 	snapMagic = "SVK1\n"
 	snapEnd   = ^uint32(0) // key length that ends the snapshot
-	// snapshotEvery is how often a database with persistence is copied;
-	// snapshotKeep how many copies are kept (a week).
-	snapshotEvery = 6 * time.Hour
-	snapshotKeep  = 28
+	// By default a database with persistence is copied every 6 hours and
+	// the newest 28 copies are kept (a week).
+	snapshotEveryHours = 6
+	snapshotKeep       = 28
+	maxSnapshotKeep    = 500
 	// snapshotRetry is the wait after a failed snapshot.
 	snapshotRetry = time.Hour
 )
 
-// snapshotStorage is where a Valkey database's snapshots go: its folder in
-// the recovery storage.
-func (m *Manager) snapshotStorage(d store.Database) (backup.Storage, bool) {
-	if m.Recovery == nil {
-		return backup.Storage{}, false
+// SnapshotSpec is how a Valkey database is backed up.
+type SnapshotSpec struct {
+	// Off: no copies are taken; those already taken stay.
+	Off bool `json:"off,omitempty"`
+	// Endpoint (an S3 connection) and Bucket are a place of the database's
+	// own; both empty, the copies go to the recovery storage.
+	Endpoint   string `json:"endpoint,omitempty"`
+	Bucket     string `json:"bucket,omitempty"`
+	EveryHours int    `json:"everyHours"`
+	// Keep is how many copies are kept.
+	Keep int `json:"keep"`
+}
+
+func (b *SnapshotSpec) normalize() error {
+	if b.EveryHours == 0 {
+		b.EveryHours = snapshotEveryHours
 	}
-	s, ok := m.Recovery()
-	if !ok {
-		return backup.Storage{}, false
+	if b.Keep == 0 {
+		b.Keep = snapshotKeep
+	}
+	if b.EveryHours < 1 || b.EveryHours > 168 {
+		return errors.New("backup.everyHours must be between 1 and 168")
+	}
+	if b.Keep < 1 || b.Keep > maxSnapshotKeep {
+		return fmt.Errorf("backup.keep must be between 1 and %d", maxSnapshotKeep)
+	}
+	if (b.Endpoint == "") != (b.Bucket == "") {
+		return errors.New("backup: give both endpoint and bucket, or neither for the recovery storage")
+	}
+	return nil
+}
+
+// snapshots is the database's backup settings, with the defaults.
+func (s Spec) snapshots() SnapshotSpec {
+	b := SnapshotSpec{}
+	if s.Backup != nil {
+		b = *s.Backup
+	}
+	if b.EveryHours == 0 {
+		b.EveryHours = snapshotEveryHours
+	}
+	if b.Keep == 0 {
+		b.Keep = snapshotKeep
+	}
+	return b
+}
+
+// snapshotStorage is where a Valkey database's new snapshots go: its folder
+// in its own bucket, else in the recovery storage. None with backups off.
+func (m *Manager) snapshotStorage(d store.Database) (backup.Storage, bool) {
+	spec, _ := parseSpec(d.Spec)
+	var s backup.Storage
+	switch b := spec.snapshots(); {
+	case b.Off:
+		return s, false
+	case b.Endpoint != "":
+		s = backup.Storage{EndpointID: b.Endpoint, Bucket: b.Bucket}
+	default:
+		if m.Recovery == nil {
+			return s, false
+		}
+		var ok bool
+		if s, ok = m.Recovery(); !ok {
+			return s, false
+		}
 	}
 	s.Prefix = s.Path("syncloud-valkey", d.ID)
 	return s, true
@@ -357,6 +415,46 @@ func (m *Manager) Snapshots(ctx context.Context, d store.Database) ([]Snapshot, 
 	return listSnapshots(ctx, cl, s)
 }
 
+// SnapshotStatus is a Valkey database's backups as the dashboard shows them.
+type SnapshotStatus struct {
+	Items []Snapshot `json:"items"`
+	Off   bool       `json:"off"`
+	// Location is where new snapshots go, or with backups off where the
+	// existing ones are.
+	Location string     `json:"location,omitempty"`
+	LastAt   *time.Time `json:"lastAt,omitempty"`
+	// Error is the last attempt's; ListError why Items could not be read.
+	Error     string `json:"error,omitempty"`
+	ListError string `json:"listError,omitempty"`
+}
+
+// SnapshotStatus reports the backups. Storage that cannot be read is
+// reported, not an error: the settings must stay in reach to correct it.
+func (m *Manager) SnapshotStatus(ctx context.Context, d store.Database) (SnapshotStatus, error) {
+	if d.Engine != EngineValkey {
+		return SnapshotStatus{}, ErrInvalid{errors.New(d.Name + " is not a Valkey database")}
+	}
+	spec, err := parseSpec(d.Spec)
+	if err != nil {
+		return SnapshotStatus{}, err
+	}
+	r := parseSnapRecord(d.Snapshots)
+	out := SnapshotStatus{Items: []Snapshot{}, Off: spec.snapshots().Off, LastAt: r.At, Error: r.Error}
+	to, ok := m.snapshotStorage(d)
+	if !ok {
+		to, ok = m.snapshotLocation(d)
+	}
+	if ok {
+		out.Location = "s3://" + to.Bucket + "/" + to.Prefix
+	}
+	if items, err := m.Snapshots(ctx, d); err != nil {
+		out.ListError = err.Error()
+	} else {
+		out.Items = items
+	}
+	return out, nil
+}
+
 // errSnapshotBusy: one snapshot or restore runs at a time.
 var errSnapshotBusy = ErrInvalid{errors.New("a snapshot is already running")}
 
@@ -401,10 +499,6 @@ func (m *Manager) TakeSnapshot(ctx context.Context, d store.Database) (Snapshot,
 	if d.Engine != EngineValkey {
 		return Snapshot{}, ErrInvalid{errors.New(d.Name + " is not a Valkey database")}
 	}
-	s, ok := m.snapshotStorage(d)
-	if !ok {
-		return Snapshot{}, ErrInvalid{errNoRecovery}
-	}
 	if !m.snapMu.TryLock() {
 		return Snapshot{}, errSnapshotBusy
 	}
@@ -414,6 +508,18 @@ func (m *Manager) TakeSnapshot(ctx context.Context, d store.Database) (Snapshot,
 	d, err := m.st.DatabaseByID(ctx, d.ID)
 	if err != nil {
 		return Snapshot{}, err
+	}
+	spec, err := parseSpec(d.Spec)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	settings := spec.snapshots()
+	if settings.Off {
+		return Snapshot{}, ErrInvalid{fmt.Errorf("backups of %s are turned off", d.Name)}
+	}
+	s, ok := m.snapshotStorage(d)
+	if !ok {
+		return Snapshot{}, ErrInvalid{errNoRecovery}
 	}
 	if r := parseSnapRecord(d.Snapshots).Restore; r != nil && !r.Done && r.Tries < restoreTries {
 		return Snapshot{}, ErrInvalid{errors.New(d.Name + " is still being restored from a snapshot")}
@@ -462,7 +568,7 @@ func (m *Manager) TakeSnapshot(ctx context.Context, d store.Database) (Snapshot,
 		for i, x := range all {
 			names[i] = x.Name
 		}
-		_, drop := snapshotsToKeep(names, snapshotKeep)
+		_, drop := snapshotsToKeep(names, settings.Keep)
 		for _, n := range drop {
 			_ = cl.RemoveObject(ctx, s.Bucket, s.Path(n), minio.RemoveObjectOptions{})
 		}
@@ -523,7 +629,7 @@ func snapshotDue(spec Spec, r snapRecord, current backup.Storage, now time.Time)
 	if r.TriedAt != nil && r.Error != "" && now.Sub(*r.TriedAt) < snapshotRetry {
 		return false
 	}
-	return r.At == nil || r.stale(current) || now.Sub(*r.At) >= snapshotEvery
+	return r.At == nil || r.stale(current) || now.Sub(*r.At) >= time.Duration(spec.snapshots().EveryHours)*time.Hour
 }
 
 // snapshotTick starts a due snapshot in the background.

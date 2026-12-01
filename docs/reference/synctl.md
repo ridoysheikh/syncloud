@@ -22,7 +22,7 @@
 | **Running things** | `tasks list/restart`, `exec`, `run`, `logs`, `jobs apply/list/run/runs/delete`, `runs get/cancel` |
 | **Builds** | `builds connect/disconnect/run/list/deploy/source/sources/settings/configure` |
 | **Scaling** | `autoscale set/get/off/history`, `quota list/set/unset`, `usage` |
-| **Databases** | `db engines/create/list/get/delete/credentials/network/failover/metrics`, Valkey: `db keys/key/cmd/info`, PostgreSQL: `db sql/roles/role/grant/revoke/privileges/databases/database/schema/describe/rows/extension/sessions/session/settings/config/addon/replication/backup/backups/restore` |
+| **Databases** | `db engines/create/list/get/delete/credentials/network/failover/metrics`, Valkey: `db keys/key/cmd/info/snapshots/snapshot/backup`, PostgreSQL: `db sql/roles/role/grant/revoke/privileges/databases/database/schema/describe/rows/extension/sessions/session/settings/config/addon/replication/backup/backups/restore` |
 | **Storage** | `s3 endpoints/buckets/mb/ls/cp/rm/du/bindings` |
 | **Registry** | `registry info/repos/images/delete/events/gc/lifecycle/storage/upstreams` |
 | **Networking** | `sg apply/get/list/delete/check/service`, `firewall apply/get/list/delete/effective/counters/drops`, `middlewares apply/list/delete`, `traefik settings`, `network`, `domain get/set`, `domains list/add/get/update/remove/challenge/delegate`, `domains challenge-server show/on/off/check`, `dns providers list/add/get/update/remove/sync/zones`, `dns records list/add/update/remove`, `dns point`, `dns cleanup`, `dns lookup`, `certificates list/request/get/update/verify/renew/reissue/revoke/delete/events/chain/export/import`, `certificates csr new/list/complete/delete`, `certificates authorities list/add/get/update/test/remove` |
