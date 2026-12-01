@@ -497,6 +497,11 @@ func (m *Manager) maybeScaleIn(ctx context.Context, p store.NodePool, spec Spec,
 	if e, err := m.st.LastPoolEvent(ctx, p.ID, "scale-out"); err == nil && m.now().Sub(e.At) < time.Duration(spec.ScaleInAfter)*time.Second {
 		return // let new nodes settle
 	}
+	holds, err := m.databaseNodes(ctx)
+	if err != nil {
+		m.log.Warn("node pool scale in", "pool", p.Name, "err", err)
+		return
+	}
 	loads := m.loads(ctx, members)
 	now := m.now()
 	var victim *nodes.View
@@ -504,7 +509,7 @@ func (m *Manager) maybeScaleIn(ctx context.Context, p store.NodePool, spec Spec,
 	for i := range members {
 		v := members[i]
 		l := loads[v.ID]
-		if l == nil || v.Status != store.NodeReady || v.ScaleInProtected || !v.Schedulable {
+		if l == nil || v.Status != store.NodeReady || v.ScaleInProtected || !v.Schedulable || holds[v.ID] {
 			continue
 		}
 		pct := l.pct()
@@ -569,7 +574,19 @@ func (m *Manager) finishDrains(ctx context.Context, p store.NodePool, prov cloud
 		}
 	}
 	m.mu.Unlock()
+	if len(ids) == 0 {
+		return
+	}
+	holds, err := m.databaseNodes(ctx)
+	if err != nil {
+		m.log.Warn("node pool scale in", "pool", p.Name, "err", err)
+		return // a server is deleted only when it is known to hold no database
+	}
 	for _, id := range ids {
+		if holds[id] { // a member arrived after the server was chosen
+			m.keepNode(ctx, p, id)
+			continue
+		}
 		tasks, err := m.st.NodeTasks(ctx, id)
 		if err != nil || len(tasks) > 0 {
 			continue
@@ -592,6 +609,36 @@ func (m *Manager) finishDrains(ctx context.Context, p store.NodePool, prov cloud
 		m.mu.Unlock()
 		m.event(ctx, p.ID, "scale-in", fmt.Sprintf("removed %s and deleted its server", v.Name))
 	}
+}
+
+// databaseNodes are the nodes holding a database member. A member's data is
+// on its node's disk and does not move with a drain, so such a node's server
+// is never removed.
+func (m *Manager) databaseNodes(ctx context.Context) (map[string]bool, error) {
+	members, err := m.st.AllDatabaseMembers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, mb := range members {
+		out[mb.NodeID] = true
+	}
+	return out, nil
+}
+
+// keepNode gives up removing a node: it takes tasks again.
+func (m *Manager) keepNode(ctx context.Context, p store.NodePool, id string) {
+	if err := m.st.SetNodeSchedulable(ctx, id, true); err != nil {
+		m.log.Warn("node pool scale in", "pool", p.Name, "err", err)
+		return
+	}
+	m.reg.SetSchedulable(ctx, id, true, false)
+	m.mu.Lock()
+	delete(m.draining, id)
+	m.mu.Unlock()
+	m.wl.EnqueueAll()
+	v, _ := m.reg.Get(id)
+	m.event(ctx, p.ID, "scale-in", fmt.Sprintf("kept %s: it holds a database", v.Name))
 }
 
 // Draining lists nodes the autoscaler is removing.

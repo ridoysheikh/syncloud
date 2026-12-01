@@ -105,6 +105,7 @@ Scale-out adds at most `maxStep` servers at a time (default 2) and never goes ab
 
 - its tasks fit on the pool's other nodes,
 - the pool stays at or above `min`,
+- it holds no database member (a database's data is on its server's disk, so a pool whose idle servers all hold one doesn't shrink),
 - the node is not marked **scale-in protected**.
 
 The node is drained first, then removed, and then its server is deleted. Every decision appears in the pool's scaling history (`synctl pools history POOL`).
