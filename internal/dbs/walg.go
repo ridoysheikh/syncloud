@@ -5,14 +5,11 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/ridoysheikh/syncloud/internal/backup"
-	"io"
 	"net/url"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -227,7 +224,10 @@ func archiveConfig(cfg map[string]any, spec Spec, st State) {
 		params["archive_timeout"] = "60s"
 		// Bounded: with the archive unreachable, a member still starts
 		// from its own WAL and streaming instead of waiting on S3 forever.
-		pgc["recovery_conf"] = map[string]string{"restore_command": "timeout 30 wal-g wal-fetch %f %p"}
+		// A replica that cannot stream calls this over and over, and S3
+		// bills each request: no fetching ahead (WAL-G would ask for ten
+		// segments that are not there yet).
+		pgc["recovery_conf"] = map[string]string{"restore_command": "WALG_DOWNLOAD_CONCURRENCY=1 timeout 30 wal-g wal-fetch %f %p"}
 		pgc["create_replica_methods"] = []string{"walg", "basebackup"}
 		pgc["walg"] = map[string]any{"command": "/usr/local/bin/walg-replica", "no_leader": false, "keep_data": false}
 		pgc["basebackup"] = map[string]any{"checkpoint": "fast"}
@@ -448,6 +448,7 @@ func (m *Manager) finishBackup(ctx context.Context, d store.Database, id, state,
 	if err != nil || !ok {
 		return
 	}
+	m.archives.expire() // the backup and its retention changed the archive
 	to := "done"
 	if state != "ok" {
 		to = "failed"
@@ -572,66 +573,6 @@ type sentinel struct {
 
 func lsn(v uint64) string { return fmt.Sprintf("%X/%X", v>>32, v&0xffffffff) }
 
-// listBackups reads the base backups in an archive from S3.
-func (m *Manager) listBackups(ctx context.Context, endpoint, bucket, prefix string) ([]PgBaseBackup, *time.Time, error) {
-	if m.S3 == nil {
-		return nil, nil, errors.New("S3 endpoints are not available")
-	}
-	a, err := m.S3(ctx, endpoint)
-	if err != nil {
-		return nil, nil, err
-	}
-	cl, err := s3Client(a)
-	if err != nil {
-		return nil, nil, err
-	}
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	var out []PgBaseBackup
-	base := strings.Trim(prefix, "/") + "/basebackups_005/"
-	for o := range cl.ListObjects(ctx, bucket, minio.ListObjectsOptions{Prefix: base}) {
-		if o.Err != nil {
-			return nil, nil, o.Err
-		}
-		name, ok := strings.CutSuffix(strings.TrimPrefix(o.Key, base), "_backup_stop_sentinel.json")
-		if !ok || strings.Contains(name, "/") {
-			continue
-		}
-		obj, err := cl.GetObject(ctx, bucket, o.Key, minio.GetObjectOptions{})
-		if err != nil {
-			return nil, nil, err
-		}
-		raw, err := io.ReadAll(io.LimitReader(obj, 1<<20))
-		obj.Close()
-		if err != nil {
-			return nil, nil, err
-		}
-		var s sentinel
-		if err := json.Unmarshal(raw, &s); err != nil {
-			continue
-		}
-		out = append(out, PgBaseBackup{Name: name, StartTime: s.StartTime.UTC(), FinishTime: s.FinishTime.UTC(), StartLSN: lsn(s.LSN), FinishLSN: lsn(s.FinishLSN),
-			CompressedSize: s.CompressedSize, UncompressedSize: s.UncompressedSize, Permanent: s.IsPermanent, PgVersion: s.PgVersion})
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].FinishTime.After(out[j].FinishTime) })
-	// The newest WAL segment: names sort by timeline and position, so the
-	// last key listed is the newest.
-	var lastWAL *time.Time
-	walPrefix := strings.Trim(prefix, "/") + "/wal_005/"
-	var lastKey string
-	for o := range cl.ListObjects(ctx, bucket, minio.ListObjectsOptions{Prefix: walPrefix}) {
-		if o.Err != nil {
-			break
-		}
-		if o.Key > lastKey && !strings.Contains(o.Key, ".history") && !strings.Contains(o.Key, ".partial") {
-			lastKey = o.Key
-			t := o.LastModified.UTC()
-			lastWAL = &t
-		}
-	}
-	return out, lastWAL, nil
-}
-
 // archiver reads pg_stat_archiver from the primary.
 func (m *Manager) archiver(ctx context.Context, d store.Database) (*PgArchiver, error) {
 	var a PgArchiver
@@ -648,6 +589,12 @@ func (m *Manager) archiver(ctx context.Context, d store.Database) (*PgArchiver, 
 
 // Backups reports a cluster's backups, runs, archiving and restore window.
 func (m *Manager) Backups(ctx context.Context, d store.Database) (PgBackups, error) {
+	return m.backups(ctx, d, m.viewBackups)
+}
+
+type archiveReader func(ctx context.Context, endpoint, bucket, prefix string) ([]PgBaseBackup, *time.Time, error)
+
+func (m *Manager) backups(ctx context.Context, d store.Database, read archiveReader) (PgBackups, error) {
 	out := PgBackups{Backups: []PgBaseBackup{}, Runs: []BackupRun{}}
 	if d.Engine != EnginePostgres {
 		return out, ErrInvalid{errors.New(d.Name + " is not a PostgreSQL database")}
@@ -676,7 +623,7 @@ func (m *Manager) Backups(ctx context.Context, d store.Database) (PgBackups, err
 			break
 		}
 	}
-	backups, lastWAL, err := m.listBackups(ctx, b.Endpoint, b.Bucket, prefix)
+	backups, lastWAL, err := read(ctx, b.Endpoint, b.Bucket, prefix)
 	if err != nil {
 		out.Error = err.Error()
 	} else if backups != nil {
@@ -706,7 +653,7 @@ func (m *Manager) planRestore(ctx context.Context, r PgRestore) (store.Database,
 	if spec.Postgres == nil || spec.Postgres.Backup == nil {
 		return src, RestoreState{}, ErrInvalid{fmt.Errorf("%s has no backups configured", src.Name)}
 	}
-	status, err := m.Backups(ctx, src)
+	status, err := m.backups(ctx, src, m.listBackups)
 	if err != nil {
 		return src, RestoreState{}, err
 	}

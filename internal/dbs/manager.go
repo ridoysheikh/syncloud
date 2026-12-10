@@ -46,6 +46,8 @@ func (e ErrInvalid) Error() string { return e.Err.Error() }
 
 // Manager is the database operator.
 type Manager struct {
+	archives archiveCache
+
 	// Drill reports whether this is a recovery rehearsal: databases are
 	// restored but archive nothing; may be nil.
 	Drill func() bool

@@ -86,6 +86,27 @@ type Member struct {
 	Since    time.Time `json:"createdAt"`
 }
 
+// Trouble says what is wrong with a database's members, "" when nothing is.
+func (v View) Trouble() string {
+	var down, stuck []string
+	for _, m := range v.Members {
+		switch {
+		case m.State != store.TaskRunning || m.Error != "":
+			down = append(down, m.Name)
+		case m.Role == "replica" && !m.LinkUp:
+			stuck = append(stuck, m.Name)
+		}
+	}
+	var out []string
+	if len(down) > 0 {
+		out = append(out, fmt.Sprintf("%d of %d members not running (%s)", len(down), len(v.Members), strings.Join(down, ", ")))
+	}
+	for _, name := range stuck {
+		out = append(out, "replica "+name+" is not replicating from the primary")
+	}
+	return strings.Join(out, "; ")
+}
+
 // Usage is the primary's latest figures.
 type Usage struct {
 	UsedMemoryBytes int64   `json:"usedMemoryBytes"`

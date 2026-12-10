@@ -920,17 +920,7 @@ func serve(args []string) error {
 			}
 			out := make([]alerts.DatabaseState, 0, len(views))
 			for _, v := range views {
-				var down []string
-				for _, mb := range v.Members {
-					if mb.State != store.TaskRunning || mb.Error != "" {
-						down = append(down, mb.Name)
-					}
-				}
-				reason := ""
-				if len(down) > 0 {
-					reason = fmt.Sprintf("%d of %d members not running (%s)", len(down), len(v.Members), strings.Join(down, ", "))
-				}
-				out = append(out, alerts.DatabaseState{ID: v.ID, Name: v.Name, Project: v.Project, Environment: v.Environment, Engine: v.Engine, Health: v.Health, Reason: reason})
+				out = append(out, alerts.DatabaseState{ID: v.ID, Name: v.Name, Project: v.Project, Environment: v.Environment, Engine: v.Engine, Health: v.Health, Reason: v.Trouble()})
 			}
 			return out, nil
 		},

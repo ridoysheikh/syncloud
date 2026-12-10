@@ -8,6 +8,7 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 - Upgrade the controller **and the agents**. Health checks of services on **Node IP** need the new agent.
 - **If you publish TCP or UDP ports or public databases, Traefik restarts once** during the upgrade, as those ports move to a port proxy of their own.
+- **PostgreSQL databases with backups restart once**, one member at a time, replicas first and with a switchover before the primary, so a database with one server is unavailable while it restarts. This applies the quieter archive settings below.
 
 ### Added
 
@@ -23,6 +24,8 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ### Fixed
 
+- **A PostgreSQL replica that stopped streaming still showed healthy**, so no alert fired. The primary now says which replicas stream, and the **Database down or degraded** alert names the one that doesn't.
+- **S3 request costs.** The registry tested its storage every 10 seconds, about 260,000 billed requests a month with nothing happening. A replica that couldn't stream asked S3 for WAL about 20 times a second; it now asks about 95% less, and may take up to 30 seconds longer to reconnect. The database **Backups** tab downloads only new backup records and lists only new WAL.
 - **Publishing or removing a public TCP or UDP port restarted Traefik**, cutting HTTP traffic, the dashboard, the registry and agents connected through it for a moment. Public ports now have their own port proxy. Adding one still briefly drops the other public TCP and UDP connections.
 
 ## [1.2.0] - 2026-12-01

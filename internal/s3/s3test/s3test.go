@@ -168,7 +168,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			XMLName xml.Name `xml:"LocationConstraint"`
 		}{})
 	case key == "" && r.Method == http.MethodGet:
-		s.list(w, objs, q.Get("prefix"), q.Get("delimiter"))
+		s.list(w, objs, q.Get("prefix"), q.Get("delimiter"), q.Get("start-after"))
 	case key == "":
 		w.WriteHeader(http.StatusOK)
 	case r.Method == http.MethodPost && q.Has("uploads"):
@@ -213,7 +213,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) list(w http.ResponseWriter, objs map[string]object, prefix, delimiter string) {
+func (s *Server) list(w http.ResponseWriter, objs map[string]object, prefix, delimiter, after string) {
 	type entry struct {
 		Key          string
 		LastModified string
@@ -234,7 +234,7 @@ func (s *Server) list(w http.ResponseWriter, objs map[string]object, prefix, del
 	slices.Sort(keys)
 	seen := map[string]bool{}
 	for _, k := range keys {
-		if !strings.HasPrefix(k, prefix) {
+		if !strings.HasPrefix(k, prefix) || k <= after {
 			continue
 		}
 		if delimiter != "" {

@@ -307,6 +307,9 @@ func registryTask(c Config, id, name, addr, debugAddr string, s3 *RegistryS3) *a
 		"REGISTRY_AUTH_TOKEN_ROOTCERTBUNDLE": "/etc/syncloud/registry-token.crt",
 		"REGISTRY_LOG_LEVEL":                 "info",
 		"OTEL_TRACES_EXPORTER":               "none",
+		// The image's default tests the storage every 10 seconds: on S3
+		// that is about 260,000 billed requests a month for nothing.
+		"REGISTRY_HEALTH_STORAGEDRIVER_ENABLED": "false",
 	}
 	if s3 != nil {
 		region := s3.Region

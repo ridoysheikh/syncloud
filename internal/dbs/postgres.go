@@ -242,6 +242,24 @@ func patroniGet(ctx context.Context, ip string) (patroniStatus, error) {
 	return s, err
 }
 
+// replicaStreaming reports whether a running replica is connected to the
+// primary. What the replica itself received stays set after its stream
+// stops, so that only counts while there is no primary to ask.
+func replicaStreaming(primary *patroniStatus, s patroniStatus, name string) bool {
+	if s.State != "running" {
+		return false
+	}
+	if primary == nil {
+		return s.Xlog.ReceivedLocation > 0
+	}
+	for _, r := range primary.Replication {
+		if r.Name == name && (r.State == "streaming" || r.State == "catchup") {
+			return true
+		}
+	}
+	return false
+}
+
 // probePostgres asks every member's Patroni for its role and position,
 // follows the leader, and creates the app user and database once.
 func (m *Manager) probePostgres(ctx context.Context, d store.Database, st State, sec Secrets, members []store.DatabaseMember) {
@@ -285,6 +303,12 @@ func (m *Manager) probePostgres(ctx context.Context, d store.Database, st State,
 		}
 		m.setLive(mb.ID, l)
 	}
+	var primary *patroniStatus
+	for _, mb := range members {
+		if s, ok := status[mb.ID]; ok && mb.Ordinal == leader {
+			primary = &s
+		}
+	}
 	for _, mb := range members {
 		s, ok := status[mb.ID]
 		if !ok || s.Role == "primary" || s.Role == "master" {
@@ -295,7 +319,7 @@ func (m *Manager) probePostgres(ctx context.Context, d store.Database, st State,
 			continue
 		}
 		cp := *l
-		cp.LinkUp = s.State == "running" && s.Xlog.ReceivedLocation > 0
+		cp.LinkUp = replicaStreaming(primary, s, memberName(mb))
 		if leaderLoc > 0 {
 			cp.LagBytes = max(0, leaderLoc-s.Xlog.ReplayedLocation)
 		}

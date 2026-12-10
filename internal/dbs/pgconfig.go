@@ -429,6 +429,11 @@ func pgParameters(d store.Database, spec Spec, st State) map[string]any {
 	if r.MaxSlotWalKeepSize > 0 {
 		params["max_slot_wal_keep_size"] = fmt.Sprintf("%dMB", r.MaxSlotWalKeepSize)
 	}
+	if p.Backup != nil {
+		// How long a replica waits before trying the archive and the
+		// primary again (default 5s): every try is billed S3 requests.
+		params["wal_retrieve_retry_interval"] = "30s"
+	}
 	addons := enabledAddons(*p)
 	if slices.Contains(addons, "pg_cron") {
 		params["cron.database_name"] = PgDatabase(d)
