@@ -2,6 +2,29 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org): from 1.0, breaking changes come only in a new major version. Releases before 1.0 could break things in a minor version, and each entry says how to upgrade.
 
+## [1.3.0] - 2026-12-11
+
+### Upgrading
+
+- Upgrade the controller **and the agents**. Health checks of services on **Node IP** need the new agent.
+- **If you publish TCP or UDP ports or public databases, Traefik restarts once** during the upgrade, as those ports move to a port proxy of their own.
+
+### Added
+
+- **Node IP services.** A service can run directly on a server's address, for TURN, SIP and other protocols that need it, with port ranges and a TURN (coturn) preset. Such a service has no domains, security groups, private service name or load balancer ports, and one copy runs per server.
+- **Usage by project.** Overview and Projects show the tasks, CPU, memory, requests, errors and traffic of every project, and of each service and database. Also `synctl usage live`.
+- **Graphical spec editing.** A service's spec has a **Form** view next to JSON.
+- **One setup page per domain**: the DNS records it needs, every name in use under it across projects, and its certificates. Also `synctl domains names DOMAIN`.
+- **PostgreSQL memory and CPU**: a **Metrics** tab, and both figures for each member and the leader.
+
+### Changed
+
+- The menu no longer lists certificate authorities, DNS providers, the challenge server and DNS lookup on their own; they are reached from **Domains**.
+
+### Fixed
+
+- **Publishing or removing a public TCP or UDP port restarted Traefik**, cutting HTTP traffic, the dashboard, the registry and agents connected through it for a moment. Public ports now have their own port proxy. Adding one still briefly drops the other public TCP and UDP connections.
+
 ## [1.2.0] - 2026-12-01
 
 ### Upgrading
