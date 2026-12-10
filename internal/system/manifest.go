@@ -100,6 +100,10 @@ type Config struct {
 	AdminAddr string
 	// DatabaseEntrypoints are the public database entrypoints (name -> address).
 	DatabaseEntrypoints map[string]string
+	// PortEntrypoints are the entrypoints of public TCP/UDP ports users
+	// opened. They change often, so a second Traefik serves them: opening a
+	// port never restarts the one carrying HTTP and the agent connections.
+	PortEntrypoints map[string]string
 	// TraefikToken authenticates Traefik to the controller's config endpoint.
 	TraefikToken string
 	// RegistryRealm is the token endpoint URL Docker clients are sent to.
@@ -168,6 +172,10 @@ var Components = []Component{
 	{
 		TaskID: "sys-traefik", Name: "Traefik", Description: "Edge proxy: routes and TLS from the controller (§5.7)",
 		spec: traefikSpec,
+	},
+	{
+		TaskID: traefik.PortsTaskID, Name: "Port proxy", Description: "Public TCP/UDP ports of services and databases, apart from the HTTP edge",
+		spec: portsSpec,
 	},
 	{
 		TaskID: "sys-registry", Name: "Registry", Description: "Private Docker registry with token auth (§5.9)",
@@ -240,6 +248,20 @@ func traefikSpec(c Config) *agentv1.TaskSpec {
 			"--accesslog=true",
 			"--accesslog.format=json",
 		}, traefik.Entrypoints(c.DatabaseEntrypoints)...), c.TraefikSettings),
+		NetworkMode: "host",
+		System:      true,
+	}
+}
+
+// portsSpec is the Traefik of the users' public ports (nil: none open).
+func portsSpec(c Config) *agentv1.TaskSpec {
+	if len(c.PortEntrypoints) == 0 {
+		return nil
+	}
+	return &agentv1.TaskSpec{
+		TaskId: traefik.PortsTaskID, Name: "syncloud-ports", Image: ImageTraefik,
+		Command: traefik.PortsCommand(c.PortEntrypoints, c.ControllerURL+"/internal/traefik/config?ports=1",
+			TraefikTokenHeader, c.TraefikToken, c.TraefikSettings),
 		NetworkMode: "host",
 		System:      true,
 	}

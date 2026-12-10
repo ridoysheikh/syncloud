@@ -180,6 +180,9 @@ func (m *Manager) SetRouting(ctx context.Context, serviceID string, in map[strin
 	for _, p := range spec.Ports {
 		byName[p.Name] = p
 	}
+	if spec.Network == NetworkHost && len(in) > 0 {
+		return nil, ErrInvalid{errors.New("a host-network service is reached on its nodes' IPs; it has no load balancer ports")}
+	}
 	for name := range in {
 		if _, ok := byName[name]; !ok {
 			return nil, ErrInvalid{fmt.Errorf("the service has no port %q", name)}
@@ -570,8 +573,8 @@ func (m *Manager) PublicRoutes(ctx context.Context) []PublicRoute {
 				port = &spec.Ports[i]
 			}
 		}
-		if port == nil || port.Protocol == "http" {
-			continue // the port is gone or became http: nothing to serve
+		if port == nil || port.Protocol == "http" || spec.Network == NetworkHost {
+			continue // gone, http, or reached on the node itself
 		}
 		pr := PublicRoute{Name: fmt.Sprintf("pub-%s-%d", port.Protocol, r.PublicPort), Protocol: port.Protocol, Port: r.PublicPort,
 			Allow: r.Allow, ServiceID: sv.ID, Project: sv.Project}

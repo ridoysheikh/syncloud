@@ -21,6 +21,7 @@ func (s *Store) Database(ctx context.Context, databaseID string, d time.Duration
 	w := fmt.Sprintf("%ds", max(2*step, 60))
 	sel := fmt.Sprintf(`database_id=%q`, databaseID)
 	byMember := func(m map[string]string) string { return m["member"] }
+	byTask := func(m map[string]string) string { return m["task"] }
 	label := func(name string) func(map[string]string) string {
 		return func(map[string]string) string { return name }
 	}
@@ -42,6 +43,10 @@ func (s *Store) Database(ctx context.Context, databaseID string, d time.Duration
 		{"cpu", fmt.Sprintf(`max by (member) (avg_over_time(syncloud_db_cpu_percent{%s}[%s]))`, sel, g), byMember},
 		{"network", fmt.Sprintf(`sum(rate(syncloud_db_net_input_bytes_total{%s}[%s]))`, sel, w), label("in")},
 		{"network", fmt.Sprintf(`sum(rate(syncloud_db_net_output_bytes_total{%s}[%s]))`, sel, w), label("out")},
+		// What each member's container uses (every engine), keyed by task
+		// ID; the API renames the series to the member.
+		{"containerCpu", fmt.Sprintf(`max by (task) (avg_over_time(syncloud_task_cpu_percent{service_id=%q}[%s]))`, databaseID, g), byTask},
+		{"containerMemory", fmt.Sprintf(`max by (task) (max_over_time(syncloud_task_memory_bytes{service_id=%q}[%s]))`, databaseID, g), byTask},
 	}
 	for _, q := range qs {
 		series, err := s.queryRangeKey(ctx, q.q, res.Start, end, step, q.key)
@@ -50,7 +55,7 @@ func (s *Store) Database(ctx context.Context, databaseID string, d time.Duration
 		}
 		res.Charts[q.chart] = append(res.Charts[q.chart], series...)
 	}
-	for _, c := range []string{"ops", "memory", "maxmemory", "clients", "keys", "hitRate", "evictions", "lag", "cpu", "network"} {
+	for _, c := range []string{"ops", "memory", "maxmemory", "clients", "keys", "hitRate", "evictions", "lag", "cpu", "network", "containerCpu", "containerMemory"} {
 		if res.Charts[c] == nil {
 			res.Charts[c] = []Series{}
 		}

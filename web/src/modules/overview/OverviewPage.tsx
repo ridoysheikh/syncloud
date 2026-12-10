@@ -13,7 +13,6 @@ import {
   serviceUrl,
   useProjects,
   useServices,
-  type Service,
 } from "@/lib/workloads";
 import { HistoryChart, type HistorySeries } from "@/charts/HistoryChart";
 import { SERIES } from "@/charts/theme";
@@ -27,6 +26,7 @@ import { RangePicker, refetchFor, type Range } from "@/ui/RangePicker";
 import { Alert, StatusBadge } from "@/ui/controls";
 import { cn, gap } from "@/ui/cn";
 import { NodesTable } from "@/entities/nodes";
+import { UsageMatrix } from "@/entities/UsageMatrix";
 
 // Module routes are registered at runtime, so links to them use plain strings.
 const to = (p: string): string => p;
@@ -395,13 +395,12 @@ export function OverviewPage() {
 
       {attention.length > 0 && <AttentionList items={attention} />}
 
+      <UsageMatrix />
+
       <MetricsSection range={range} nodes={nodes} query={metrics} />
 
       {/* Columns pack the panels of different heights without holes. */}
       <div className="-mb-1.5 columns-1 gap-1.5 sm:-mb-2 sm:gap-2 md:-mb-3 md:gap-3 lg:-mb-4 lg:columns-2 lg:gap-4 2xl:columns-3">
-        <Packed>
-          <ProjectsPanel services={services} projects={projects} />
-        </Packed>
         <Packed>
           <BuildsPanel builds={builds} />
         </Packed>
@@ -689,59 +688,6 @@ function ListPanel({
         <p className="text-faint px-2 py-3 text-xs md:px-3">{empty}</p>
       )}
     </Panel>
-  );
-}
-
-function ProjectsPanel({
-  services,
-  projects,
-}: {
-  services: Service[];
-  projects: { name: string; environments: string[] }[];
-}) {
-  const rows = projects.map((p) => {
-    const svcs = services.filter((s) => s.project === p.name);
-    const bad = svcs.filter((s) => {
-      const t = serviceState(s).tone;
-      return t === "bad" || t === "warn";
-    }).length;
-    return {
-      name: p.name,
-      envs: p.environments.length,
-      services: svcs.length,
-      tasks: svcs.reduce((n, s) => n + s.running, 0),
-      bad,
-    };
-  });
-  return (
-    <ListPanel
-      title="Projects"
-      href="/projects"
-      count={projects.length}
-      empty="No projects yet."
-    >
-      {rows.slice(0, 8).map((r) => (
-        <Row
-          key={r.name}
-          href={`/projects/${r.name}`}
-          left={<span className="font-medium">{r.name}</span>}
-          right={
-            <>
-              <span>
-                {r.services} service{r.services === 1 ? "" : "s"} · {r.tasks}{" "}
-                task{r.tasks === 1 ? "" : "s"} · {r.envs} env
-                {r.envs === 1 ? "" : "s"}
-              </span>
-              <StatusBadge
-                tone={r.bad ? "warn" : r.services ? "ok" : "neutral"}
-              >
-                {r.bad ? `${r.bad} degraded` : r.services ? "healthy" : "empty"}
-              </StatusBadge>
-            </>
-          }
-        />
-      ))}
-    </ListPanel>
   );
 }
 

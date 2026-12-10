@@ -576,6 +576,36 @@ by hand are printed.`,
 	}
 	lookup.Flags().StringVar(&via, "via", "", "public or authoritative (default both)")
 
+	names := &cobra.Command{
+		Use: "names DOMAIN", Short: "Every name in use under a domain, and where its DNS record must point", Args: cobra.ExactArgs(1),
+		Example:     `  synctl domains names example.com`,
+		Annotations: op("listDomainNames"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			var out struct {
+				Items []struct {
+					Host        string   `json:"host"`
+					Kind        string   `json:"kind"`
+					Project     string   `json:"project"`
+					Environment string   `json:"environment"`
+					Name        string   `json:"name"`
+					Path        string   `json:"path"`
+					Targets     []string `json:"targets"`
+				} `json:"items"`
+			}
+			if err := a.do(cmd, "GET", "/api/v1/domains/"+url.PathEscape(args[0])+"/names", nil, &out); err != nil {
+				return err
+			}
+			for _, n := range out.Items {
+				owner := n.Name
+				if n.Project != "" {
+					owner = n.Project + "/" + n.Environment + "/" + n.Name
+				}
+				fmt.Fprintf(cmd.OutOrStdout(), "%s%s\t%s\t%s\t%s\n", n.Host, n.Path, n.Kind, owner, strings.Join(n.Targets, ","))
+			}
+			return nil
+		},
+	}
+
 	var chName string
 	challenge := &cobra.Command{
 		Use: "challenge DOMAIN", Short: "Where the _acme-challenge TXT record of a name goes, and whether the delegating CNAME is in place", Args: cobra.ExactArgs(1),
@@ -620,7 +650,7 @@ by hand are printed.`,
 	delegate.Flags().StringVar(&dName, "name", "", "a name under the domain, or *.name (default: the domain)")
 	delegate.Flags().BoolVar(&dReplace, "replace", false, "also remove records SynCloud did not create that are in the way")
 
-	dc.AddCommand(pc, rc, point, cleanup, lookup, challenge, delegate, a.challengeServerCmd())
+	dc.AddCommand(pc, rc, names, point, cleanup, lookup, challenge, delegate, a.challengeServerCmd())
 	return dc
 }
 

@@ -21,6 +21,8 @@ import { Alert, Button, IconButton, StatusBadge } from "@/ui/controls";
 import { cn, gap } from "@/ui/cn";
 import { since } from "@/lib/nodes";
 import { NetworkingTab } from "./NetworkingTab";
+import { SpecForm } from "./SpecForm";
+import { Segmented } from "@/ui/choice";
 import { MetricsPanel } from "@/modules/projects/MetricsPanel";
 import {
   toRows,
@@ -326,7 +328,7 @@ export function ServicePage() {
             <RequestsTail filter={{ project, environment: env, service: name }} />
           </div>
         )}
-        {tab === "networking" && <NetworkingTab path={path} spec={svc.spec} />}
+        {tab === "networking" && <NetworkingTab path={path} spec={svc.spec} endpoints={svc.endpoints} />}
         {tab === "autoscaling" && (
           <AutoscalingPanel
             path={path}
@@ -543,10 +545,12 @@ function SpecDiff({ from, to }: { from: Spec; to: Spec }) {
 
 function SpecEditor({ path, spec }: { path: string; spec: Spec }) {
   const qc = useQueryClient();
-  const [text, setText] = useState(() => {
+  const json = () => {
     const { sharedEnv: _, s3: _s3, redeployedAt: _r, ...own } = spec as Spec & { s3?: unknown }; // set by the platform, not editable
     return JSON.stringify(own, null, 2);
-  });
+  };
+  const [mode, setMode] = useState<"form" | "json">("form");
+  const [text, setText] = useState(json);
   const [parseErr, setParseErr] = useState("");
   const apply = useMutation({
     mutationFn: (s: unknown) => api("PUT", path, s),
@@ -568,18 +572,44 @@ function SpecEditor({ path, spec }: { path: string; spec: Spec }) {
     <Panel
       title="Task definition"
       actions={
-        <Button variant="primary" onClick={submit} disabled={apply.isPending}>
-          {apply.isPending ? "Deploying…" : "Deploy as new revision"}
-        </Button>
+        <Segmented
+          label="Editor"
+          size="sm"
+          value={mode}
+          onChange={(v) => {
+            if (v === "json") setText(json());
+            setMode(v);
+          }}
+          options={[
+            { value: "form", label: "Form" },
+            { value: "json", label: "JSON" },
+          ]}
+        />
       }
     >
       <div className="flex flex-col gap-2">
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          spellCheck={false}
-          className="bg-bg border-line-strong h-96 w-full rounded-input border p-2 font-mono text-[11px] leading-relaxed"
-        />
+        {mode === "form" ? (
+          <SpecForm
+            key={JSON.stringify(spec)}
+            spec={spec}
+            pending={apply.isPending}
+            onDeploy={(s) => apply.mutate(s)}
+          />
+        ) : (
+          <>
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              spellCheck={false}
+              className="bg-bg border-line-strong h-96 w-full rounded-input border p-2 font-mono text-[11px] leading-relaxed"
+            />
+            <div>
+              <Button variant="primary" onClick={submit} disabled={apply.isPending}>
+                {apply.isPending ? "Deploying…" : "Deploy as new revision"}
+              </Button>
+            </div>
+          </>
+        )}
         {(parseErr || apply.error) && (
           <Alert>
             {parseErr ||

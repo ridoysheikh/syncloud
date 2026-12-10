@@ -16,6 +16,7 @@ import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
 import { cn, gap, pad } from "@/ui/cn";
 import { TaskDots } from "@/entities/TaskDots";
+import { UsageMatrix } from "@/entities/UsageMatrix";
 import { useLazyList } from "@/ui/paging";
 
 const nameRE = /^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/;
@@ -64,6 +65,7 @@ export function ProjectsPage() {
             ))}
           </div>
           {lazy.more}
+          <UsageMatrix />
         </>
       )}
     </div>

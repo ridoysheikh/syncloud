@@ -37,6 +37,10 @@ type Spec struct {
 	// Health is probed by the agent (§5.6); traffic only reaches healthy tasks.
 	Health     *HealthCheck `json:"health,omitempty"`
 	Deployment Deployment   `json:"deployment"`
+	// Network is "" (the private network) or "host": tasks use their node's
+	// network, so clients reach them at the node's IP with their real
+	// address (TURN, SIP, port ranges). See hostnet.go.
+	Network string `json:"network,omitempty"`
 	// RedeployedAt is set by the platform for a redeploy of an unchanged
 	// spec (Phase 15a), so the restart is a revision of its own.
 	RedeployedAt string `json:"redeployedAt,omitempty"`
@@ -85,6 +89,8 @@ type Port struct {
 	Name      string `json:"name"`
 	Container int    `json:"container"`
 	Protocol  string `json:"protocol"` // http (default), tcp, udp
+	// End makes this the range Container–End (host network only).
+	End int `json:"end,omitempty"`
 }
 
 // Resources are what a task needs, how placement treats it, and optional
@@ -258,6 +264,9 @@ func (s *Spec) Normalize() error {
 			return fmt.Errorf("duplicate port name %q", p.Name)
 		}
 		seen[p.Name] = true
+	}
+	if err := s.checkHostNetwork(); err != nil {
+		return err
 	}
 	r := &s.Resources
 	if r.CPU == 0 {

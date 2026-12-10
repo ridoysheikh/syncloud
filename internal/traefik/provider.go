@@ -679,11 +679,12 @@ func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
+	ports := r.URL.Query().Get("ports") != ""
 	if node := r.URL.Query().Get("edge"); node != "" {
-		_ = json.NewEncoder(w).Encode(p.EdgeConfig(node))
+		_ = json.NewEncoder(w).Encode(splitPorts(p.EdgeConfig(node), ports))
 		return
 	}
-	_ = json.NewEncoder(w).Encode(p.Merged())
+	_ = json.NewEncoder(w).Encode(splitPorts(p.Merged(), ports))
 }
 
 // EdgeConfig is the configuration for a node's Traefik (§8.5): on an edge

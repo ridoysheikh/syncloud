@@ -113,6 +113,8 @@ type Manager struct {
 	Ports *ports.Ledger
 	// Metrics stores member samples (nil = none).
 	Metrics Recorder
+	// Containers is a task's current container usage (nil = unknown).
+	Containers func(taskID string) (*agentv1.TaskMetrics, bool)
 	// S3 resolves a registered S3 endpoint (by name or ID) for WAL-G.
 	S3 func(ctx context.Context, endpoint string) (S3Access, error)
 

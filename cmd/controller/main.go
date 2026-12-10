@@ -394,8 +394,9 @@ func serve(args []string) error {
 			GitServer:       gitServer.Config(),
 			TraefikSettings: traefikExtras.Settings(),
 			ControllerURL:   controllerURL, HTTPAddr: cfg.PublicHTTP, HTTPSAddr: cfg.PublicHTTPS,
-			AdminAddr: cfg.TraefikAdmin, TraefikToken: traefikToken, DatabaseEntrypoints: mergeEntrypoints(map[string]string{"valkey": cfg.PublicValkey, "postgres": cfg.PublicPostgres}, serviceEntrypoints()),
-			RegistryRealm: ep.DashboardURL + "/api/v1/registry/token", RegistryTokenCert: regIssuer.CertPath,
+			AdminAddr: cfg.TraefikAdmin, TraefikToken: traefikToken, DatabaseEntrypoints: map[string]string{"valkey": cfg.PublicValkey, "postgres": cfg.PublicPostgres},
+			PortEntrypoints: serviceEntrypoints(),
+			RegistryRealm:   ep.DashboardURL + "/api/v1/registry/token", RegistryTokenCert: regIssuer.CertPath,
 		}
 	}
 	sysMgr := system.NewManager(gw, bus, log, sysCfg(domains.Endpoints()))
@@ -439,6 +440,16 @@ func serve(args []string) error {
 			for _, r := range workloads.PublicRoutes(context.Background()) {
 				t := ingressMgr.Ports(r.Project)
 				out = append(out, mesh.PublicPort{Port: fmt.Sprint(r.Port), Protocol: r.Protocol, Sources: r.Allow, Kind: "service", Ingress: &t})
+			}
+			// Host-network services are reached on the node that runs them.
+			for nodeID, ps := range workloads.NodePorts(context.Background()) {
+				n, ok := registry.Get(nodeID)
+				if !ok {
+					continue
+				}
+				for _, p := range ps {
+					out = append(out, mesh.PublicPort{Port: p.Range(), Protocol: p.Protocol, Kind: "service", Node: n.Name})
+				}
 			}
 		}
 		return out
@@ -558,6 +569,16 @@ func serve(args []string) error {
 	portTable.Ranges = [][2]int{workloads.PublicPortRange, {dbLo, dbHi}}
 	portTable.Sources = []ports.Source{workloads.PortWants}
 	workloads.Ports = portTable
+	nodeIP := func(nodeID string) string {
+		if nn, err := st.NodeNetwork(context.Background(), nodeID); err == nil {
+			if host, _, err := net.SplitHostPort(nn.Endpoint); err == nil {
+				return host
+			}
+		}
+		return ""
+	}
+	workloads.NodeIP = nodeIP
+	workloads.OnNodePorts = func() { meshMgr.Changed(context.Background()) }
 	ingressMgr.CheckPorts = func(ctx context.Context, project string, t ingress.Target) error {
 		clashes, err := portTable.CheckTarget(ctx, project, t)
 		if err != nil {
@@ -663,6 +684,7 @@ func serve(args []string) error {
 	dbMgr.BackupHeld = func(id string) bool { return gate.BackupHeld(recovery.KindDatabase, id) }
 	dbMgr.Standby = standby
 	dbMgr.Metrics = metricStore
+	dbMgr.Containers = metricStore.Latest
 	dbMgr.BaseDomain = domains.Base
 	dbMgr.PublicPortRange = [2]int{dbLo, dbHi}
 	dbMgr.Ports = portTable
@@ -953,6 +975,18 @@ func serve(args []string) error {
 			scheme, port = "http", devPort(httpPort)
 		}
 		out := workload.ServiceEndpoints(sv, spec, base, scheme, port, routing)
+		if spec.Network == workload.NetworkHost {
+			tasks, _ := st.ServiceTasks(context.Background(), sv.ID, 0)
+			for _, t := range tasks {
+				ip := nodeIP(t.NodeID)
+				if t.State != store.TaskRunning || ip == "" {
+					continue
+				}
+				for _, p := range spec.Ports {
+					out = append(out, p.Protocol+"://"+net.JoinHostPort(ip, p.Range()))
+				}
+			}
+		}
 		for _, d := range custom {
 			if d.RedirectTo != "" {
 				continue // not an address of the service
@@ -1738,16 +1772,6 @@ func postgresImages(override string) (map[string]string, error) {
 }
 
 // mergeEntrypoints combines Traefik entrypoint maps.
-func mergeEntrypoints(ms ...map[string]string) map[string]string {
-	out := map[string]string{}
-	for _, m := range ms {
-		for k, v := range m {
-			out[k] = v
-		}
-	}
-	return out
-}
-
 // portRange parses "LOW-HIGH".
 func portRange(s string) (int, int, bool) {
 	a, b, ok := strings.Cut(strings.TrimSpace(s), "-")

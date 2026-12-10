@@ -131,6 +131,9 @@ type PublicPort struct {
 	Sources  []string
 	// Kind names the rule ("database", "service").
 	Kind string
+	// Node opens the port on that node alone, whatever its role (a
+	// host-network task listens there).
+	Node string
 	// Ingress is where the port is served (nil: the controller and edges).
 	Ingress *ingress.Target
 }
@@ -138,6 +141,9 @@ type PublicPort struct {
 // openOn reports whether the port is open on a node: platform nodes (the
 // controller and edge pools) open the default ingress's ports.
 func (p PublicPort) openOn(node string, platform bool) bool {
+	if p.Node != "" {
+		return false // opened on that node alone
+	}
 	if p.Ingress == nil {
 		return platform
 	}
@@ -349,6 +355,11 @@ func FirewallFor(self store.NodeNetwork, all []store.NodeNetwork, policies []sto
 					fw.Rules = append(fw.Rules, rule("edge-", p))
 				}
 			}
+		}
+	}
+	for _, p := range public {
+		if p.Node != "" && p.Node == self.NodeName {
+			fw.Rules = append(fw.Rules, rule("node-", p))
 		}
 	}
 	if opts.Host != nil {

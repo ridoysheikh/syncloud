@@ -21,8 +21,9 @@ const digits = (v: string) => v.replace(/\D/g, "");
 
 // ── network ──────────────────────────────────────────────────────────────────
 
-/** How a port is reached: HTTP through Traefik, a public TCP/UDP port, or privately. */
-export type PortKind = "http" | "public" | "internal";
+/** How a port is reached: HTTP through Traefik, a public TCP/UDP port,
+    privately, or on the node's own IP. */
+export type PortKind = "http" | "public" | "internal" | "node";
 
 export interface PortRow {
   name: string;
@@ -30,6 +31,8 @@ export interface PortRow {
   /** TCP or UDP (public and internal rows; HTTP rows are HTTP). */
   protocol: "tcp" | "udp";
   container: string;
+  /** Node IP rows: the last port of a range ("" = one port). */
+  end: string;
   /** Public rows: the container's number, a chosen one, or an automatic one. */
   publicMode: "same" | "chosen" | "auto";
   publicPort: string;
@@ -37,7 +40,7 @@ export interface PortRow {
   proxyProtocol: boolean;
 }
 
-export type Exposure = "public" | "tcpudp" | "internal" | "none";
+export type Exposure = "public" | "tcpudp" | "node" | "internal" | "none";
 
 export interface HealthForm {
   type: "none" | "http" | "tcp" | "cmd";
@@ -58,6 +61,7 @@ const row = (p: Partial<PortRow>): PortRow => ({
   kind: "http",
   protocol: "tcp",
   container: "8080",
+  end: "",
   publicMode: "same",
   publicPort: "",
   tls: false,
@@ -69,6 +73,7 @@ const row = (p: Partial<PortRow>): PortRow => ({
 const startRows: Record<Exposure, () => PortRow[]> = {
   public: () => [row({})],
   tcpudp: () => [row({ name: "tcp", kind: "public", container: "" })],
+  node: () => [row({ name: "stun", kind: "node", protocol: "udp", container: "3478" })],
   internal: () => [row({ name: "tcp", kind: "internal" })],
   none: () => [],
 };
@@ -85,6 +90,30 @@ export const networkForm = (exposure: Exposure = "public"): NetworkForm => {
   return { exposure, ports, health: startHealth(ports) };
 };
 
+/** Starting points for servers that clients reach by IP. */
+const nodePresets: { id: string; label: string; hint: string; ports: Partial<PortRow>[] }[] = [
+  {
+    id: "turn",
+    label: "TURN / STUN server (coturn)",
+    hint: "3478 over UDP and TCP, TLS on 5349, and the relay range 49160–49200 (set the same range in the server). The app gets its public address in SYNCLOUD_NODE_IP.",
+    ports: [
+      { name: "stun", protocol: "udp", container: "3478" },
+      { name: "stun-tcp", protocol: "tcp", container: "3478" },
+      { name: "turns", protocol: "tcp", container: "5349" },
+      { name: "relay", protocol: "udp", container: "49160", end: "49200" },
+    ],
+  },
+  {
+    id: "sip",
+    label: "SIP / media server",
+    hint: "SIP 5060 and an RTP range.",
+    ports: [
+      { name: "sip", protocol: "udp", container: "5060" },
+      { name: "rtp", protocol: "udp", container: "10000", end: "10200" },
+    ],
+  },
+];
+
 /** The public port a row asks for (0: an automatic one). */
 export const publicOf = (r: PortRow) =>
   r.publicMode === "auto" ? 0 : Number(r.publicMode === "same" ? r.container : r.publicPort);
@@ -95,6 +124,8 @@ export function networkError(n: NetworkForm): string {
   if (n.ports.some((r) => !nameRE.test(r.name))) return "Port names: lowercase letters, digits and dashes";
   if (new Set(n.ports.map((r) => r.name)).size !== n.ports.length) return "Each port needs its own name";
   if (n.ports.some((r) => !validPort(r.container))) return "Container ports are 1–65535";
+  if (n.ports.some((r) => r.kind === "node" && r.end && (!validPort(r.end) || Number(r.end) <= Number(r.container))))
+    return "A range ends above its first port";
   const pub = n.ports.filter((r) => r.kind === "public");
   if (pub.some((r) => r.publicMode === "chosen" && !validPort(r.publicPort))) return "Public ports are 1–65535";
   const nums = pub.filter((r) => r.publicMode !== "auto").map((r) => `${r.protocol}/${publicOf(r)}`);
@@ -110,6 +141,7 @@ export function networkSpec(n: NetworkForm) {
     name: r.name,
     container: Number(r.container),
     protocol: r.kind === "http" ? ("http" as const) : r.protocol,
+    ...(r.kind === "node" && r.end ? { end: Number(r.end) } : {}),
   }));
   const first = n.ports[0];
   const h = n.health;
@@ -119,7 +151,7 @@ export function networkSpec(n: NetworkForm) {
       : h.type === "cmd"
         ? { type: "cmd" as const, command: ["sh", "-c", h.command.trim()] }
         : { type: h.type, port: first.name, ...(h.type === "http" ? { path: h.path } : {}) };
-  return { ports, health };
+  return { ports, health, ...(n.exposure === "node" ? { network: "host" as const } : {}) };
 }
 
 /** The routing that opens the public rows (empty: none). */
@@ -164,6 +196,13 @@ export function NetworkStep({
   };
   const usePreset = (id: string) => {
     setPreset(id);
+    if (n.exposure === "node") {
+      const np = nodePresets.find((x) => x.id === id);
+      if (!np) return;
+      const ports = np.ports.map((p) => row({ ...p, kind: "node" }));
+      onChange({ ...n, ports, health: startHealth(ports) });
+      return;
+    }
     const ps = presets.find((x) => x.id === id);
     if (!ps) return;
     const ports = ps.ports.map((p) =>
@@ -172,7 +211,8 @@ export function NetworkStep({
     onChange({ ...n, ports, health: startHealth(ports) });
   };
   const addRow = () => {
-    const kind: PortKind = n.exposure === "public" ? "http" : n.exposure === "tcpudp" ? "public" : "internal";
+    const kind: PortKind =
+      n.exposure === "public" ? "http" : n.exposure === "tcpudp" ? "public" : n.exposure === "node" ? "node" : "internal";
     let i = n.ports.length + 1;
     while (n.ports.some((r) => r.name === `port${i}`)) i++;
     setRows([...n.ports, row({ name: `port${i}`, kind, container: "" })]);
@@ -184,7 +224,7 @@ export function NetworkStep({
           label="Network"
           value={n.exposure}
           onChange={choose}
-          columns={4}
+          columns={3}
           options={[
             {
               value: "public",
@@ -199,6 +239,12 @@ export function NetworkStep({
               icon: Plug,
             },
             {
+              value: "node",
+              title: "Node IP",
+              description: "Clients connect straight to the server's IP with their real address: TURN, SIP, media, port ranges.",
+              icon: Shuffle,
+            },
+            {
               value: "internal",
               title: "Internal only",
               description: "Reachable by the project's services over the private network.",
@@ -208,16 +254,19 @@ export function NetworkStep({
           ]}
         />
       </ChoiceField>
-      {n.exposure === "tcpudp" && (
+      {(n.exposure === "tcpudp" || n.exposure === "node") && (
         <Field
           label="Preset (optional)"
-          hint={presets.find((x) => x.id === preset)?.hint ?? "Fills in the usual ports of a common server; change them as needed."}
+          hint={
+            (n.exposure === "node" ? nodePresets : presets).find((x) => x.id === preset)?.hint ??
+            "Fills in the usual ports of a common server; change them as needed."
+          }
         >
           <Select
             value={preset}
             onChange={usePreset}
             placeholder="None"
-            options={presets.map((x) => ({ value: x.id, label: x.label }))}
+            options={(n.exposure === "node" ? nodePresets : presets).map((x) => ({ value: x.id, label: x.label }))}
             className="w-full sm:w-72"
           />
         </Field>
@@ -239,6 +288,11 @@ export function NetworkStep({
             </Button>
           </div>
           <p className="text-faint text-xs">
+            {n.exposure === "node"
+              ? "The server's firewall opens these ports on the node running the task. One task per node can hold a port, so each extra task needs another node."
+              : ""}
+          </p>
+          <p className="text-faint text-xs" hidden={n.exposure === "node"}>
             A service can mix kinds: an HTTP admin page next to an MQTT port, for example. Labels, custom domains and
             allowed clients are set on the service's Networking tab once it exists.
           </p>
@@ -283,6 +337,7 @@ function PortRowEditor({
             spellCheck={false}
           />
         </Field>
+        {r.kind !== "node" && (
         <ChoiceField label="Reached">
           <Segmented
             label="Reached"
@@ -295,6 +350,7 @@ function PortRowEditor({
             ]}
           />
         </ChoiceField>
+        )}
         {r.kind !== "http" && (
           <ChoiceField label="Protocol">
             <Segmented
@@ -308,7 +364,7 @@ function PortRowEditor({
             />
           </ChoiceField>
         )}
-        <Field label="Container port">
+        <Field label={r.kind === "node" ? "Port" : "Container port"}>
           <Input
             value={r.container}
             onChange={(e) => onChange({ container: digits(e.target.value) })}
@@ -317,6 +373,17 @@ function PortRowEditor({
             className="w-24 font-mono"
           />
         </Field>
+        {r.kind === "node" && (
+          <Field label="Up to (range)">
+            <Input
+              value={r.end}
+              onChange={(e) => onChange({ end: digits(e.target.value) })}
+              inputMode="numeric"
+              placeholder="one port"
+              className="w-28 font-mono"
+            />
+          </Field>
+        )}
         {r.kind === "public" && (
           <ChoiceField label="Public port">
             <Segmented
@@ -348,7 +415,9 @@ function PortRowEditor({
         )}
       </div>
       <span className="text-faint text-xs">
-        {r.kind === "http" ? (
+        {r.kind === "node" ? (
+          "Open on the node's own IP."
+        ) : r.kind === "http" ? (
           "Served over HTTPS at a generated address (shown on the review), through the load balancer's 80/443."
         ) : r.kind === "internal" ? (
           "Reached only by the project's services, at the service's private name."
@@ -636,7 +705,9 @@ export function AddressesPreview({
           {r.name}:{" "}
           {r.kind === "http"
             ? `https://${name || "NAME"}${r === firstHttp ? "" : `-${r.name}`}-${env}-${project}.${base}`
-            : r.kind === "public"
+            : r.kind === "node"
+              ? `${r.protocol}://<node IP>:${r.container}${r.end ? `-${r.end}` : ""}`
+              : r.kind === "public"
               ? `${r.protocol}://${base}:${publicOf(r) || "<automatic port>"}${r.tls ? " (TLS at the load balancer)" : ""}${r.proxyProtocol ? " (PROXY protocol)" : ""}`
               : `${r.protocol}://${name || "NAME"}.${env}.${project}.syncloud.internal:${r.container} (private)`}
         </span>
@@ -647,8 +718,8 @@ export function AddressesPreview({
         </span>
       )}
       <span className="text-faint">
-        Served by {lb}.
-        {opensPorts && " Its Traefik restarts once to open the public ports, so HTTP traffic there pauses for a moment."}
+        {n.exposure === "node" ? "Served by the node itself." : <>Served by {lb}.</>}
+        {opensPorts && " Public ports have their own port proxy, so HTTP traffic is not interrupted."}
       </span>
     </span>
   );

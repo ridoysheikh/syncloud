@@ -1,14 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
-import type { Port, Spec } from "@/lib/workloads";
+import type { Spec } from "@/lib/workloads";
 import { Panel } from "@/ui/Panel";
 import {
   Alert,
   Button,
   Field,
-  IconButton,
   Input,
   StatusBadge,
   Toggle,
@@ -16,9 +14,9 @@ import {
 import { confirmDialog } from "@/ui/dialogs";
 import { cn, gap } from "@/ui/cn";
 import { DomainsPanel } from "./DomainsPanel";
-import { Select } from "@/ui/select";
 import { ChoiceField, Segmented } from "@/ui/choice";
 import { PortCheckHint, portUsable, usePortCheck } from "./publicPorts";
+import { PortsFields, portsForm, portsProblem, portsSpec } from "./PortsFields";
 import { useBaseDomain } from "@/modules/databases/Network";
 
 /* Service › Networking (Phase 15c): ports, addresses and custom domains. */
@@ -51,8 +49,6 @@ const errText = (e: unknown, fallback: string) =>
   e instanceof ApiError ? e.message : fallback;
 
 
-const nameRE = /^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/;
-
 /** The platform-set fields are not part of what the user edits. */
 function ownSpec(spec: Spec) {
   const {
@@ -64,76 +60,23 @@ function ownSpec(spec: Spec) {
   return own;
 }
 
-/** The container ports and the health check (saving makes a revision). */
+/** The network, ports and health check (saving makes a revision). */
 function PortsPanel({ path, spec }: { path: string; spec: Spec }) {
   const qc = useQueryClient();
-  const [ports, setPorts] = useState<Required<Port>[]>(() =>
-    (spec.ports ?? []).map((p, i) => ({
-      name: p.name ?? (i === 0 ? "http" : `port${i + 1}`),
-      container: p.container,
-      protocol: p.protocol ?? "http",
-    })),
-  );
-  const h = spec.health;
-  const [health, setHealth] = useState({
-    type: (h?.type ?? "none") as "none" | "http" | "tcp" | "cmd",
-    path: h?.path ?? "/",
-    port: h?.port ?? "",
-    command: h?.command?.join(" ") ?? "",
-    interval: String(h?.interval ?? 10),
-  });
+  const [form, setForm] = useState(() => portsForm(spec));
   const [dirty, setDirty] = useState(false);
-  const edit = (fn: () => void) => {
-    setDirty(true);
-    fn();
-  };
-  const names = ports.map((p) => p.name);
-  const problem = ports.some((p) => !nameRE.test(p.name))
-    ? "Port names: lowercase letters, digits and dashes."
-    : new Set(names).size !== names.length
-      ? "Each port needs its own name."
-      : ports.some((p) => !(p.container >= 1 && p.container <= 65535))
-        ? "Container ports are 1–65535."
-        : health.type === "http" && !health.path.startsWith("/")
-          ? "The health check path starts with /."
-          : health.type === "cmd" && !health.command.trim()
-            ? "Give the health check command."
-            : !(Number(health.interval) >= 1)
-              ? "The health check interval is at least 1 second."
-              : "";
+  const problem = portsProblem(form);
   const save = useMutation({
-    mutationFn: () =>
-      api("PUT", path, {
-        ...ownSpec(spec),
-        ports,
-        health:
-          health.type === "none"
-            ? undefined
-            : {
-                type: health.type,
-                path: health.type === "http" ? health.path : undefined,
-                port:
-                  health.type !== "cmd" && health.port
-                    ? health.port
-                    : undefined,
-                command:
-                  health.type === "cmd"
-                    ? ["sh", "-c", health.command.trim()]
-                    : undefined,
-                interval: Number(health.interval),
-              },
-      }),
+    mutationFn: () => api("PUT", path, { ...ownSpec(spec), ...portsSpec(form) }),
     onSuccess: () => {
       setDirty(false);
       void qc.invalidateQueries({ queryKey: ["services"] });
       void qc.invalidateQueries({ queryKey: ["routing", path] });
     },
   });
-  const update = (i: number, p: Partial<Port>) =>
-    setPorts(ports.map((x, j) => (j === i ? { ...x, ...p } : x)));
   return (
     <Panel
-      title="Ports"
+      title="Network and ports"
       actions={
         <Button
           variant="primary"
@@ -145,178 +88,13 @@ function PortsPanel({ path, spec }: { path: string; spec: Spec }) {
       }
     >
       <div className={cn("flex flex-col", gap)}>
-        <p className="text-faint text-xs">
-          The ports the container listens on. HTTP ports get addresses and
-          custom domains; TCP and UDP ports are reached privately, or publicly
-          below. Saving rolls out a new revision.
-        </p>
-        {ports.length === 0 && (
-          <p className="text-muted text-xs">
-            No ports: the service is reached by nothing (a worker).
-          </p>
-        )}
-        {ports.map((p, i) => (
-          <div key={i} className="flex flex-wrap items-end gap-1.5">
-            <label className="flex flex-col gap-0.5">
-              <span className="text-faint text-xs">Name</span>
-              <Input
-                value={p.name}
-                onChange={(e) =>
-                  edit(() => update(i, { name: e.target.value.trim() }))
-                }
-                className="w-32 font-mono"
-                spellCheck={false}
-              />
-            </label>
-            <label className="flex flex-col gap-0.5">
-              <span className="text-faint text-xs">Container port</span>
-              <Input
-                value={String(p.container || "")}
-                inputMode="numeric"
-                onChange={(e) =>
-                  edit(() =>
-                    update(i, { container: Number(e.target.value) || 0 }),
-                  )
-                }
-                className="w-28 font-mono"
-              />
-            </label>
-            <label className="flex flex-col gap-0.5">
-              <span className="text-faint text-xs">Protocol</span>
-              <Select
-                value={p.protocol}
-                onChange={(v) =>
-                  edit(() =>
-                    update(i, {
-                      protocol: v as Port["protocol"],
-                    }),
-                  )
-                }
-              >
-                <option value="http">HTTP</option>
-                <option value="tcp">TCP</option>
-                <option value="udp">UDP</option>
-              </Select>
-            </label>
-            <IconButton
-              label="Remove port"
-              onClick={() =>
-                edit(() => setPorts(ports.filter((_, j) => j !== i)))
-              }
-            >
-              <Trash2 className="size-3.5" />
-            </IconButton>
-          </div>
-        ))}
-        <div>
-          <Button
-            variant="ghost"
-            onClick={() =>
-              edit(() =>
-                setPorts([
-                  ...ports,
-                  {
-                    name: `port${ports.length + 1}`,
-                    container: 0,
-                    protocol: "http",
-                  },
-                ]),
-              )
-            }
-          >
-            <Plus className="size-3.5" /> Add port
-          </Button>
-        </div>
-        <section className="flex flex-col gap-1.5">
-          <h3 className="text-xs font-medium">Health check</h3>
-          <p className="text-faint text-xs">
-            Tasks receive traffic only once healthy, and an unhealthy task is
-            replaced. Deployments wait for the new tasks to be healthy.
-          </p>
-          <div className="flex flex-wrap items-end gap-1.5">
-            <label className="flex flex-col gap-0.5">
-              <span className="text-faint text-xs">Type</span>
-              <Select
-                value={health.type}
-                onChange={(v) =>
-                  edit(() =>
-                    setHealth({
-                      ...health,
-                      type: v as typeof health.type,
-                    }),
-                  )
-                }
-              >
-                <option value="none">None</option>
-                <option value="http">HTTP request</option>
-                <option value="tcp">TCP connect</option>
-                <option value="cmd">Command</option>
-              </Select>
-            </label>
-            {health.type === "http" && (
-              <label className="flex flex-col gap-0.5">
-                <span className="text-faint text-xs">Path</span>
-                <Input
-                  value={health.path}
-                  onChange={(e) =>
-                    edit(() => setHealth({ ...health, path: e.target.value }))
-                  }
-                  className="w-48 font-mono"
-                  spellCheck={false}
-                />
-              </label>
-            )}
-            {(health.type === "http" || health.type === "tcp") && (
-              <label className="flex flex-col gap-0.5">
-                <span className="text-faint text-xs">Port</span>
-                <Select
-                  value={health.port}
-                  onChange={(v) =>
-                    edit(() => setHealth({ ...health, port: v }))
-                  }
-                >
-                  <option value="">first port</option>
-                  {ports.map((p) => (
-                    <option key={p.name} value={p.name}>
-                      {p.name}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-            )}
-            {health.type === "cmd" && (
-              <label className="flex min-w-48 flex-1 flex-col gap-0.5">
-                <span className="text-faint text-xs">Command (sh -c)</span>
-                <Input
-                  value={health.command}
-                  onChange={(e) =>
-                    edit(() =>
-                      setHealth({ ...health, command: e.target.value }),
-                    )
-                  }
-                  placeholder="pg_isready"
-                  className="font-mono"
-                  spellCheck={false}
-                />
-              </label>
-            )}
-            {health.type !== "none" && (
-              <label className="flex flex-col gap-0.5">
-                <span className="text-faint text-xs">Every (s)</span>
-                <Input
-                  value={health.interval}
-                  inputMode="numeric"
-                  onChange={(e) =>
-                    edit(() =>
-                      setHealth({ ...health, interval: e.target.value }),
-                    )
-                  }
-                  className="w-20"
-                />
-              </label>
-            )}
-          </div>
-        </section>
+        <PortsFields
+          value={form}
+          onChange={(v) => {
+            setDirty(true);
+            setForm(v);
+          }}
+        />
         {dirty && problem && <Alert tone="warn">{problem}</Alert>}
         {save.error && (
           <Alert>{errText(save.error, "Could not save the ports")}</Alert>
@@ -616,16 +394,44 @@ function PublicPort({
   );
 }
 
-export function NetworkingTab({ path, spec }: { path: string; spec: Spec }) {
+export function NetworkingTab({
+  path,
+  spec,
+  endpoints = [],
+}: {
+  path: string;
+  spec: Spec;
+  endpoints?: string[];
+}) {
   const httpPorts = (spec.ports ?? [])
     .filter((p) => (p.protocol ?? "http") === "http")
     .map((p, i) => p.name ?? (i === 0 ? "http" : String(p.container)));
   return (
     <div className={cn("flex flex-col", gap)}>
-      <AddressesPanel path={path} />
-      <DomainsPanel path={path} httpPorts={httpPorts} />
+      {spec.network === "host" ? (
+        <Panel title="Reached at">
+          {endpoints.length ? (
+            <ul className="flex flex-col gap-0.5">
+              {endpoints.map((e) => (
+                <li key={e} className="font-mono text-xs break-all">
+                  {e}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted text-xs">
+              Addresses appear once a task is running.
+            </p>
+          )}
+        </Panel>
+      ) : (
+        <>
+          <AddressesPanel path={path} />
+          <DomainsPanel path={path} httpPorts={httpPorts} />
+        </>
+      )}
       <PortsPanel
-        key={JSON.stringify([spec.ports, spec.health])}
+        key={JSON.stringify([spec.network, spec.ports, spec.health])}
         path={path}
         spec={spec}
       />

@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
@@ -34,6 +35,64 @@ type Store struct {
 	http *http.Client
 	log  *slog.Logger
 	in   chan sample
+
+	mu     sync.Mutex
+	latest map[string]latestSample // task ID -> newest container sample
+}
+
+type latestSample struct {
+	m  *agentv1.TaskMetrics
+	at time.Time
+}
+
+// latestFor is how long a task's last sample counts as current.
+const latestFor = 45 * time.Second
+
+// Latest is a task's current container usage, as its node last reported it.
+func (s *Store) Latest(taskID string) (*agentv1.TaskMetrics, bool) {
+	if s == nil {
+		return nil, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l, ok := s.latest[taskID]
+	if !ok || time.Since(l.at) > latestFor {
+		return nil, false
+	}
+	return l.m, true
+}
+
+// LatestAll is the current usage of every container that reported lately.
+func (s *Store) LatestAll() []*agentv1.TaskMetrics {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]*agentv1.TaskMetrics, 0, len(s.latest))
+	for _, l := range s.latest {
+		if time.Since(l.at) <= latestFor {
+			out = append(out, l.m)
+		}
+	}
+	return out
+}
+
+func (s *Store) keep(ms []*agentv1.TaskMetrics) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now()
+	if s.latest == nil {
+		s.latest = map[string]latestSample{}
+	}
+	for _, m := range ms {
+		s.latest[m.GetTaskId()] = latestSample{m, now}
+	}
+	for id, l := range s.latest {
+		if now.Sub(l.at) > latestFor {
+			delete(s.latest, id)
+		}
+	}
 }
 
 // New returns a store writing to VictoriaMetrics at baseURL ("" disables it).
@@ -43,6 +102,7 @@ func New(baseURL string, log *slog.Logger) *Store {
 
 // Add queues samples from a node's heartbeat; it never blocks.
 func (s *Store) Add(node string, ms []*agentv1.TaskMetrics) {
+	s.keep(ms)
 	if s.url == "" {
 		return
 	}

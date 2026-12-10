@@ -80,11 +80,12 @@ type Manager struct {
 	mu     sync.Mutex
 	health map[string]*Health
 	state  map[string]string // node ID -> container state
+	ports  map[string]bool   // nodes running the port proxy
 }
 
 func New(st *store.Store, gw *agentgw.Gateway, ms *metrics.Store, names metrics.ServiceNames, cfg Config, log *slog.Logger) *Manager {
 	return &Manager{st: st, gw: gw, metrics: ms, names: names, cfg: cfg, log: log, http: &http.Client{Timeout: 3 * time.Second},
-		health: map[string]*Health{}, state: map[string]string{}}
+		health: map[string]*Health{}, state: map[string]string{}, ports: map[string]bool{}}
 }
 
 func (m *Manager) isEdge(nodeID string) bool {
@@ -127,23 +128,28 @@ func (m *Manager) Spec(nodeName, meshIP string) *agentv1.TaskSpec {
 			fmt.Sprintf("--providers.http.headers.%s=%s", m.cfg.TokenHeader, m.cfg.TraefikToken),
 			"--accesslog=true",
 			"--accesslog.format=json",
-		}, traefik.Entrypoints(m.entrypoints())...), m.settings()),
+		}, traefik.Entrypoints(m.cfg.DatabaseEntrypoints)...), m.settings()),
 		NetworkMode: "host",
 		System:      true,
 	}
 }
 
-func (m *Manager) entrypoints() map[string]string {
-	out := map[string]string{}
-	for k, v := range m.cfg.DatabaseEntrypoints {
-		out[k] = v
+// PortsSpec is the node's Traefik for users' public ports (nil: none open).
+func (m *Manager) PortsSpec(nodeName string) *agentv1.TaskSpec {
+	if m.cfg.ServiceEntrypoints == nil {
+		return nil
 	}
-	if m.cfg.ServiceEntrypoints != nil {
-		for k, v := range m.cfg.ServiceEntrypoints() {
-			out[k] = v
-		}
+	eps := m.cfg.ServiceEntrypoints()
+	if len(eps) == 0 {
+		return nil
 	}
-	return out
+	return &agentv1.TaskSpec{
+		TaskId: traefik.EdgePortsTaskID, Name: "syncloud-edge-ports", Image: m.cfg.Image,
+		Command: traefik.PortsCommand(eps, m.cfg.ControllerURL()+"/internal/traefik/config?ports=1&edge="+nodeName,
+			m.cfg.TokenHeader, m.cfg.TraefikToken, m.settings()),
+		NetworkMode: "host",
+		System:      true,
+	}
 }
 
 func (m *Manager) settings() traefik.Settings {
@@ -180,6 +186,11 @@ func (m *Manager) Hooks() agentgw.Hooks {
 			has := false
 			for _, t := range c.Hello.GetTasks() {
 				has = has || t.GetTaskId() == TaskID
+				if t.GetTaskId() == traefik.EdgePortsTaskID {
+					m.mu.Lock()
+					m.ports[c.Node.ID] = true
+					m.mu.Unlock()
+				}
 			}
 			switch {
 			case m.isEdge(c.Node.ID):
@@ -208,12 +219,36 @@ func (m *Manager) apply(ctx context.Context, nodeID, name string) {
 	if ip == "" {
 		return // not on the private network yet
 	}
-	_ = m.gw.Send(nodeID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_RunTask{RunTask: &agentv1.RunTask{Spec: m.Spec(name, ip)}}})
+	m.run(nodeID, m.Spec(name, ip))
+	if s := m.PortsSpec(name); s != nil {
+		m.mu.Lock()
+		m.ports[nodeID] = true
+		m.mu.Unlock()
+		m.run(nodeID, s)
+		return
+	}
+	m.mu.Lock()
+	had := m.ports[nodeID]
+	delete(m.ports, nodeID)
+	m.mu.Unlock()
+	if had {
+		m.remove(nodeID, traefik.EdgePortsTaskID)
+	}
+}
+
+func (m *Manager) run(nodeID string, s *agentv1.TaskSpec) {
+	_ = m.gw.Send(nodeID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_RunTask{RunTask: &agentv1.RunTask{Spec: s}}})
+}
+
+func (m *Manager) remove(nodeID, taskID string) {
+	_ = m.gw.Send(nodeID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_StopTask{StopTask: &agentv1.StopTask{TaskId: taskID, TimeoutSeconds: 10, Remove: true}}})
 }
 
 func (m *Manager) stop(nodeID string) {
-	_ = m.gw.Send(nodeID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_StopTask{StopTask: &agentv1.StopTask{TaskId: TaskID, TimeoutSeconds: 10, Remove: true}}})
+	m.remove(nodeID, TaskID)
+	m.remove(nodeID, traefik.EdgePortsTaskID)
 	m.mu.Lock()
+	delete(m.ports, nodeID)
 	delete(m.health, nodeID)
 	delete(m.state, nodeID)
 	m.mu.Unlock()

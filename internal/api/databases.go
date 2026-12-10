@@ -359,6 +359,17 @@ func (s *Server) handleDatabaseMetrics(w http.ResponseWriter, r *http.Request) {
 		s.metricsErr(w, err)
 		return
 	}
+	names := map[string]string{}
+	for _, x := range s.databases.View(r.Context(), d).Members {
+		names[x.ID] = x.Name
+	}
+	for _, chart := range []string{"containerCpu", "containerMemory"} {
+		for i, series := range res.Charts[chart] {
+			if n := names[series.Key]; n != "" {
+				res.Charts[chart][i].Key = n
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, res)
 }
 

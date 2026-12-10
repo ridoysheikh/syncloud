@@ -90,7 +90,7 @@ var listOps = map[string]bool{
 	"health:ListServiceHealth": true, "health:ListIncidents": true, "logs:QueryLogs": true, "logs:TailLogs": true,
 	"traffic:GetTraffic": true, "traffic:GetTrafficMap": true, "project:ListProjects": true, "project:CreateProject": true,
 	"registry:ListRepositories": true, "registry:GetRegistryUsage": true, "quota:ListQuotas": true, "usage:GetUsage": true,
-	"usage:ExportUsage": true, "network:CheckReachability": true, "database:ListAllDatabases": true,
+	"usage:ExportUsage": true, "usage:GetProjectUsage": true, "network:CheckReachability": true, "database:ListAllDatabases": true,
 	// The handler checks the exact resource (standalone or in a project).
 	"database:CreateDatabase": true,
 	"domain:ListDomains":      true, "dns:ListDnsProviders": true, "certificate:ListCertificateAuthorities": true,

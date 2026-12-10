@@ -7,6 +7,8 @@ export interface Port {
   name?: string;
   container: number;
   protocol?: "http" | "tcp" | "udp";
+  /** Host network only: the port is the range container–end. */
+  end?: number;
 }
 
 /**
@@ -17,6 +19,8 @@ export type ResourceMode = "shared" | "reserved";
 
 export interface Spec {
   image: string;
+  /** "host": reached on the node's IP, with no load balancer. */
+  network?: "" | "host";
   /** The digest the image's tag pointed to for this revision (set by the platform). */
   imageDigest?: string;
   entrypoint?: string[];

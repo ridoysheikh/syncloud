@@ -1065,5 +1065,37 @@ func (a *app) usageCmd() *cobra.Command {
 	cmd.Flags().StringVar(&to, "to", "", "YYYY-MM-DD")
 	cmd.Flags().StringVar(&month, "month", "", "YYYY-MM (the monthly report)")
 	cmd.Flags().StringVar(&export, "export", "", "write CSV to a file (- for stdout)")
+	cmd.AddCommand(&cobra.Command{
+		Use: "live", Short: "What each service and database uses right now (tasks, CPU cores, memory, requests)", Args: cobra.NoArgs,
+		Annotations: op("getProjectUsage"),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			c, err := a.client()
+			if err != nil {
+				return err
+			}
+			var out struct {
+				Items []struct {
+					Kind        string  `json:"kind"`
+					Project     string  `json:"project"`
+					Environment string  `json:"environment"`
+					Name        string  `json:"name"`
+					Tasks       int     `json:"tasks"`
+					Desired     int     `json:"desired"`
+					CPU         float64 `json:"cpu"`
+					MemoryBytes uint64  `json:"memoryBytes"`
+					RPS         float64 `json:"rps"`
+				} `json:"items"`
+			}
+			if err := c.Do(ctx(cmd), "GET", "/api/v1/usage/projects", nil, &out); err != nil {
+				return err
+			}
+			rows := [][]string{}
+			for _, u := range out.Items {
+				rows = append(rows, []string{u.Project + "/" + u.Environment + "/" + u.Name, u.Kind, fmt.Sprintf("%d/%d", u.Tasks, u.Desired),
+					fmt.Sprintf("%.2f", u.CPU), fmt.Sprintf("%d", u.MemoryBytes>>20), fmt.Sprintf("%.1f", u.RPS)})
+			}
+			return a.printer().table(out.Items, []string{"SCOPE", "KIND", "TASKS", "CPU", "MEMORY MIB", "REQ/S"}, rows)
+		},
+	})
 	return cmd
 }

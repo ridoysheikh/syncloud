@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
 	"github.com/ridoysheikh/syncloud/internal/store"
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
@@ -158,6 +159,11 @@ func (m *Manager) View(ctx context.Context, d store.Database) View {
 			if l != nil && l.Error != "" && x.Error == "" {
 				x.Error = l.Error
 			}
+		}
+		// PostgreSQL reports no memory or CPU of its own: use what its
+		// container uses. (Valkey's INFO gives the data's own size.)
+		if c, ok := m.containerUsage(mb.ID); ok && d.Engine == EnginePostgres && mb.State == store.TaskRunning {
+			x.Memory, x.CPU = int64(c.GetMemoryBytes()), c.GetCpuPercent()
 		}
 		v.Members = append(v.Members, x)
 	}
@@ -358,4 +364,11 @@ func (m *Manager) Tasks(ctx context.Context) []workload.TaskView {
 		}
 	}
 	return out
+}
+
+func (m *Manager) containerUsage(taskID string) (*agentv1.TaskMetrics, bool) {
+	if m.Containers == nil {
+		return nil, false
+	}
+	return m.Containers(taskID)
 }

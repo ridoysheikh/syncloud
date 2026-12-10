@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -49,6 +51,35 @@ function certSummary(certs: Certificate[]) {
   return { total: live.length, soon, waiting, bad };
 }
 
+/** The domain SynCloud itself answers on (dashboard, registry, generated addresses). */
+function PlatformDomain() {
+  const { data } = useQuery({
+    queryKey: ["settings", "domain"],
+    queryFn: () => api<{ baseDomain: string }>("GET", "/settings/domain"),
+    retry: false,
+  });
+  if (!data) return null;
+  return (
+    <Panel
+      title="Platform domain"
+      actions={
+        <Link to={"/settings/domains" as string}>
+          <Button>Change</Button>
+        </Link>
+      }
+    >
+      <p className="text-muted text-xs">
+        <span className="text-fg font-mono break-all">
+          {data.baseDomain || "not set"}
+        </span>{" "}
+        serves the dashboard, the registry and services' generated addresses.
+        Your own domains are listed below: open one for its DNS records, names
+        in use and certificates.
+      </p>
+    </Panel>
+  );
+}
+
 export function DomainsPage() {
   const { data: domains = [], isLoading } = useDomains();
   const { data: certs = [] } = useCertificates();
@@ -82,6 +113,15 @@ export function DomainsPage() {
                 <Cloud className="size-3.5" /> DNS providers
               </Button>
             </Link>
+            <Link to={"/domains/challenge-server" as string}>
+              <Button variant="ghost">Challenge server</Button>
+            </Link>
+            <Link to={"/domains/authorities" as string}>
+              <Button variant="ghost">Authorities</Button>
+            </Link>
+            <Link to={"/domains/lookup" as string}>
+              <Button variant="ghost">DNS lookup</Button>
+            </Link>
             <Link to={"/domains/new" as string}>
               <Button variant="primary">
                 <Plus className="size-3.5" /> Add domain
@@ -90,6 +130,7 @@ export function DomainsPage() {
           </>
         }
       />
+      <PlatformDomain />
       <div className={cn("grid grid-cols-2 lg:grid-cols-4", gap)}>
         <StatTile
           label="Domains"

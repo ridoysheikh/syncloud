@@ -12812,6 +12812,80 @@
         }
       }
     },
+    "/api/v1/usage/projects": {
+      "get": {
+        "operationId": "getProjectUsage",
+        "tags": [
+          "usage"
+        ],
+        "summary": "What every service and database is using right now: tasks, CPU cores, memory and requests",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "traffic": {
+                      "type": "boolean",
+                      "description": "false when request metrics are not available"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "project": {
+                            "type": "string"
+                          },
+                          "environment": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "tasks": {
+                            "type": "integer"
+                          },
+                          "desired": {
+                            "type": "integer"
+                          },
+                          "cpu": {
+                            "type": "number"
+                          },
+                          "memoryBytes": {
+                            "type": "integer"
+                          },
+                          "rps": {
+                            "type": "number"
+                          },
+                          "errors5xx": {
+                            "type": "number"
+                          },
+                          "p95Ms": {
+                            "type": "number"
+                          },
+                          "bytesOut": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/usage/export": {
       "get": {
         "operationId": "exportUsage",
@@ -17836,6 +17910,83 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/domains/{zone}/names": {
+      "get": {
+        "operationId": "listDomainNames",
+        "tags": [
+          "domains"
+        ],
+        "summary": "Every hostname under the domain that a service, database or the platform answers, with the addresses its DNS record must point to",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "shared": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "host": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "project": {
+                            "type": "string"
+                          },
+                          "environment": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "redirectTo": {
+                            "type": "string"
+                          },
+                          "targets": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           }
         }

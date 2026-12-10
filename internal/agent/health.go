@@ -143,6 +143,9 @@ func (r *Runner) probeLoop(ctx context.Context, taskID, containerID string, hc *
 		if n, ok := c.NetworkSettings.Networks[TaskNetwork]; ok && n.IPAddress != "" {
 			ip = n.IPAddress
 		}
+		if _, host := c.NetworkSettings.Networks["host"]; host {
+			ip = "127.0.0.1" // host network: the app listens on the node
+		}
 		pctx, cancel := context.WithTimeout(ctx, timeout)
 		t0 := time.Now()
 		detail, err := check(pctx, r.docker, hc, ip, containerID)

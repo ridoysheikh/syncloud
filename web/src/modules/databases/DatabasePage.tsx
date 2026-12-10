@@ -21,7 +21,14 @@ import { StatTile } from "@/ui/StatTile";
 import { DataTable, type Column } from "@/ui/DataTable";
 import { RangePicker, refetchFor, type Range } from "@/ui/RangePicker";
 import { Tabs } from "@/ui/Tabs";
-import { Alert, Button, Field, IconButton, Input, StatusBadge } from "@/ui/controls";
+import {
+  Alert,
+  Button,
+  Field,
+  IconButton,
+  Input,
+  StatusBadge,
+} from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
 import { NodeLink } from "@/entities/nodes";
 import { TaskState } from "@/entities/tasks";
@@ -74,10 +81,11 @@ const valkeyTabs: Tab[] = [
   "logs",
   "settings",
 ];
-// Metrics and autoscaling for PostgreSQL come with Phase 13d.
+// Autoscaling for PostgreSQL comes with Phase 13d.
 const postgresTabs: Tab[] = [
   "overview",
   "connectivity",
+  "metrics",
   "databases",
   "roles",
   "explorer",
@@ -191,7 +199,7 @@ export function DatabasePage() {
       <ErrorBoundary resetKey={tab}>
         {tab === "overview" && <Overview d={d} path={path} />}
         {tab === "connectivity" && <Connectivity d={d} path={path} />}
-        {tab === "metrics" && !pg && <Metrics path={path} />}
+        {tab === "metrics" && <Metrics path={path} pg={pg} />}
         {tab === "databases" && pg && (
           <PgDatabases
             path={path}
@@ -302,7 +310,19 @@ function PgOverview({ d, path }: { d: Database; path: string }) {
   const maxLag = Math.max(0, ...data.map((m) => m.lagBytes));
   return (
     <>
-      <div className={cn("grid grid-cols-2 sm:grid-cols-4", gap)}>
+      <div
+        className={cn("grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6", gap)}
+      >
+        <StatTile
+          label="Leader memory"
+          value={leader?.usedMemoryBytes ? bytes(leader.usedMemoryBytes) : "—"}
+          hint={`of ${d.state.memoryMiB} MiB`}
+        />
+        <StatTile
+          label="Leader CPU"
+          value={leader ? `${leader.cpuPercent.toFixed(1)}%` : "—"}
+          hint={`${d.spec.cpu} CPU`}
+        />
         <StatTile
           label="Leader"
           value={leader ? leader.name : "—"}
@@ -551,7 +571,8 @@ function Connectivity({ d, path }: { d: Database; path: string }) {
         .join("\n"),
       requireTls: !!d.network.public.requireTls,
       // Phase 26: the public ports, automatic or chosen.
-      portMode: (d.public.portMode === "chosen" || d.public.readPortMode === "chosen"
+      portMode: (d.public.portMode === "chosen" ||
+      d.public.readPortMode === "chosen"
         ? "chosen"
         : "auto") as "auto" | "chosen",
       port: String(d.public.port || ""),
@@ -687,7 +708,11 @@ function PublicPortsField({
   mode: "auto" | "chosen";
   port: string;
   readPort: string;
-  onChange: (p: { portMode?: "auto" | "chosen"; port?: string; readPort?: string }) => void;
+  onChange: (p: {
+    portMode?: "auto" | "chosen";
+    port?: string;
+    readPort?: string;
+  }) => void;
 }) {
   const digits = (v: string) => v.replace(/\D/g, "");
   return (
@@ -765,21 +790,24 @@ function Members({ d }: { d: Database }) {
       header: "State",
       cell: (m) => <TaskState state={m.state} compact />,
     },
-    // Live stats come from the Valkey probe; PostgreSQL metrics are Phase 13d.
+    {
+      header: "Memory",
+      cell: (m) =>
+        m.kind === "data" && m.usedMemoryBytes ? bytes(m.usedMemoryBytes) : "—",
+    },
+    {
+      header: "CPU",
+      cell: (m) =>
+        m.kind === "data" && m.state === "running"
+          ? `${m.cpuPercent.toFixed(1)}%`
+          : "—",
+    },
+    // Operations and clients come from the Valkey probe.
     ...(d.engine === "valkey"
       ? ([
           {
-            header: "Memory",
-            cell: (m) => (m.kind === "data" ? bytes(m.usedMemoryBytes) : "—"),
-          },
-          {
             header: "Ops/s",
             cell: (m) => (m.kind === "data" ? fmtOps(m.opsPerSec) : "—"),
-          },
-          {
-            header: "CPU",
-            cell: (m) =>
-              m.kind === "data" ? `${m.cpuPercent.toFixed(1)}%` : "—",
           },
           {
             header: "Clients",
@@ -844,7 +872,7 @@ interface History {
 const fmtPct = (v: number) => `${+v.toFixed(v < 10 ? 1 : 0)}%`;
 const fmtRate = (v: number) => `${formatBytes(v)}/s`;
 
-function Metrics({ path }: { path: string }) {
+function Metrics({ path, pg }: { path: string; pg: boolean }) {
   const [range, setRange] = useState<Range>("1h");
   const { data, error } = useQuery({
     queryKey: ["db-metrics", path, range],
@@ -896,27 +924,43 @@ function Metrics({ path }: { path: string }) {
         <div
           className={cn("grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3", gap)}
         >
-          {chart("Operations per second", lines("ops"), (v) => fmtOps(v))}
-          {chart("Memory used", lines("memory"), formatBytes, {
-            markLine: limit
-              ? { value: limit, label: `maxmemory ${formatBytes(limit)}` }
-              : undefined,
-          })}
-          {chart("Keys", lines("keys"), (v) => Math.round(v).toLocaleString(), {
-            integer: true,
-          })}
-          {chart("Clients", lines("clients"), (v) => `${Math.round(v)}`, {
-            integer: true,
-          })}
-          {chart("Hit rate", lines("hitRate"), fmtPct, { max: 100 })}
-          {chart(
-            "Evicted and expired keys",
-            lines("evictions"),
-            (v) => `${v.toFixed(1)}/s`,
+          {pg &&
+            chart(
+              "Memory used by each member",
+              lines("containerMemory"),
+              formatBytes,
+            )}
+          {pg && chart("CPU (% of one core)", lines("containerCpu"), fmtPct)}
+          {!pg && (
+            <>
+              {chart("Operations per second", lines("ops"), (v) => fmtOps(v))}
+              {chart("Memory used", lines("memory"), formatBytes, {
+                markLine: limit
+                  ? { value: limit, label: `maxmemory ${formatBytes(limit)}` }
+                  : undefined,
+              })}
+              {chart(
+                "Keys",
+                lines("keys"),
+                (v) => Math.round(v).toLocaleString(),
+                {
+                  integer: true,
+                },
+              )}
+              {chart("Clients", lines("clients"), (v) => `${Math.round(v)}`, {
+                integer: true,
+              })}
+              {chart("Hit rate", lines("hitRate"), fmtPct, { max: 100 })}
+              {chart(
+                "Evicted and expired keys",
+                lines("evictions"),
+                (v) => `${v.toFixed(1)}/s`,
+              )}
+              {chart("Replication lag", lines("lag"), formatBytes)}
+              {chart("CPU (% of one core)", lines("cpu"), fmtPct)}
+              {chart("Network", lines("network"), fmtRate)}
+            </>
           )}
-          {chart("Replication lag", lines("lag"), formatBytes)}
-          {chart("CPU (% of one core)", lines("cpu"), fmtPct)}
-          {chart("Network", lines("network"), fmtRate)}
         </div>
       )}
     </Panel>
