@@ -2,6 +2,26 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org): from 1.0, breaking changes come only in a new major version. Releases before 1.0 could break things in a minor version, and each entry says how to upgrade.
 
+## [1.3.1] - 2026-12-11
+
+### Upgrading
+
+- Upgrade the controller **and the agents**: ports on a server's own IP need the new agent's firewall rule.
+
+### Added
+
+- **One port list.** A service's ports are edited in one place: name, type, container port and how it's reached (URL, load balancer IP, server IP or private), each with its settings. The project's **Load Balancer** tab edits the same list for every service.
+- **Server IP per port.** One TCP or UDP port, or a range, can be opened on the server's IP while the service's other ports keep their URLs and load balancer ports.
+- **HTTP ports on the load balancer's IP**, with or without a URL.
+- **Database figures**: PostgreSQL connections, queries, transactions, size and cache hits, and CPU and network for every database, with history.
+- **Project figures**: network, disk, database connections and queries on project pages, project cards and the usage table.
+
+### Fixed
+
+- PostgreSQL databases showed 0 memory, operations and clients in the database list.
+- `synctl services apply -f` dropped spec fields it didn't know, such as `network` and port ranges.
+- A metrics error printed the whole query.
+
 ## [1.3.0] - 2026-12-11
 
 ### Upgrading
