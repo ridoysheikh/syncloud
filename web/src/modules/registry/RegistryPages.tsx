@@ -20,6 +20,7 @@ import { bytes, since } from "@/lib/nodes";
 import { PageHeader } from "@/ui/PageHeader";
 import { Panel } from "@/ui/Panel";
 import { StatTile } from "@/ui/StatTile";
+import { CopyBox } from "@/ui/CopyBox";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import {
@@ -43,7 +44,7 @@ import {
   type Image,
   type ImageGroup,
 } from "./images";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { Tabs } from "@/ui/Tabs";
 import { Dialog } from "@/ui/Dialog";
 import { Segmented } from "@/ui/choice";
@@ -134,7 +135,7 @@ function ActivityPanel({ repo }: { repo?: string }) {
   );
   if (error) return null;
   return (
-    <Panel title={repo ? `Activity: ${repo}` : "Recent activity"} flush>
+    <Panel title={repo ? `Activity: ${repo}` : "Recent activity"}>
       <DataTable
         {...table}
         rows={data}
@@ -170,7 +171,7 @@ function ActivityPanel({ repo }: { repo?: string }) {
             header: "By",
             className: "w-full",
             cell: (e) => (
-              <span className="text-muted" title={e.userAgent}>
+              <span title={e.userAgent}>
                 {e.actor || "—"}
                 {e.addr && <span className="text-faint"> · {e.addr}</span>}
               </span>
@@ -212,13 +213,7 @@ function PushCommands() {
           </div>
         )}
         {lines.map((l) => (
-          <div
-            key={l}
-            className="bg-bg border-line flex items-center justify-between rounded-sm border px-2 py-1 font-mono"
-          >
-            <span className="truncate">{l}</span>
-            <CopyText text={l} />
-          </div>
+          <CopyBox key={l} value={l} />
         ))}
         <p className="text-muted mt-1">
           The password is the access key's secret, or use any user name with a
@@ -248,7 +243,7 @@ export function RegistryDashboard() {
     .at(-1);
   const images = usage?.repositories.reduce((n, r) => n + r.images, 0);
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Registry"]} title="Registry" />
       {error && (
         <Alert tone="warn">
@@ -288,7 +283,7 @@ export function RegistryDashboard() {
         <StatTile label="Last push" value={lastPush ? since(lastPush) : "—"} />
       </div>
       <UsagePanel />
-      <div className={cn("grid grid-cols-1 xl:grid-cols-2", gap)}>
+      <div className={cn("grid grid-cols-1 xl:grid-cols-2", stack)}>
         <PushCommands />
         <ActivityPanel />
       </div>
@@ -419,7 +414,6 @@ function Cleanup() {
   return (
     <Panel
       title="Cleanup"
-      flush
       actions={
         <>
         <Button onClick={() => setDefaultOpen(true)}>Default policy</Button>
@@ -448,7 +442,7 @@ function Cleanup() {
       >
         {defaultOpen && <LifecyclePanel repo={DEFAULT_POLICY} />}
       </Dialog>
-      <p className="text-muted px-3 py-2 text-xs">
+      <p className="text-muted py-2 text-xs">
         Every {data?.everyHours ?? 24} hours: lifecycle policies delete expired
         images, then garbage collection frees their layers and untagged images.
         Only repositories with a lifecycle policy (their own, or the default)
@@ -456,7 +450,7 @@ function Cleanup() {
         image, and why anything was kept or could not be deleted.
       </p>
       {start.error && (
-        <div className="px-3 pb-2">
+        <div className="pb-2">
           <Alert>
             {start.error instanceof ApiError
               ? start.error.message
@@ -776,7 +770,7 @@ export function RepositoriesPage() {
   };
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={[
           "Registry",
@@ -840,10 +834,10 @@ export function RepositoriesPage() {
           onDelete={(r) => void removeRepo(r)}
         />
       ) : (
-      <div className={cn("flex min-w-0 flex-col", gap)}>
+      <div className={cn("flex min-w-0 flex-col", stack)}>
           {current && (
             <>
-              <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+              <div className={cn("grid grid-cols-2 md:grid-cols-4", gap)}>
                 <StatTile label="Images" value={cur?.images ?? groups.filter((g) => !g.cache).length} hint={`${images.data?.length ?? 0} tags`} />
                 <StatTile label="Size" value={cur ? bytes(cur.bytes) : "…"} hint="layers counted once" />
                 <StatTile label="Only here" value={cur ? bytes(cur.uniqueBytes) : "…"} hint={cur ? `${bytes(cur.sharedBytes)} shared` : undefined} />
@@ -872,7 +866,6 @@ export function RepositoriesPage() {
             ) : (
               <Panel
                 title={current || "Images"}
-                flush
                 actions={
                   <>
                     <Segmented<Filter>
@@ -889,7 +882,7 @@ export function RepositoriesPage() {
                   </>
                 }
               >
-                <div className="border-line flex items-center gap-2 border-b p-1.5 md:px-3">
+                <div className="flex items-center gap-2 py-2">
                   <div className="relative w-full max-w-xs">
                     <Search className="text-faint pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
                     <Input
@@ -904,12 +897,12 @@ export function RepositoriesPage() {
                   </span>
                 </div>
                 {notice && (
-                  <div className="p-1.5 md:px-3">
+                  <div className="pb-2">
                     <Alert tone="info">{notice}</Alert>
                   </div>
                 )}
                 {images.error && (
-                  <div className="p-1.5 md:px-3">
+                  <div className="pb-2">
                     <Alert>
                       {images.error instanceof ApiError
                         ? images.error.message

@@ -11,7 +11,7 @@ import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, IconButton, Input, StatusBadge } from "@/ui/controls";
 import { ChipSelect, ChoiceField, Segmented } from "@/ui/choice";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { Select } from "@/ui/select";
 import { PickList, PickOne, type PickOption } from "@/ui/PickList";
@@ -101,7 +101,7 @@ export function SecurityGroupsPage() {
   const groups = data?.items ?? [];
   const nodeErrors = Object.entries(data?.nodeErrors ?? {});
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Network"]}
         title="Security groups"
@@ -124,7 +124,7 @@ export function SecurityGroupsPage() {
         </Alert>
       ))}
       {del.error && <Alert>{del.error instanceof ApiError ? del.error.message : "Could not delete"}</Alert>}
-      <Panel title="Groups" flush>
+      <Panel title="Groups">
         <DataTable
           rows={groups}
           rowKey={(g) => g.id}
@@ -287,7 +287,7 @@ export function ReachabilityPanel({ to: fixedTo }: { to?: string }) {
         </div>
       )}
       {v && (
-        <div className={cn("mt-2 flex items-start gap-2 rounded-sm border p-2 text-xs", v.verdict.allowed ? "border-ok/20" : "border-bad/20")}>
+        <div className={cn("mt-3 flex items-start gap-2 border-l-2 pl-2.5 text-xs", v.verdict.allowed ? "border-ok" : "border-bad")}>
           {v.verdict.allowed ? <ShieldCheck className="text-ok mt-0.5 size-4 shrink-0" /> : <ShieldX className="text-bad mt-0.5 size-4 shrink-0" />}
           <div className="flex flex-col gap-0.5">
             <span>
@@ -352,7 +352,10 @@ function RulesEditor({ title, dir, rules, onChange, suggestions }: { title: stri
           <span className="text-faint text-xs">{dir === "in" ? "Nothing may connect to the members." : "The members may not open any connection."}</span>
         )}
         {rules.map((r, i) => (
-          <div key={i} className="grid grid-cols-1 items-start gap-1.5 md:grid-cols-[5.5rem_11rem_minmax(0,2fr)_minmax(0,1fr)_auto]">
+          <div
+            key={i}
+            className="border-line grid grid-cols-1 items-start gap-1.5 border-b pb-3 md:grid-cols-[5.5rem_11rem_minmax(0,2fr)_minmax(0,1fr)_auto] md:border-b-0 md:pb-0"
+          >
             <Select value={r.protocol} onChange={(v) => set(i, { protocol: v as SGRule["protocol"], ports: "" })} size="sm">
               <option value="tcp">TCP</option>
               <option value="udp">UDP</option>
@@ -486,7 +489,7 @@ export function SecurityGroupPage() {
 
   if (!isNew && all && !existing) {
     return (
-      <div className={cn("flex flex-col", gap)}>
+      <div className={cn("flex flex-col", stack)}>
         <PageHeader crumbs={["Network", "Security groups"]} title="Group not found" />
       </div>
     );
@@ -497,7 +500,7 @@ export function SecurityGroupPage() {
         e.preventDefault();
         save.mutate();
       }}
-      className={cn("flex flex-col", gap)}
+      className={cn("flex flex-col", stack)}
     >
       <PageHeader
         crumbs={["Network", "Security groups"]}
@@ -529,7 +532,7 @@ export function SecurityGroupPage() {
             <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Postgres" />
           </Field>
         </div>
-        <div className="mt-2">
+        <div className="mt-4">
           <ChoiceField
             label="Attached services"
             hint={
@@ -559,7 +562,7 @@ export function SecurityGroupPage() {
         ) : preview.changes.length === 0 ? (
           <span className="text-muted text-xs">No service's effective rules change.</span>
         ) : (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-3">
             {preview.changes.map((c) => (
               <div key={c.service} className="flex flex-col gap-0.5">
                 <span className="text-xs">
@@ -602,10 +605,9 @@ export function ServiceSecurityPanel({ path, project, env, name }: { path: strin
   });
   if (error) return <Alert tone="warn">{error instanceof ApiError ? error.message : "Unavailable"}</Alert>;
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <Panel
         title="Security groups"
-        flush
         actions={
           <Link to={"/network/security-groups" as string} className="text-muted hover:text-fg text-xs">
             All groups
@@ -671,7 +673,6 @@ export function DropLogPanel() {
   return (
     <Panel
       title="Drop log"
-      flush
       actions={
         <>
           <Segmented
@@ -706,7 +707,7 @@ export function DropLogPanel() {
     >
       {dialog}
       {error && (
-        <div className="p-3">
+        <div className="mb-1.5">
           <Alert tone="warn">{error instanceof ApiError ? error.message : "Unavailable"}</Alert>
         </div>
       )}

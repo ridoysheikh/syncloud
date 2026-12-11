@@ -11,12 +11,12 @@ import {
   type PgRole,
 } from "@/lib/pg";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { FormSection, FormSections, Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, IconButton, Input, Toggle } from "@/ui/controls";
 import { ChoiceCard } from "@/ui/choice";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { errText } from "./shared";
 import { Select } from "@/ui/select";
 
@@ -50,7 +50,6 @@ export function PgRoles({ path, name }: { path: string; name: string }) {
   return (
     <Panel
       title="Roles"
-      flush
       actions={
         <>
           <Toggle
@@ -74,7 +73,7 @@ export function PgRoles({ path, name }: { path: string; name: string }) {
       }
     >
       {roles.error && (
-        <div className="p-2">
+        <div className="pb-2">
           <Alert>{errText(roles.error)}</Alert>
         </div>
       )}
@@ -281,7 +280,7 @@ export function PgRolePage() {
       : "";
 
   return (
-    <div className={cn("mx-auto flex w-full max-w-4xl flex-col", gap)}>
+    <div className={cn("mx-auto flex w-full max-w-4xl flex-col", stack)}>
       <PageHeader
         crumbs={[
           <Link to={"/databases" as string} className="hover:text-fg">
@@ -324,46 +323,46 @@ export function PgRolePage() {
       )}
       {!(creating && shown) && (
         <form
-          className={cn("flex flex-col", gap)}
+          className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             save.mutate();
           }}
         >
-          <fieldset disabled={locked} className={cn("flex flex-col", gap)}>
-            <Panel title="Role">
-              <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-                <Field
-                  label="Name"
-                  hint={
-                    managed
-                      ? "The credentials' role keeps its name."
-                      : creating
-                        ? "Letters, digits and _ . $ -; not pg_…"
-                        : "Renaming keeps its password (SCRAM)."
-                  }
-                >
-                  <Input
-                    value={f.name}
-                    onChange={(e) => set("name", e.target.value)}
-                    disabled={managed}
-                    required
-                    autoFocus={creating}
-                    pattern="[A-Za-z_][A-Za-z0-9_.$\-]{0,62}"
-                    className="font-mono"
-                  />
-                </Field>
-                <Field label="Comment">
-                  <Input
-                    value={f.comment}
-                    onChange={(e) => set("comment", e.target.value)}
-                    placeholder="e.g. BI dashboards, read-only"
-                  />
-                </Field>
-              </div>
-            </Panel>
-            <Panel title="Sign-in">
-              <div className="flex flex-col gap-3 text-xs">
+          <fieldset disabled={locked} className="min-w-0">
+            <FormSections className="text-xs">
+              <FormSection title="Role">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field
+                    label="Name"
+                    hint={
+                      managed
+                        ? "The credentials' role keeps its name."
+                        : creating
+                          ? "Letters, digits and _ . $ -; not pg_…"
+                          : "Renaming keeps its password (SCRAM)."
+                    }
+                  >
+                    <Input
+                      value={f.name}
+                      onChange={(e) => set("name", e.target.value)}
+                      disabled={managed}
+                      required
+                      autoFocus={creating}
+                      pattern="[A-Za-z_][A-Za-z0-9_.$\-]{0,62}"
+                      className="font-mono"
+                    />
+                  </Field>
+                  <Field label="Comment">
+                    <Input
+                      value={f.comment}
+                      onChange={(e) => set("comment", e.target.value)}
+                      placeholder="e.g. BI dashboards, read-only"
+                    />
+                  </Field>
+                </div>
+              </FormSection>
+              <FormSection title="Sign-in">
                 {managed && (
                   <p className="text-muted">
                     The app role is the database's credentials: its password,
@@ -383,9 +382,7 @@ export function PgRolePage() {
                     <Field label="Password">
                       <Select
                         value={f.password}
-                        onChange={(v) =>
-                          set("password", v as PasswordMode)
-                        }
+                        onChange={(v) => set("password", v as PasswordMode)}
                         className="w-full"
                       >
                         {!creating && (
@@ -435,40 +432,38 @@ export function PgRolePage() {
                     </Field>
                   </div>
                 )}
-              </div>
-            </Panel>
-            <Panel title="Abilities">
-              <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-                <Toggle
-                  checked={f.createDb}
-                  onChange={(v) => set("createDb", v)}
-                  label="Create databases"
-                />
-                <Toggle
-                  checked={f.createRole}
-                  onChange={(v) => set("createRole", v)}
-                  label="Create and manage roles"
-                  hint="Only roles it creates, never superusers."
-                />
-                <Toggle
-                  checked={f.inherit}
-                  onChange={(v) => set("inherit", v)}
-                  label="Inherit privileges"
-                  hint="Uses its groups' rights without SET ROLE."
-                />
-              </div>
-              <p className="text-faint mt-2 text-xs">
-                Superuser, replication and RLS bypass stay with the platform, as
-                on hosted PostgreSQL.
-              </p>
-            </Panel>
-            <Panel title="Membership">
-              <div className="flex flex-col gap-1 text-xs">
-                <p className="text-muted mb-1">
+              </FormSection>
+              <FormSection title="Abilities">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <Toggle
+                    checked={f.createDb}
+                    onChange={(v) => set("createDb", v)}
+                    label="Create databases"
+                  />
+                  <Toggle
+                    checked={f.createRole}
+                    onChange={(v) => set("createRole", v)}
+                    label="Create and manage roles"
+                    hint="Only roles it creates, never superusers."
+                  />
+                  <Toggle
+                    checked={f.inherit}
+                    onChange={(v) => set("inherit", v)}
+                    label="Inherit privileges"
+                    hint="Uses its groups' rights without SET ROLE."
+                  />
+                </div>
+                <p className="text-faint">
+                  Superuser, replication and RLS bypass stay with the platform,
+                  as on hosted PostgreSQL.
+                </p>
+              </FormSection>
+              <FormSection title="Membership">
+                <p className="text-muted">
                   Roles this one belongs to. It gets their privileges (and with
                   admin, may grant them to others).
                 </p>
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 sm:gap-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 sm:gap-2">
                   {members.map(([r, help]) => {
                     const m = isMember(r);
                     return (
@@ -499,20 +494,16 @@ export function PgRolePage() {
                     );
                   })}
                 </div>
-              </div>
-            </Panel>
-            {creating && (
-              <Panel title="Access">
-                <div className="flex flex-col gap-2 text-xs">
+              </FormSection>
+              {creating && (
+                <FormSection title="Access">
                   <Field
                     label={`On ${name.replace(/-/g, "_")}`}
                     hint="Every schema, every table and sequence, now and later. Fine-grained grants are on each object's Privileges tab."
                   >
                     <Select
                       value={f.access}
-                      onChange={(v) =>
-                        set("access", v as RoleForm["access"])
-                      }
+                      onChange={(v) => set("access", v as RoleForm["access"])}
                       size="sm"
                       className="max-w-60"
                     >
@@ -521,13 +512,13 @@ export function PgRolePage() {
                       <option value="write">Read and write</option>
                     </Select>
                   </Field>
-                </div>
-              </Panel>
-            )}
+                </FormSection>
+              )}
+            </FormSections>
           </fieldset>
           {save.error && <Alert>{errText(save.error)}</Alert>}
           {!locked && (
-            <div className="flex items-center gap-2">
+            <div className="border-line-strong flex items-center gap-2 border-t pt-3">
               <Button type="submit" variant="primary" disabled={save.isPending}>
                 {creating ? "Create role" : "Save"}
               </Button>
@@ -541,19 +532,23 @@ export function PgRolePage() {
         </form>
       )}
       {!creating && current && !locked && (
-        <DatabaseAccess
-          path={path}
-          role={current.name}
-          dbs={(dbs.data ?? []).filter((d) => !d.protected).map((d) => d.name)}
-        />
-      )}
-      {!creating && current && !locked && !managed && (
-        <DropRole
-          path={path}
-          name={name}
-          role={current}
-          roles={roles.data ?? []}
-        />
+        <FormSections className="border-line-strong border-t pt-5 text-xs">
+          <DatabaseAccess
+            path={path}
+            role={current.name}
+            dbs={(dbs.data ?? [])
+              .filter((d) => !d.protected)
+              .map((d) => d.name)}
+          />
+          {!managed && (
+            <DropRole
+              path={path}
+              name={name}
+              role={current}
+              roles={roles.data ?? []}
+            />
+          )}
+        </FormSections>
       )}
     </div>
   );
@@ -563,7 +558,7 @@ function Secret({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center gap-2">
       <span className="text-muted w-16 shrink-0">{label}</span>
-      <code className="bg-bg border-line min-w-0 flex-1 truncate rounded-sm border px-2 py-1 font-mono">
+      <code className="bg-bg border-line-strong rounded-input min-w-0 flex-1 truncate border px-2 py-1 font-mono">
         {value}
       </code>
       <IconButton
@@ -604,15 +599,18 @@ function DatabaseAccess({
     },
   });
   return (
-    <Panel title="Access to databases">
-      <div className="flex flex-col gap-2 text-xs">
-        <p className="text-muted">
-          Sets the role's rights on every schema, table and sequence of a
-          database, including ones created later by their owners. Fine-grained
-          grants are on each object's Privileges tab in the Explorer.
-        </p>
+    <FormSection title="Access to databases">
+      <p className="text-muted">
+        Sets the role's rights on every schema, table and sequence of a
+        database, including ones created later by their owners. Fine-grained
+        grants are on each object's Privileges tab in the Explorer.
+      </p>
+      <div className="divide-line border-line divide-y border-y empty:hidden">
         {dbs.map((db) => (
-          <div key={db} className="flex flex-wrap items-center gap-2">
+          <div
+            key={db}
+            className="flex flex-wrap items-center gap-2 py-1.5 pl-1"
+          >
             <span className="w-40 truncate font-mono">{db}</span>
             {(["read", "write", "none"] as const).map((a) => (
               <Button
@@ -635,9 +633,9 @@ function DatabaseAccess({
             )}
           </div>
         ))}
-        {apply.error && <Alert>{errText(apply.error)}</Alert>}
       </div>
-    </Panel>
+      {apply.error && <Alert>{errText(apply.error)}</Alert>}
+    </FormSection>
   );
 }
 
@@ -668,51 +666,44 @@ function DropRole({
     },
   });
   return (
-    <Panel title="Drop role">
-      <div className="flex flex-col gap-2 text-xs">
-        <p className="text-muted">
-          Its tables, views and other objects in every database go to the role
-          below; its privileges are revoked; then the role is dropped.
-          {role.connections > 0 && (
-            <span className="text-warn">
-              {" "}
-              It has {role.connections} open session(s), which keep working
-              until they disconnect.
-            </span>
-          )}
-        </p>
-        <div className="flex flex-wrap items-end gap-2">
-          <Field label="Objects go to">
-            <Select
-              value={to}
-              onChange={setTo}
-              size="sm"
-              className="w-48"
-            >
-              {roles
-                .filter((r) => !r.protected && r.name !== role.name)
-                .map((r) => (
-                  <option key={r.name}>{r.name}</option>
-                ))}
-            </Select>
-          </Field>
-          <Field label={`Type ${role.name} to confirm`}>
-            <Input
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              className="w-48 font-mono"
-            />
-          </Field>
-          <Button
-            variant="danger"
-            disabled={typed !== role.name || drop.isPending}
-            onClick={() => drop.mutate()}
-          >
-            Drop role
-          </Button>
-        </div>
-        {drop.error && <Alert>{errText(drop.error)}</Alert>}
+    <FormSection title="Drop role">
+      <p className="text-muted">
+        Its tables, views and other objects in every database go to the role
+        below; its privileges are revoked; then the role is dropped.
+        {role.connections > 0 && (
+          <span className="text-warn">
+            {" "}
+            It has {role.connections} open session(s), which keep working until
+            they disconnect.
+          </span>
+        )}
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Objects go to">
+          <Select value={to} onChange={setTo} size="sm" className="w-48">
+            {roles
+              .filter((r) => !r.protected && r.name !== role.name)
+              .map((r) => (
+                <option key={r.name}>{r.name}</option>
+              ))}
+          </Select>
+        </Field>
+        <Field label={`Type ${role.name} to confirm`}>
+          <Input
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            className="w-48 font-mono"
+          />
+        </Field>
+        <Button
+          variant="danger"
+          disabled={typed !== role.name || drop.isPending}
+          onClick={() => drop.mutate()}
+        >
+          Drop role
+        </Button>
       </div>
-    </Panel>
+      {drop.error && <Alert>{errText(drop.error)}</Alert>}
+    </FormSection>
   );
 }

@@ -13,12 +13,12 @@ import { PageHeader } from "@/ui/PageHeader";
 import { Panel } from "@/ui/Panel";
 import { Alert, Button, Field, Input } from "@/ui/controls";
 import { confirmAction } from "@/ui/dialogs";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 
 /** Workspace settings: branding (Phase 21). */
 export function GeneralPage() {
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Settings"]} title="General" />
       <BrandingPanel />
     </div>
@@ -83,9 +83,9 @@ function BrandingPanel() {
     <Panel title="Branding">
       <form
         onSubmit={submit}
-        className="grid grid-cols-1 gap-3 text-xs lg:grid-cols-2"
+        className="grid grid-cols-1 gap-x-7 gap-y-5 text-xs lg:grid-cols-2"
       >
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-3">
           <Field
             label="Workspace name"
             hint="Shown in the header, on the sign-in page and in alert emails. Empty: SynCloud."

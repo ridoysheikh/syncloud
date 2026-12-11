@@ -13,7 +13,7 @@ import { Alert, Button, Field, Input } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
 import { Select } from "@/ui/select";
 import { confirmAction } from "@/ui/dialogs";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 
 interface Snapshot {
   name: string;
@@ -57,11 +57,11 @@ export function ValkeyBackupsTab({ d, path }: { d: Database; path: string }) {
   const settings = d.spec.backup ?? defaults;
   const cache = d.spec.persistence === "none";
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       {cache && (
         <Alert tone="warn">
-          This database keeps its data in memory only (a cache), so no
-          snapshots are taken on a schedule.
+          This database keeps its data in memory only (a cache), so no snapshots
+          are taken on a schedule.
         </Alert>
       )}
       {s.error && <Alert>The last snapshot failed: {s.error}</Alert>}
@@ -103,7 +103,9 @@ export function ValkeyBackupsTab({ d, path }: { d: Database; path: string }) {
           <DataTable<Snapshot>
             rows={s.items}
             rowKey={(x) => x.name}
-            empty={<p className="text-faint text-xs">No snapshots yet.</p>}
+            empty={
+              <p className="text-faint py-3 pl-1 text-xs">No snapshots yet.</p>
+            }
             columns={[
               { header: "Taken", cell: (x) => fmt(x.createdAt) },
               {
@@ -171,7 +173,7 @@ function Settings({
   return (
     <Panel title="Backup settings">
       <form
-        className="flex flex-col gap-3 text-xs"
+        className="flex max-w-4xl flex-col gap-3 text-xs"
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate(false);
@@ -269,7 +271,7 @@ function Settings({
           </Field>
         </div>
         {save.error && <Alert>{errText(save.error)}</Alert>}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="border-line flex flex-wrap items-center gap-2 border-t pt-3">
           <Button
             type="submit"
             variant="primary"
@@ -342,7 +344,7 @@ function Restore({
   });
   return (
     <form
-      className="border-line flex flex-col gap-2 rounded-md border p-2 text-xs"
+      className="border-line flex flex-col gap-2 border-b pb-3 text-xs"
       onSubmit={(e) => {
         e.preventDefault();
         create.mutate();

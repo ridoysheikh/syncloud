@@ -24,7 +24,7 @@ import { DataTable } from "@/ui/DataTable";
 import { LazyItems } from "@/ui/paging";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { GiteaIcon, GitHubIcon, GitLabIcon } from "@/ui/brands";
 import { ChoiceCards } from "@/ui/choice";
 import { GitServerPanel } from "./GitServerPanel";
@@ -79,7 +79,7 @@ export function IntegrationsPage() {
     { title: "Base domain", icon: Globe, to: "/settings/domains", children: "The platform's own domain: dashboard, registry and generated addresses.", what: null },
   ];
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Integrations"]} title="Integrations" />
       {params.get("installed") === "github" && (
         <Alert tone="info">
@@ -91,13 +91,13 @@ export function IntegrationsPage() {
       <GitServerPanel />
 
       <Panel title="Connect a Git provider">
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           <div className={cn("grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4", gap)}>
             {providers.map((p) => (
               <Link
                 key={p.kind}
                 to={("/integrations/git/new?kind=" + p.kind) as string}
-                className="border-line hover:border-line-strong hover:bg-hover/50 rounded-btn flex flex-col gap-1.5 border p-2.5"
+                className="border-line-strong hover:border-control hover:bg-hover/50 rounded-btn flex flex-col gap-1.5 border p-2.5"
               >
                 <span className="flex items-center gap-2 text-sm font-medium">
                   <p.icon className="size-4" /> {p.title}
@@ -129,10 +129,10 @@ export function IntegrationsPage() {
                   </Link>
                 ),
               },
-              { header: "Type", cell: (c) => <span className="text-muted">{kindLabel[c.kind]}</span> },
+              { header: "Type", cell: (c) => kindLabel[c.kind] },
               { header: "Account", cell: (c) => <span className="font-mono">{c.account}</span> },
               { header: "Server", cell: (c) => <span className="text-muted font-mono">{c.webUrl.replace(/^https?:\/\//, "")}</span> },
-              { header: "Services", className: "w-full", cell: (c) => <span className="text-muted">{c.services.length || "—"}</span> },
+              { header: "Services", className: "w-full", cell: (c) => c.services.length || "—" },
               { header: "Added", cell: (c) => <span className="text-muted whitespace-nowrap">{since(c.createdAt)}</span> },
             ]}
           />
@@ -142,7 +142,7 @@ export function IntegrationsPage() {
       <Panel title="More integrations">
         <div className={cn("grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3", gap)}>
           {others.map((o) => (
-            <Link key={o.title} to={o.to as string} className="border-line hover:border-line-strong hover:bg-hover/50 rounded-btn flex gap-2.5 border p-2.5">
+            <Link key={o.title} to={o.to as string} className="border-line-strong hover:border-control hover:bg-hover/50 rounded-btn flex gap-2.5 border p-2.5">
               <o.icon className="text-muted mt-0.5 size-4 shrink-0" />
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="flex items-center gap-2 text-sm font-medium">
@@ -226,7 +226,7 @@ export function GitConnectPage() {
   const unreachable = privateHost(window.location.hostname);
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Integrations"]} title="Connect a Git provider" />
       <Panel title="1 · Provider">
         <ChoiceCards
@@ -363,7 +363,7 @@ export function GitConnectionPage() {
   });
   if (conn.error) {
     return (
-      <div className={cn("flex flex-col", gap)}>
+      <div className={cn("flex flex-col", stack)}>
         <PageHeader crumbs={["Integrations"]} title={name} />
         <Alert>{errText(conn.error, "Not found")}</Alert>
       </div>
@@ -377,7 +377,7 @@ export function GitConnectionPage() {
       .filter(([, r]) => r.toLowerCase() === repo.toLowerCase())
       .map(([sv]) => sv);
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Integrations", "Git providers"]}
         title={
@@ -399,7 +399,7 @@ export function GitConnectionPage() {
       />
       {c.problem && <Alert>{c.problem}</Alert>}
       {del.error && <Alert>{errText(del.error, "Could not remove")}</Alert>}
-      <div className={cn("grid grid-cols-1 lg:grid-cols-3", gap)}>
+      <div className={cn("grid grid-cols-1 items-start lg:grid-cols-3", stack)}>
         <Panel title="Connection">
           <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-y-1.5 text-xs">
             <dt className="text-muted">Type</dt>
@@ -440,12 +440,12 @@ export function GitConnectionPage() {
               None yet. Pick a repository from this connection when creating a service, or on a service's Builds tab.
             </p>
           ) : (
-            <ul className="flex flex-col gap-1 text-xs">
+            <ul className="divide-line flex flex-col divide-y text-xs">
               <LazyItems items={c.services}>
                 {(s) => {
                   const [p, e, n] = s.split("/");
                   return (
-                    <li key={s}>
+                    <li key={s} className="py-1.5">
                       <Link to={`/projects/${p}/${e}/services/${n}?tab=builds` as string} className="hover:text-accent font-mono">
                         {s}
                       </Link>
@@ -468,7 +468,6 @@ export function GitConnectionPage() {
       </div>
       <Panel
         title={`Repositories${repos.data ? ` · ${repos.data.length}` : ""}`}
-        flush
         actions={
           <div className="relative">
             <Search className="text-faint absolute top-1.5 left-1.5 size-3.5" />
@@ -477,7 +476,7 @@ export function GitConnectionPage() {
         }
       >
         {repos.error ? (
-          <div className="p-2">
+          <div>
             <Alert>{errText(repos.error, "Could not list repositories")}</Alert>
           </div>
         ) : (

@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { useProjects, type Spec } from "@/lib/workloads";
 import { Panel } from "@/ui/Panel";
 import { Button } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { ProjectIngressPanel } from "@/modules/projects/ProjectIngress";
 import { ProtectionPanel } from "@/modules/projects/ProjectProtection";
 import { ServicePorts } from "./ports/ServicePorts";
@@ -17,7 +17,8 @@ interface Ingress {
   targets: string[];
 }
 
-/** The project's load balancer, with its settings in place. */
+/** The project's load balancer, with its settings in place: they open as
+    sections of the page under it, not inside it. */
 function LoadBalancer({ project }: { project: string }) {
   const [open, setOpen] = useState(false);
   const ingress = useQuery({
@@ -31,29 +32,29 @@ function LoadBalancer({ project }: { project: string }) {
     ? d.nodes.map((n) => `${n.name}${n.address ? ` (${n.address})` : ""}`).join(", ")
     : `the controller${d?.targets.length ? ` (${d.targets.join(", ")})` : ""}`;
   return (
-    <Panel
-      title="Load balancer"
-      actions={<Button onClick={() => setOpen(!open)}>{open ? "Hide settings" : "Settings"}</Button>}
-    >
-      <div className="flex flex-col gap-2">
+    <>
+      <Panel
+        title="Load balancer"
+        actions={<Button onClick={() => setOpen(!open)}>{open ? "Hide settings" : "Settings"}</Button>}
+      >
         <p className="text-muted text-xs">
           URLs and load balancer ports of this project are served by <span className="text-fg">{served}</span>. Its
           settings apply to every service of {project}.
         </p>
-        {open && (
-          <>
-            <ProjectIngressPanel project={project} />
-            {environments && <ProtectionPanel project={project} environments={environments} />}
-          </>
-        )}
-      </div>
-    </Panel>
+      </Panel>
+      {open && (
+        <>
+          <ProjectIngressPanel project={project} />
+          {environments && <ProtectionPanel project={project} environments={environments} />}
+        </>
+      )}
+    </>
   );
 }
 
 export function NetworkingTab(props: { path: string; spec: Spec; project: string; env: string; service: string; dnsName: string }) {
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <ServicePorts {...props} />
       {props.spec.network !== "host" && <LoadBalancer project={props.project} />}
     </div>

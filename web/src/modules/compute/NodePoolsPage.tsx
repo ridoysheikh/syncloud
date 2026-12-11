@@ -1,19 +1,20 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { Cloud, Copy, Cpu, Globe, Layers, Pencil, Plus, Trash2 } from "lucide-react";
+import { Cloud, Cpu, Globe, Layers, Pencil, Plus, Trash2 } from "lucide-react";
 import { usePaged } from "@/lib/paged";
 import { LoadMore } from "@/ui/LoadMore";
 import { api, ApiError } from "@/lib/api";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { FormSection, FormSections, Panel } from "@/ui/Panel";
+import { CopyBox } from "@/ui/CopyBox";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Meter } from "@/ui/Meter";
 import { Alert, Button, Field, IconButton, Input, StatusBadge, Toggle } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
 import { NodeLink } from "@/entities/nodes";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { useLazyList } from "@/ui/paging";
 import { confirmAction } from "@/ui/dialogs";
 import { Select } from "@/ui/select";
@@ -64,7 +65,7 @@ export function NodePoolsPage() {
   const { data: pools = [], isLoading, error } = usePools();
   const lazy = useLazyList(pools);
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Compute"]}
         title="Node pools"
@@ -147,18 +148,11 @@ function PoolPanel({ pool: p }: { pool: Pool }) {
             Memory <Meter value={memPct} label={`${(p.memory[0] / 1024).toFixed(1)}/${(p.memory[1] / 1024).toFixed(1)} GiB`} className="w-56" />
           </span>
         </div>
-        {join && (
-          <div className="bg-bg border-line flex items-center gap-2 rounded-sm border px-2 py-1 font-mono">
-            <span className="flex-1 break-all">{join}</span>
-            <button onClick={() => navigator.clipboard?.writeText(join)} className="text-muted hover:text-fg" aria-label="Copy">
-              <Copy className="size-3.5" />
-            </button>
-          </div>
-        )}
+        {join && <CopyBox wrap value={join} />}
         <DataTable
           rows={p.nodes ?? []}
           rowKey={(n) => n.id}
-          empty={<span className="text-faint p-2">No nodes.</span>}
+          empty={<span className="text-faint block py-2 pl-1">No nodes.</span>}
           columns={[
             { header: "Node", cell: (n) => <span className="font-medium">{n.name}</span> },
             {
@@ -233,20 +227,24 @@ function ProvidersPanel() {
   const del = useMutation({ mutationFn: (id: string) => api("DELETE", `/cloud-providers/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: ["cloud-providers"] }) });
   return (
     <Panel title="Cloud providers">
-      <div className="flex flex-col gap-2 text-xs">
+      <div className="flex flex-col gap-3 text-xs">
         {providers.length === 0 && <span className="text-faint">No provider yet: pools join nodes by hand.</span>}
-        {providers.map((p) => (
-          <div key={p.id} className="flex items-center gap-2">
-            <Cloud className="text-muted size-3.5" />
-            <span className="font-medium">{p.name}</span>
-            <span className="text-muted">{p.type}</span>
-            <span className="text-faint font-mono">{p.summary}</span>
-            <IconButton label="Delete" onClick={async () => (await confirmAction(`Delete provider ${p.name}?`)) && del.mutate(p.id)}>
-              <Trash2 className="size-3.5" />
-            </IconButton>
+        {providers.length > 0 && (
+          <div className="divide-line border-line divide-y border-b">
+            {providers.map((p) => (
+              <div key={p.id} className="flex min-w-0 items-center gap-2 py-1">
+                <Cloud className="text-muted size-3.5 shrink-0" />
+                <span className="font-medium">{p.name}</span>
+                <span className="text-muted">{p.type}</span>
+                <span className="text-faint min-w-0 flex-1 truncate font-mono">{p.summary}</span>
+                <IconButton label="Delete" onClick={async () => (await confirmAction(`Delete provider ${p.name}?`)) && del.mutate(p.id)}>
+                  <Trash2 className="size-3.5" />
+                </IconButton>
+              </div>
+            ))}
           </div>
-        ))}
-        <div className="flex flex-wrap items-end gap-1.5">
+        )}
+        <div className="flex flex-wrap items-end gap-2">
           <Field label="Name">
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="hcloud" className="h-7 w-36" />
           </Field>
@@ -323,7 +321,7 @@ export function NodePoolPage() {
         e.preventDefault();
         save.mutate();
       }}
-      className={cn("flex flex-col", gap)}
+      className={cn("flex flex-col", stack)}
     >
       <PageHeader
         crumbs={["Compute", "Node pools"]}
@@ -339,64 +337,67 @@ export function NodePoolPage() {
           </>
         }
       />
-      <Panel title="Pool">
-        <div className="grid max-w-4xl grid-cols-1 gap-2 sm:grid-cols-3">
-          <Field label="Name">
-            <Input value={name} onChange={(e) => setName(e.target.value)} disabled={!isNew} placeholder="workers" autoFocus={isNew} />
-          </Field>
-          <ChoiceField label="Role" hint={role === "edge" ? "Runs a Traefik replica; takes no tasks" : "Runs tasks"}>
-            <Segmented
-              label="Role"
-              value={role}
-              onChange={setRole}
-              options={[
-                { value: "worker", label: "Worker", icon: Cpu },
-                { value: "edge", label: "Edge", icon: Globe },
-              ]}
-            />
-          </ChoiceField>
-          <Field label="Servers" hint={provider ? "created through the provider" : "nodes join with a command"}>
-            <Select value={provider} onChange={setProvider} className="w-full">
-              <option value="">manual (join by hand)</option>
-              {providers.map((p) => (
-                <option key={p.id} value={p.name}>
-                  {p.name} ({p.type})
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-      </Panel>
-      {provider && (
-        <>
-          <Panel title="Servers">
-            <div className="grid max-w-4xl grid-cols-1 gap-2 sm:grid-cols-3">
-              <Field label="Region">
-                <Input value={spec.region ?? ""} onChange={(e) => patch({ region: e.target.value })} placeholder="fsn1, fra1" />
-              </Field>
-              <Field label="Type">
-                <Input value={spec.type ?? ""} onChange={(e) => patch({ type: e.target.value })} placeholder="cx32, s-2vcpu-4gb" />
-              </Field>
-              <Field label="Image">
-                <Input value={spec.image ?? ""} onChange={(e) => patch({ image: e.target.value })} placeholder="ubuntu-24.04" />
-              </Field>
-              <Field label="CPU cores per server" hint="for planning">
-                <Input type="number" min={1} value={spec.nodeCpu ?? ""} onChange={(e) => patch({ nodeCpu: num(e.target.value) })} />
-              </Field>
-              <Field label="Memory per server (MiB)">
-                <Input type="number" min={256} value={spec.nodeMemoryMiB ?? ""} onChange={(e) => patch({ nodeMemoryMiB: num(e.target.value) })} />
-              </Field>
-              <Field label="SSH keys" hint="provider key names or IDs, comma-separated">
-                <Input
-                  value={(spec.sshKeys ?? []).join(", ")}
-                  onChange={(e) => patch({ sshKeys: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })}
-                />
-              </Field>
-            </div>
-          </Panel>
-          <Panel title="Size and autoscaling">
-            <div className="flex max-w-4xl flex-col gap-2">
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FormSections className="max-w-5xl">
+        <FormSection title="Pool">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field label="Name">
+              <Input value={name} onChange={(e) => setName(e.target.value)} disabled={!isNew} placeholder="workers" autoFocus={isNew} />
+            </Field>
+            <ChoiceField label="Role" hint={role === "edge" ? "Runs a Traefik replica; takes no tasks" : "Runs tasks"}>
+              <Segmented
+                label="Role"
+                value={role}
+                onChange={setRole}
+                options={[
+                  { value: "worker", label: "Worker", icon: Cpu },
+                  { value: "edge", label: "Edge", icon: Globe },
+                ]}
+              />
+            </ChoiceField>
+            <Field label="Servers" hint={provider ? "created through the provider" : "nodes join with a command"}>
+              <Select value={provider} onChange={setProvider} className="w-full">
+                <option value="">manual (join by hand)</option>
+                {providers.map((p) => (
+                  <option key={p.id} value={p.name}>
+                    {p.name} ({p.type})
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+        </FormSection>
+        {provider && (
+          <>
+            <FormSection title="Servers">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Field label="Region">
+                  <Input value={spec.region ?? ""} onChange={(e) => patch({ region: e.target.value })} placeholder="fsn1, fra1" />
+                </Field>
+                <Field label="Type">
+                  <Input value={spec.type ?? ""} onChange={(e) => patch({ type: e.target.value })} placeholder="cx32, s-2vcpu-4gb" />
+                </Field>
+                <Field label="Image">
+                  <Input value={spec.image ?? ""} onChange={(e) => patch({ image: e.target.value })} placeholder="ubuntu-24.04" />
+                </Field>
+                <Field label="CPU cores per server" hint="for planning">
+                  <Input type="number" min={1} value={spec.nodeCpu ?? ""} onChange={(e) => patch({ nodeCpu: num(e.target.value) })} />
+                </Field>
+                <Field label="Memory per server (MiB)">
+                  <Input type="number" min={256} value={spec.nodeMemoryMiB ?? ""} onChange={(e) => patch({ nodeMemoryMiB: num(e.target.value) })} />
+                </Field>
+                <Field label="SSH keys" hint="provider key names or IDs, comma-separated">
+                  <Input
+                    value={(spec.sshKeys ?? []).join(", ")}
+                    onChange={(e) => patch({ sshKeys: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })}
+                  />
+                </Field>
+              </div>
+            </FormSection>
+            <FormSection
+              title="Size and autoscaling"
+              description="New servers run cloud-init that joins the cluster with a single-use token. A node is removed only when its tasks fit on the pool's other nodes; it is drained first, and protected nodes are never removed."
+            >
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <Field label="Minimum nodes">
                   <Input type="number" min={0} value={min} onChange={(e) => setMin(Number(e.target.value))} />
                 </Field>
@@ -406,7 +407,7 @@ export function NodePoolPage() {
               </div>
               <Toggle checked={!!spec.autoscale} onChange={(v) => patch({ autoscale: v })} label="Add and remove servers automatically" />
               {spec.autoscale && (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <Field label="Add when tasks wait (s)" hint="no node can take them">
                     <Input type="number" value={spec.pendingAfter ?? 60} onChange={(e) => patch({ pendingAfter: num(e.target.value) })} />
                   </Field>
@@ -427,14 +428,10 @@ export function NodePoolPage() {
                   </Field>
                 </div>
               )}
-              <p className="text-muted text-xs">
-                New servers run cloud-init that joins the cluster with a single-use token. A node is removed only when its tasks fit on the pool's other nodes;
-                it is drained first, and protected nodes are never removed.
-              </p>
-            </div>
-          </Panel>
-        </>
-      )}
+            </FormSection>
+          </>
+        )}
+      </FormSections>
       {save.error && <Alert>{errText(save.error, "Could not save the pool")}</Alert>}
     </form>
   );
@@ -466,7 +463,7 @@ export function EdgeNodesPage() {
   });
   const edges = data ?? [];
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Network"]} title="Load balancers" />
       <Alert tone="info">
         The controller serves every project's public traffic unless the project chose its own nodes (Project › Settings › Load balancer). Those nodes, and
@@ -474,7 +471,7 @@ export function EdgeNodesPage() {
         the last configuration when the controller is down. Edge pools serve the same routes as the controller; a project's own nodes serve only that
         project.
       </Alert>
-      <Panel flush>
+      <Panel>
         <DataTable
           rows={edges}
           rowKey={(e) => e.nodeId}

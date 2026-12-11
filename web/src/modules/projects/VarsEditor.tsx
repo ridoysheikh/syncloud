@@ -172,7 +172,7 @@ export function VarsEditor({
             spellCheck={false}
             autoFocus
             className={cn(
-              "bg-bg border-line-strong w-full rounded-input border p-2 font-mono text-xs",
+              "bg-bg border-control w-full rounded-input border p-2 font-mono text-xs",
               mode === "edit" ? "h-64" : "h-32",
             )}
           />

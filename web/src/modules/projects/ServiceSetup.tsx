@@ -1,10 +1,10 @@
-import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Layers, Shuffle } from "lucide-react";
 import { api } from "@/lib/api";
 import { Field, Input, Toggle } from "@/ui/controls";
 import { ChoiceCards } from "@/ui/choice";
 import { Select } from "@/ui/select";
+import { FormSection, FormSections } from "@/ui/Panel";
 import { usePortsProblem } from "@/modules/compute/publicPorts";
 import { newPortsForm, portsProblem, portsSpec, publicOf, routingChanges, transport, type PortsForm } from "@/modules/compute/ports/model";
 import { PortList } from "@/modules/compute/ports/PortList";
@@ -140,11 +140,11 @@ export function ResourcesStep({
   onPlacement: (p: PlacementForm) => void;
 }) {
   return (
-    <div className="flex flex-col gap-4">
-      <Section title="Resources per task">
+    <FormSections>
+      <FormSection title="Resources per task" description="The CPU and memory of each task.">
         <ResourceFields value={resources} onChange={onResources} />
-      </Section>
-      <Section title="Autoscaling">
+      </FormSection>
+      <FormSection title="Autoscaling" description="Whether the task count follows the load.">
         <Toggle
           checked={scaling.enabled}
           disabled={metrics.length === 0}
@@ -188,8 +188,8 @@ export function ResourcesStep({
             </Field>
           </div>
         )}
-      </Section>
-      <Section title="Placement">
+      </FormSection>
+      <FormSection title="Placement" description="Which nodes the tasks may run on, and how they are spread.">
         <NodeLimitEditor
           value={placement.nodes}
           onChange={(nodes) => onPlacement({ ...placement, nodes })}
@@ -215,17 +215,8 @@ export function ResourcesStep({
             },
           ]}
         />
-      </Section>
-    </div>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <h3 className="text-muted text-xs font-medium">{title}</h3>
-      {children}
-    </div>
+      </FormSection>
+    </FormSections>
   );
 }
 

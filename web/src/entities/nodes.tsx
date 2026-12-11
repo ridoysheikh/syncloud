@@ -577,7 +577,7 @@ export function NodePicker({
                 {name}
                 <ControllerTag name={name} />
                 {ordered && value.includes(name) && (
-                  <span className="border-line text-muted rounded border px-1 text-[10px] font-normal">
+                  <span className="text-muted text-[10px] font-normal">
                     {value.indexOf(name) === 0
                       ? "1 · generated addresses"
                       : value.indexOf(name) + 1}

@@ -8,7 +8,7 @@ import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, IconButton, Input } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { Combobox } from "@/ui/select";
 
@@ -57,17 +57,19 @@ export function UpstreamsPage() {
   const err = save.error ?? del.error;
 
   return (
-    <div className={cn("flex flex-col", gap)}>
-      <PageHeader crumbs={["Registry"]} title="Upstream credentials" />
-      <p className="text-muted -mt-1 text-xs">
-        Nodes pull public images straight from their registries. A credential
-        here is sent with every pull from that host (a Docker Hub account avoids
-        anonymous rate limits; a GHCR token unlocks private images) and is
-        available to Git builds for private{" "}
-        <span className="font-mono">FROM</span> images.
-      </p>
-      <div className={cn("grid grid-cols-1 lg:grid-cols-[1fr_22rem]", gap)}>
-        <Panel title="Credentials" flush>
+    <div className={cn("flex flex-col", stack)}>
+      <div className="flex flex-col gap-1">
+        <PageHeader crumbs={["Registry"]} title="Upstream credentials" />
+        <p className="text-muted text-xs">
+          Nodes pull public images straight from their registries. A credential
+          here is sent with every pull from that host (a Docker Hub account avoids
+          anonymous rate limits; a GHCR token unlocks private images) and is
+          available to Git builds for private{" "}
+          <span className="font-mono">FROM</span> images.
+        </p>
+      </div>
+      <div className={cn("grid grid-cols-1 lg:grid-cols-[1fr_22rem]", stack)}>
+        <Panel title="Credentials">
           <DataTable
             rows={data}
             rowKey={(c) => c.id}

@@ -12,7 +12,7 @@ import { EmptyState } from "@/ui/EmptyState";
 import { Meter } from "@/ui/Meter";
 import { Alert, Button, Input, StatusBadge } from "@/ui/controls";
 import { NodeLink } from "@/entities/nodes";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 
 interface Address {
   ip: string;
@@ -57,7 +57,7 @@ export function IpamPage() {
   const { data, isLoading } = useQuery({ queryKey: ["ipam"], queryFn: () => api<Ipam>("GET", "/network/ipam"), refetchInterval: 10_000 });
   const [historyIP, setHistoryIP] = useState("");
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Network"]} title="IPAM & DNS" />
       {data && (
         <div className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-xs">
@@ -73,7 +73,7 @@ export function IpamPage() {
           <span>Released addresses wait {Math.round((data.cooldownSeconds ?? 3600) / 60)} minutes before reuse</span>
         </div>
       )}
-      <Panel title="Node subnets" flush>
+      <Panel title="Node subnets">
         <DataTable
           rows={data?.nodes ?? []}
           rowKey={(n) => n.nodeId}
@@ -95,7 +95,7 @@ export function IpamPage() {
           ]}
         />
       </Panel>
-      <Panel title="Addresses in use" flush>
+      <Panel title="Addresses in use">
         <DataTable
           rows={(data?.nodes ?? []).flatMap((n) => n.addresses.map((a) => ({ ...a, node: n.node })))}
           rowKey={(a) => a.ip}
@@ -118,7 +118,7 @@ export function IpamPage() {
         />
       </Panel>
       <AddressHistory ip={historyIP} setIP={setHistoryIP} />
-      <Panel title="Service VIPs" flush>
+      <Panel title="Service VIPs">
         <DataTable
           rows={data?.vips ?? []}
           rowKey={(v) => v.serviceId}
@@ -135,7 +135,7 @@ export function IpamPage() {
         />
       </Panel>
       {(data?.released.length ?? 0) > 0 && (
-        <Panel title="Cooling down" flush>
+        <Panel title="Cooling down">
           <DataTable
             rows={data!.released}
             rowKey={(r) => r.kind + r.address}
@@ -162,7 +162,6 @@ function AddressHistory({ ip, setIP }: { ip: string; setIP: (v: string) => void 
   return (
     <Panel
       title={ip ? `History of ${ip}` : "Address history"}
-      flush
       actions={
         <form
           onSubmit={(e) => {
@@ -179,7 +178,7 @@ function AddressHistory({ ip, setIP }: { ip: string; setIP: (v: string) => void 
       }
     >
       {error && (
-        <div className="p-3">
+        <div className="mb-1.5">
           <Alert>{error instanceof ApiError ? error.message : "Unavailable"}</Alert>
         </div>
       )}
@@ -254,7 +253,6 @@ function DnsPanel() {
       </Panel>
       <Panel
         title={`Internal zone · ${data?.items.length ?? 0} records`}
-        flush
         actions={<Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="filter" className="h-7 w-48 font-mono" />}
       >
         <DataTable
@@ -297,9 +295,9 @@ export function ThroughputPanels() {
   ];
   if (error) return <Alert tone="warn">{error instanceof ApiError ? error.message : "Throughput is unavailable"}</Alert>;
   return (
-    <>
+    <div className={cn("flex flex-col", gap)}>
       <div className="flex justify-end">
-        <div className="border-line flex rounded-sm border">
+        <div className="border-control rounded-input flex overflow-hidden border">
           {["15m", "1h", "6h", "24h", "7d"].map((r) => (
             <button key={r} onClick={() => setRange(r)} className={cn("px-2 py-0.5 text-xs", r === range ? "bg-raised text-fg" : "text-muted hover:text-fg")}>
               {r}
@@ -307,14 +305,14 @@ export function ThroughputPanels() {
           ))}
         </div>
       </div>
-      <div className={cn("grid grid-cols-1 xl:grid-cols-2", gap)}>
+      <div className={cn("grid grid-cols-1 xl:grid-cols-2", stack)}>
         <Panel title="Node traffic (all interfaces)">
           <HistoryChart series={lines("nodeRx", "nodeTx")} start={start} end={end} format={fmtRate} />
         </Panel>
         <Panel title="Mesh traffic (WireGuard, between nodes)">
           <HistoryChart series={lines("meshRx", "meshTx")} start={start} end={end} format={fmtRate} />
         </Panel>
-        <Panel title="Top services (last 5 minutes)" flush>
+        <Panel title="Top services (last 5 minutes)">
           <DataTable
             rows={data?.topServices ?? []}
             rowKey={(t) => t.key}
@@ -325,7 +323,7 @@ export function ThroughputPanels() {
             ]}
           />
         </Panel>
-        <Panel title="Top tasks (last 5 minutes)" flush>
+        <Panel title="Top tasks (last 5 minutes)">
           <DataTable
             rows={data?.topTasks ?? []}
             rowKey={(t) => t.key}
@@ -339,6 +337,6 @@ export function ThroughputPanels() {
           />
         </Panel>
       </div>
-    </>
+    </div>
   );
 }

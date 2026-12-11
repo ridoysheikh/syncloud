@@ -12,7 +12,7 @@ export function CarryPanel({ carry }: { carry: NonNullable<BackupSettings["carry
   ];
   return (
     <Panel title="Keep these off the servers">
-      <p className="text-muted mb-2 text-xs">
+      <p className="text-muted mb-2 max-w-3xl text-xs">
         With these, the secret access key and the recovery key, the whole cluster can be rebuilt on a new server. Write them
         down again when you change the storage or its keys.
       </p>

@@ -10,7 +10,7 @@ import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Input, StatusBadge } from "@/ui/controls";
 import { Select } from "@/ui/select";
 import { NodeLink } from "@/entities/nodes";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 
 /* Network › Ports (Phase 26): the port table. Every public port of a
    service or database on every load-balancer node it is served from;
@@ -72,7 +72,7 @@ export function PortsPage() {
         c.owner.toLowerCase().includes(search.toLowerCase())),
   );
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Network"]} title="Ports" />
       <p className="text-muted text-xs">
         Every public TCP/UDP port on every load-balancer node it is served
@@ -92,7 +92,6 @@ export function PortsPage() {
       )}
       <Panel
         title="Port table"
-        flush
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             <Input
@@ -152,7 +151,7 @@ export function PortsPage() {
           ]}
         />
       </Panel>
-      <Panel title="Reserved" flush>
+      <Panel title="Reserved">
         <DataTable
           rows={data?.reserved ?? []}
           rowKey={(r) => `${r.protocol}/${r.ports}/${r.reason}`}
@@ -162,7 +161,7 @@ export function PortsPage() {
             { header: "Reserved for", cell: (r) => r.reason },
           ]}
         />
-        <p className="text-faint border-line border-t px-2 py-1.5 text-xs md:px-3">
+        <p className="text-faint border-line border-t pt-1.5 text-xs">
           These can never be chosen, nor can a port another program already listens on, on one of the load balancer's
           nodes.
         </p>

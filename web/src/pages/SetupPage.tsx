@@ -203,9 +203,9 @@ export function SetupPage() {
 
   return (
     <div className="flex min-h-full items-center justify-center p-1.5 sm:p-4 lg:p-8">
-      <div className="bg-surface border-line grid w-full max-w-5xl overflow-hidden rounded-md border lg:grid-cols-[19rem_1fr]">
+      <div className="bg-surface border-line grid w-full max-w-5xl grid-cols-1 overflow-hidden rounded-md border lg:grid-cols-[19rem_minmax(0,1fr)]">
         {/* Rail: brand, steps, live preview */}
-        <aside className="bg-raised border-line flex flex-col gap-5 border-b p-3 sm:p-4 lg:border-r lg:border-b-0 lg:p-5">
+        <aside className="bg-raised border-line flex min-w-0 flex-col gap-5 border-b p-3 sm:p-4 lg:border-r lg:border-b-0 lg:p-5">
           <BrandMark branding={preview} logo={icon} size="lg" />
           <div>
             <h1 className="text-lg font-semibold tracking-tight">
@@ -285,7 +285,7 @@ export function SetupPage() {
         </aside>
 
         {/* The current step */}
-        <form onSubmit={submit} className="flex min-h-[32rem] flex-col">
+        <form onSubmit={submit} className="flex min-h-[32rem] min-w-0 flex-col">
           <header className="border-line border-b px-3 py-3 sm:px-5 sm:py-4">
             <span className="text-faint text-[11px] font-medium tracking-wide uppercase tabular-nums">
               Step {step + 1} of {steps.length}
@@ -503,7 +503,7 @@ export function SetupPage() {
             )}
 
             {step === 4 && (
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid gap-x-6 gap-y-5 md:grid-cols-2">
                 <Summary title="Verify" onEdit={() => go(0)}>
                   <Row
                     k="Setup token"
@@ -648,7 +648,7 @@ function Callout({
   return (
     <div
       className={cn(
-        "bg-raised border-line flex gap-2.5 rounded-sm border p-2.5 text-xs leading-relaxed",
+        "border-line-strong flex gap-2.5 border-l-2 pl-3 text-xs leading-relaxed",
         className,
       )}
     >
@@ -741,9 +741,9 @@ function Summary({
   children: ReactNode;
 }) {
   return (
-    <section className="bg-raised border-line flex flex-col gap-1 rounded-sm border p-2.5">
-      <div className="mb-1 flex items-center justify-between">
-        <h3 className="text-faint text-[11px] font-medium tracking-wide uppercase">
+    <section className="flex min-w-0 flex-col gap-1">
+      <div className="border-line-strong mb-1 flex items-center justify-between border-b pb-1">
+        <h3 className="text-fg text-xs font-semibold tracking-wide uppercase">
           {title}
         </h3>
         <button

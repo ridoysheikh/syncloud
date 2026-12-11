@@ -18,7 +18,7 @@ import { Panel } from "@/ui/Panel";
 import { StatTile } from "@/ui/StatTile";
 import { DataTable } from "@/ui/DataTable";
 import { Alert, Button, IconButton, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { since } from "@/lib/nodes";
 import { NetworkingTab } from "./NetworkingTab";
 import { SpecForm } from "./SpecForm";
@@ -125,102 +125,105 @@ export function ServicePage() {
     ) : null;
   }
   return (
-    <div className={cn("flex flex-col", gap)}>
-      <PageHeader
-        crumbs={[
-          <Link key="ps" to={"/projects" as string} className="hover:text-fg">
-            Projects
-          </Link>,
-          <Link
-            key="p"
-            to={`/projects/${project}/${env}` as string}
-            className="hover:text-fg"
-          >
-            {project} / {env}
-          </Link>,
-        ]}
-        title={name}
-        status={
-          <span className="flex items-center gap-2">
-            <ServiceState service={svc} />
-            <ServiceTaskDots service={svc} />
-          </span>
-        }
-        actions={
-          <>
-            <div className="border-line flex items-center rounded-sm border">
-              <IconButton
-                label="Scale down"
-                disabled={svc.desiredCount === 0 || scale.isPending}
-                onClick={() => scale.mutate(svc.desiredCount - 1)}
-              >
-                <Minus className="size-3.5" />
-              </IconButton>
-              <span
-                className="w-14 text-center font-mono text-xs"
-                title="desired tasks"
-              >
-                {svc.desiredCount} {svc.desiredCount === 1 ? "task" : "tasks"}
-              </span>
-              <IconButton
-                label="Scale up"
-                disabled={scale.isPending}
-                onClick={() => scale.mutate(svc.desiredCount + 1)}
-              >
-                <Plus className="size-3.5" />
-              </IconButton>
-            </div>
-            <Button
-              disabled={
-                actions.pending || svc.spec.image === AWAITING_BUILD || !!lock
-              }
-              onClick={() => void actions.redeploy(path)}
-              title={
-                lock
-                  ? `Deploys to ${env} are locked: ${lock.reason}`
-                  : "Restart every task with a rolling deployment"
-              }
-            >
-              <RefreshCw className="size-3.5" /> Redeploy
-            </Button>
-            <Button
-              variant="danger"
-              onClick={async () =>
-                (await confirmAction(`Delete ${name}? All its tasks stop.`)) && del.mutate()
-              }
-            >
-              <Trash2 className="size-3.5" /> Delete
-            </Button>
-          </>
-        }
-      />
-      <DeployLockBanner project={project} env={env} />
-      {svc.status &&
-        (svc.spec.image === AWAITING_BUILD ? (
-          <Alert tone="info">
-            Waiting for the first build. Tasks start when it is deployed; see
-            the Builds tab.
-          </Alert>
-        ) : (
-          <Alert>{svc.status}</Alert>
-        ))}
-      {svc.deployment &&
-        svc.deployment.status !== "succeeded" &&
-        svc.deployment.status !== "superseded" && (
-          <Alert
-            tone={deploymentActive(svc.deployment) ? "info" : "warn"}
-          >
+    <div className={cn("flex flex-col", stack)}>
+      {/* The header and what is wrong now belong together. */}
+      <div className="flex flex-col gap-2">
+        <PageHeader
+          crumbs={[
+            <Link key="ps" to={"/projects" as string} className="hover:text-fg">
+              Projects
+            </Link>,
             <Link
-              to={`/projects/${project}/${env}/services/${name}/deployments/${svc.deployment.id}` as string}
-              className="underline-offset-2 hover:underline"
+              key="p"
+              to={`/projects/${project}/${env}` as string}
+              className="hover:text-fg"
             >
-              Deployment {svc.deployment.fromRevision} →{" "}
-              {svc.deployment.toRevision}:{" "}
-              {deploymentStatusLabel[svc.deployment.status]}
-            </Link>
-            {svc.deployment.message && ` — ${svc.deployment.message}`}
-          </Alert>
-        )}
+              {project} / {env}
+            </Link>,
+          ]}
+          title={name}
+          status={
+            <span className="flex items-center gap-2">
+              <ServiceState service={svc} />
+              <ServiceTaskDots service={svc} />
+            </span>
+          }
+          actions={
+            <>
+              <div className="border-line flex items-center rounded-sm border">
+                <IconButton
+                  label="Scale down"
+                  disabled={svc.desiredCount === 0 || scale.isPending}
+                  onClick={() => scale.mutate(svc.desiredCount - 1)}
+                >
+                  <Minus className="size-3.5" />
+                </IconButton>
+                <span
+                  className="w-14 text-center font-mono text-xs"
+                  title="desired tasks"
+                >
+                  {svc.desiredCount} {svc.desiredCount === 1 ? "task" : "tasks"}
+                </span>
+                <IconButton
+                  label="Scale up"
+                  disabled={scale.isPending}
+                  onClick={() => scale.mutate(svc.desiredCount + 1)}
+                >
+                  <Plus className="size-3.5" />
+                </IconButton>
+              </div>
+              <Button
+                disabled={
+                  actions.pending || svc.spec.image === AWAITING_BUILD || !!lock
+                }
+                onClick={() => void actions.redeploy(path)}
+                title={
+                  lock
+                    ? `Deploys to ${env} are locked: ${lock.reason}`
+                    : "Restart every task with a rolling deployment"
+                }
+              >
+                <RefreshCw className="size-3.5" /> Redeploy
+              </Button>
+              <Button
+                variant="danger"
+                onClick={async () =>
+                  (await confirmAction(`Delete ${name}? All its tasks stop.`)) && del.mutate()
+                }
+              >
+                <Trash2 className="size-3.5" /> Delete
+              </Button>
+            </>
+          }
+        />
+        <DeployLockBanner project={project} env={env} />
+        {svc.status &&
+          (svc.spec.image === AWAITING_BUILD ? (
+            <Alert tone="info">
+              Waiting for the first build. Tasks start when it is deployed; see
+              the Builds tab.
+            </Alert>
+          ) : (
+            <Alert>{svc.status}</Alert>
+          ))}
+        {svc.deployment &&
+          svc.deployment.status !== "succeeded" &&
+          svc.deployment.status !== "superseded" && (
+            <Alert
+              tone={deploymentActive(svc.deployment) ? "info" : "warn"}
+            >
+              <Link
+                to={`/projects/${project}/${env}/services/${name}/deployments/${svc.deployment.id}` as string}
+                className="underline-offset-2 hover:underline"
+              >
+                Deployment {svc.deployment.fromRevision} →{" "}
+                {svc.deployment.toRevision}:{" "}
+                {deploymentStatusLabel[svc.deployment.status]}
+              </Link>
+              {svc.deployment.message && ` — ${svc.deployment.message}`}
+            </Alert>
+          )}
+      </div>
       <div className={cn("grid grid-cols-2 md:grid-cols-4", gap)}>
         <StatTile
           label="Running"
@@ -292,99 +295,101 @@ export function ServicePage() {
           </dl>
         </Panel>
       )}
-      <Tabs
-        tabs={[
-          "metrics",
-          "traffic",
-          "networking",
-          "autoscaling",
-          "security",
-          "logs",
-          "tasks",
-          "deployments",
-          "deploy",
-          "builds",
-          "variables",
-          "s3",
-          "revisions",
-          "placement",
-          "spec",
-        ] as Tab[]}
-        value={tab}
-        onChange={setTab}
-      />
-      <ErrorBoundary resetKey={tab}>
-        {tab === "metrics" && (
-          <MetricsPanel
-            path={path}
-            by="task"
-            shorten={shortTask}
-            memoryLimit={Math.max(svc.spec.resources.memoryLimit ?? 0, 0) * 1024 * 1024}
-          />
-        )}
-        {tab === "traffic" && (
-          <div className={cn("flex flex-col", gap)}>
-            <TrafficPanel path={`${path}/traffic`} scope="service" />
-            <RequestsTail filter={{ project, environment: env, service: name }} />
-          </div>
-        )}
-        {tab === "networking" && <NetworkingTab path={path} spec={svc.spec} project={project} env={env} service={name} dnsName={svc.dnsName} />}
-        {tab === "autoscaling" && (
-          <AutoscalingPanel
-            path={path}
-            desired={svc.desiredCount}
-            running={svc.running}
-          />
-        )}
-        {tab === "security" && (
-          <ServiceSecurityPanel path={path} project={project} env={env} name={name} />
-        )}
-        {tab === "tasks" && <ServiceTasks id={svc.id} path={path} />}
-        {tab === "logs" && (
-          <LogsView
-            filter={{ project, environment: env, service: name }}
-            showSource={false}
-          />
-        )}
-        {tab === "deployments" && (
-          <DeploymentsTable
-            path={`${path}/deployments`}
-            project={project}
-            env={env}
-            service={name}
-            currentRevision={svc.revision}
-          />
-        )}
-        {tab === "deploy" && (
-          <DeployTab project={project} env={env} name={name} path={path} spec={svc.spec} />
-        )}
-        {tab === "builds" && <BuildsPanel path={path} />}
-        {tab === "variables" && (
-          <ServiceVariables
-            key={svc.revision}
-            path={path}
-            project={project}
-            env={env}
-            spec={svc.spec}
-          />
-        )}
-        {tab === "s3" && <ServiceS3Panel path={path} />}
-        {tab === "revisions" && (
-          <Revisions path={path} project={project} window={projects?.find((x) => x.name === project)?.rollbackWindow} />
-        )}
-        {tab === "placement" && (
-          <div className={cn("flex flex-col", gap)}>
-            <ServiceResourcesPanel path={path} service={svc} />
-            <ServicePlacementPanel
+      <div className="flex min-w-0 flex-col gap-1.5 sm:gap-2 md:gap-3 lg:gap-4">
+        <Tabs
+          tabs={[
+            "metrics",
+            "traffic",
+            "networking",
+            "autoscaling",
+            "security",
+            "logs",
+            "tasks",
+            "deployments",
+            "deploy",
+            "builds",
+            "variables",
+            "s3",
+            "revisions",
+            "placement",
+            "spec",
+          ] as Tab[]}
+          value={tab}
+          onChange={setTab}
+        />
+        <ErrorBoundary resetKey={tab}>
+          {tab === "metrics" && (
+            <MetricsPanel
               path={path}
-              service={svc}
-              projectNodes={projects?.find((x) => x.name === project)?.nodes ?? []}
-              projectTo={`/projects/${project}/${env}`}
+              by="task"
+              shorten={shortTask}
+              memoryLimit={Math.max(svc.spec.resources.memoryLimit ?? 0, 0) * 1024 * 1024}
             />
-          </div>
-        )}
-        {tab === "spec" && <SpecEditor path={path} spec={svc.spec} project={project} env={env} service={name} dnsName={svc.dnsName} />}
-      </ErrorBoundary>
+          )}
+          {tab === "traffic" && (
+            <div className={cn("flex flex-col", stack)}>
+              <TrafficPanel path={`${path}/traffic`} scope="service" />
+              <RequestsTail filter={{ project, environment: env, service: name }} />
+            </div>
+          )}
+          {tab === "networking" && <NetworkingTab path={path} spec={svc.spec} project={project} env={env} service={name} dnsName={svc.dnsName} />}
+          {tab === "autoscaling" && (
+            <AutoscalingPanel
+              path={path}
+              desired={svc.desiredCount}
+              running={svc.running}
+            />
+          )}
+          {tab === "security" && (
+            <ServiceSecurityPanel path={path} project={project} env={env} name={name} />
+          )}
+          {tab === "tasks" && <ServiceTasks id={svc.id} path={path} />}
+          {tab === "logs" && (
+            <LogsView
+              filter={{ project, environment: env, service: name }}
+              showSource={false}
+            />
+          )}
+          {tab === "deployments" && (
+            <DeploymentsTable
+              path={`${path}/deployments`}
+              project={project}
+              env={env}
+              service={name}
+              currentRevision={svc.revision}
+            />
+          )}
+          {tab === "deploy" && (
+            <DeployTab project={project} env={env} name={name} path={path} spec={svc.spec} />
+          )}
+          {tab === "builds" && <BuildsPanel path={path} />}
+          {tab === "variables" && (
+            <ServiceVariables
+              key={svc.revision}
+              path={path}
+              project={project}
+              env={env}
+              spec={svc.spec}
+            />
+          )}
+          {tab === "s3" && <ServiceS3Panel path={path} />}
+          {tab === "revisions" && (
+            <Revisions path={path} project={project} window={projects?.find((x) => x.name === project)?.rollbackWindow} />
+          )}
+          {tab === "placement" && (
+            <div className={cn("flex flex-col", stack)}>
+              <ServiceResourcesPanel path={path} service={svc} />
+              <ServicePlacementPanel
+                path={path}
+                service={svc}
+                projectNodes={projects?.find((x) => x.name === project)?.nodes ?? []}
+                projectTo={`/projects/${project}/${env}`}
+              />
+            </div>
+          )}
+          {tab === "spec" && <SpecEditor path={path} spec={svc.spec} project={project} env={env} service={name} dnsName={svc.dnsName} />}
+        </ErrorBoundary>
+      </div>
     </div>
   );
 }
@@ -392,7 +397,7 @@ export function ServicePage() {
 function ServiceTasks({ id, path }: { id: string; path: string }) {
   const { data = [], isLoading } = useTasks({ id, path });
   return (
-    <Panel flush>
+    <Panel>
       <TasksTable tasks={data} loading={isLoading} showService={false} />
     </Panel>
   );
@@ -417,9 +422,8 @@ function Revisions({
   const current = data.find((r) => r.current);
   const other = data.find((r) => r.revision === compare);
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <Panel
-        flush
         title="Revisions"
         actions={
           window !== undefined && (
@@ -435,7 +439,7 @@ function Revisions({
         <DataTable
           rows={data}
           rowKey={(r) => String(r.revision)}
-          empty={!isLoading && <p className="text-muted p-3 text-xs">No revisions.</p>}
+          empty={!isLoading && <p className="text-muted py-3 text-xs">No revisions.</p>}
           columns={[
             {
               header: "Revision",
@@ -603,7 +607,7 @@ function SpecEditor({ path, spec, ...names }: { path: string; spec: Spec; projec
               value={text}
               onChange={(e) => setText(e.target.value)}
               spellCheck={false}
-              className="bg-bg border-line-strong h-96 w-full rounded-input border p-2 font-mono text-[11px] leading-relaxed"
+              className="bg-bg border-control h-96 w-full rounded-input border p-2 font-mono text-[11px] leading-relaxed"
             />
             <div>
               <Button variant="primary" onClick={submit} disabled={apply.isPending}>

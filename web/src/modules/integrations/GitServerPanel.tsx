@@ -54,7 +54,7 @@ export function GitServerPanel() {
 
   return (
     <Panel title="Git">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-7 gap-y-5 lg:grid-cols-2">
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <GiteaIcon />
@@ -121,10 +121,10 @@ export function GitServerPanel() {
             </Link>
           </div>
           {external.length > 0 && (
-            <ul className="flex flex-col gap-0.5 text-xs">
+            <ul className="divide-line border-line flex flex-col divide-y border-t text-xs">
               <LazyItems items={external}>
                 {(c) => (
-                  <li key={c.id}>
+                  <li key={c.id} className="py-1.5">
                     <Link to={`/integrations/git/${c.name}` as string} className="hover:text-accent">
                       <span className="font-medium">{c.name}</span>{" "}
                       <span className="text-muted">

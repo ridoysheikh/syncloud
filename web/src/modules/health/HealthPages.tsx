@@ -13,7 +13,7 @@ import { StatTile } from "@/ui/StatTile";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 
 interface Incident {
   id: string;
@@ -83,7 +83,7 @@ export function ServiceHealthPage() {
   const count = (s: ServiceHealth["state"]) =>
     data.filter((x) => x.state === s).length;
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Health"]} title="Service health" />
       <div className={cn("grid grid-cols-2 md:grid-cols-4", gap)}>
         <StatTile
@@ -107,7 +107,10 @@ export function ServiceHealthPage() {
           tone={data.some((x) => x.incident) ? "bad" : undefined}
         />
       </div>
-      <Panel title="Services" flush>
+      <Panel
+        title="Services"
+        description="Every routed service is checked end to end through Traefik every 15 seconds, with no setup. Only healthy tasks receive traffic."
+      >
         <DataTable
           rows={data}
           rowKey={(h) => h.serviceId}
@@ -200,10 +203,6 @@ export function ServiceHealthPage() {
           ]}
         />
       </Panel>
-      <p className="text-faint text-xs">
-        Every routed service is checked end to end through Traefik every 15
-        seconds, with no setup. Only healthy tasks receive traffic.
-      </p>
     </div>
   );
 }
@@ -225,9 +224,9 @@ export function IncidentsPage() {
     refetchInterval: 30000,
   });
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Health"]} title="Incidents" />
-      <Panel flush>
+      <Panel>
         <DataTable
           rows={data}
           rowKey={(i) => i.id}

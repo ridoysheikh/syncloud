@@ -61,7 +61,7 @@ export const commandError = (f: CommandForm) =>
       : null;
 
 const textarea =
-  "bg-bg border-line-strong focus:border-line-accent placeholder:text-faint w-full rounded-input border p-2 font-mono text-xs outline-none";
+  "bg-bg border-control focus:border-line-accent placeholder:text-faint w-full rounded-input border p-2 font-mono text-xs outline-none";
 
 /** The command a service runs, as a choice of mode and its fields. */
 export function CommandFields({

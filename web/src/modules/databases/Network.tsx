@@ -59,9 +59,9 @@ export function AccessEditor({
           or a service.
         </p>
       ) : (
-        <ul className="divide-line border-line divide-y rounded-sm border">
+        <ul className="divide-line border-line divide-y border-y">
           {value.map((p) => (
-            <li key={p} className="flex items-center gap-2 px-2 py-1">
+            <li key={p} className="flex items-center gap-2 py-1.5 pl-1">
               <code className="min-w-0 flex-1 truncate font-mono">{p}</code>
               <span className="text-faint hidden truncate sm:inline">
                 {describe(p)}
@@ -178,7 +178,7 @@ export function PublicFields({
             rows={3}
             placeholder={"203.0.113.0/24\n198.51.100.7"}
             className={cn(
-              "bg-bg border-line-strong focus:border-line-accent w-full rounded-input border px-2 py-1 font-mono text-xs outline-none",
+              "bg-bg border-control focus:border-line-accent w-full rounded-input border px-2 py-1 font-mono text-xs outline-none",
             )}
           />
         </Field>

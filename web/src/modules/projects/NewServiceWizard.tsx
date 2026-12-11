@@ -47,7 +47,7 @@ import {
   type PlacementForm,
   type ScalingForm,
 } from "./ServiceSetup";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { toVars, VarsEditor, varsError, type VarRow } from "./VarsEditor";
 import {
   BranchInput,
@@ -297,7 +297,7 @@ export function NewServiceWizard() {
     ? `/projects/${params.project}/${params.env ?? ""}`
     : "/projects";
   return (
-    <div className={cn("mx-auto flex w-full max-w-5xl flex-col", gap)}>
+    <div className={cn("mx-auto flex w-full max-w-5xl flex-col", stack)}>
       <PageHeader
         crumbs={["Projects", ...(params.project ? [params.project] : [])]}
         title="New service"
@@ -339,7 +339,7 @@ export function NewServiceWizard() {
             </li>
           ))}
         </ol>
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-3">
           <Panel title={step}>
             {step === "Source" && (
               <SourceStep
@@ -411,7 +411,7 @@ export function NewServiceWizard() {
                 : "Could not create the service"}
             </Alert>
           )}
-          <div className="flex justify-between">
+          <div className="border-line-strong flex justify-between border-t pt-3">
             <Button
               variant="ghost"
               disabled={idx === 0}
@@ -718,16 +718,18 @@ function BasicsStep({
 function DeployStep({ f, set }: { f: Form; set: SetFn }) {
   const digest = f.source === "image" && pinned(f.image);
   return (
-    <div className="flex flex-col gap-3">
+    <div className="divide-line flex flex-col divide-y [&>*]:py-4 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
       {f.source === "git" ? (
-        <Toggle
-          checked={f.autoDeploy}
-          onChange={(v) => set("autoDeploy", v)}
-          label="Deploy new pushes automatically"
-          hint="Every successful build of a new commit is deployed. Off: deploy builds by hand."
-        />
+        <div>
+          <Toggle
+            checked={f.autoDeploy}
+            onChange={(v) => set("autoDeploy", v)}
+            label="Deploy new pushes automatically"
+            hint="Every successful build of a new commit is deployed. Off: deploy builds by hand."
+          />
+        </div>
       ) : (
-        <>
+        <div className="flex flex-col gap-3">
           <Toggle
             checked={f.imageAutoDeploy && !digest}
             disabled={digest}
@@ -754,7 +756,7 @@ function DeployStep({ f, set }: { f: Form; set: SetFn }) {
               </div>
             </ChoiceField>
           )}
-        </>
+        </div>
       )}
       <CommandFields value={f.run} onChange={(v) => set("run", v)} />
       <ReleaseCommandLists
@@ -797,7 +799,7 @@ function Row({ k, children }: { k: string; children: ReactNode }) {
   return (
     <>
       <dt className="text-muted">{k}</dt>
-      <dd className="min-w-0 break-all">{children}</dd>
+      <dd className="text-fg min-w-0 break-all">{children}</dd>
     </>
   );
 }
@@ -898,11 +900,11 @@ function Review({
         {names.length === 0 ? (
           <span className="text-faint">none</span>
         ) : (
-          <span className="flex flex-wrap gap-1">
+          <span className="flex flex-wrap gap-x-3 gap-y-0.5">
             {names.map((n) => (
               <span
                 key={n}
-                className="border-line rounded-sm border px-1 font-mono"
+                className="text-fg font-mono"
                 title={n in vars ? "service" : "shared"}
               >
                 {n}

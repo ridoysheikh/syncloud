@@ -283,7 +283,7 @@ export function AddDomainWizard() {
         </div>
       )}
       {step === "Certificates" && (
-        <div className="flex max-w-xl flex-col gap-3">
+        <div className="flex max-w-xl flex-col gap-5">
           <Toggle
             checked={wildcardCert}
             onChange={setWildcardCert}
@@ -295,7 +295,7 @@ export function AddDomainWizard() {
             }
           />
           <div className="flex flex-col gap-2">
-            <span className="text-muted text-xs">
+            <span className="text-muted text-xs font-semibold">
               How is _acme-challenge answered? (Wildcard certificates are proved
               with it.)
             </span>

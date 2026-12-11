@@ -11,7 +11,7 @@ import { EmptyState } from "@/ui/EmptyState";
 import { StatusBadge } from "@/ui/controls";
 import { NodeLink } from "@/entities/nodes";
 import { TaskState } from "@/entities/tasks";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { GitServerPanel } from "@/modules/integrations/GitServerPanel";
 
 interface SystemTask {
@@ -48,7 +48,7 @@ export function PlatformPage() {
   const running = data.filter((t) => t.state === "running").length;
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Settings"]}
         title="Platform components"
@@ -61,7 +61,7 @@ export function PlatformPage() {
         }
       />
       <GitServerPanel />
-      <Panel title="Components" flush>
+      <Panel title="Components">
         <DataTable
           rows={data}
           rowKey={(t) => t.taskId}
@@ -87,11 +87,11 @@ export function PlatformPage() {
             { header: "Started", cell: (t) => <span className="text-muted">{t.state === "running" ? since(t.startedAt) : "—"}</span> },
           ]}
         />
+        <p className="text-faint mt-2 text-xs">
+          Versions are pinned per SynCloud release and upgraded together with the controller. Components are re-applied every minute, so a
+          container removed by hand comes back.
+        </p>
       </Panel>
-      <p className="text-faint text-xs">
-        Versions are pinned per SynCloud release and upgraded together with the controller. Components are re-applied every minute, so a
-        container removed by hand comes back.
-      </p>
     </div>
   );
 }

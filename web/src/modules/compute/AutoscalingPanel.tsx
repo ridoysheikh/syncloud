@@ -16,7 +16,7 @@ import { StatTile } from "@/ui/StatTile";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { Select } from "@/ui/select";
 
@@ -146,7 +146,7 @@ export function AutoscalingPanel({
   const err = save.error ?? off.error ?? error;
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       {err && (
         <Alert>
           {err instanceof ApiError ? err.message : "Request failed"}
@@ -234,7 +234,7 @@ export function AutoscalingPanel({
         </>
       ) : (
         <Panel title={p ? "Edit autoscaling" : "Autoscaling"}>
-          <form onSubmit={submit} className="flex max-w-2xl flex-col gap-2">
+          <form onSubmit={submit} className="flex max-w-2xl flex-col gap-3">
             {!p && (
               <p className="text-muted text-xs">
                 Target tracking, like ECS: every 15 seconds the task count moves
@@ -295,7 +295,7 @@ export function AutoscalingPanel({
                 />
               </Field>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="border-line grid grid-cols-1 gap-2 border-t pt-3 sm:grid-cols-3">
               <Field label="Scale-out cooldown" hint="seconds">
                 <Input
                   type="number"
@@ -339,7 +339,7 @@ export function AutoscalingPanel({
           </form>
         </Panel>
       )}
-      <Panel title="Scaling history" flush>
+      <Panel title="Scaling history">
         <DataTable
           rows={events.data ?? []}
           rowKey={(e) => String(e.id)}
@@ -412,7 +412,7 @@ function ScalingCharts({ path, metric }: { path: string; metric: Metric }) {
   const start = Date.parse(data.start),
     end = Date.parse(data.end);
   return (
-    <div className={cn("grid grid-cols-1 xl:grid-cols-2", gap)}>
+    <div className={cn("grid grid-cols-1 xl:grid-cols-2", stack)}>
       <Panel title="Tasks (last hour)">
         <HistoryChart
           series={lines.tasks}

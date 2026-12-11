@@ -17,7 +17,7 @@ import { EmptyState } from "@/ui/EmptyState";
 import { StatTile } from "@/ui/StatTile";
 import { Alert, Button, Input, StatusBadge } from "@/ui/controls";
 import { Select } from "@/ui/select";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { CertLink, CertNames, CertSource, CertStatus } from "./CertBits";
 import {
   dateOnly,
@@ -112,7 +112,7 @@ export function SslPage() {
       c.status === "awaiting_dns",
   ).length;
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Domains"]}
         title="SSL certificates"
@@ -163,7 +163,6 @@ export function SslPage() {
       <BaseWildcard certs={data} />
       <Panel
         title="Every certificate"
-        flush
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             <div className="relative">

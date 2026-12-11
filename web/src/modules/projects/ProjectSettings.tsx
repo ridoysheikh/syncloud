@@ -5,7 +5,7 @@ import { Lock, LockOpen, Plus, Trash2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { since } from "@/lib/nodes";
 import type { Service } from "@/lib/workloads";
-import { Panel } from "@/ui/Panel";
+import { FormSection } from "@/ui/Panel";
 import {
   Alert,
   Button,
@@ -16,7 +16,6 @@ import {
   Toggle,
 } from "@/ui/controls";
 import { alertDialog, confirmChoice } from "@/ui/dialogs";
-import { cn, gap } from "@/ui/cn";
 import { Select } from "@/ui/select";
 
 /* Project › Settings (Phase 15d): environments with their deploy policy,
@@ -143,10 +142,10 @@ function EnvironmentRow({
     if (r.ok) del.mutate(r.option);
   };
   return (
-    <li className="flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0">
+    <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="font-mono text-sm">{e.name}</span>
+          <h3 className="text-fg font-mono text-sm font-semibold">{e.name}</h3>
           <span className="text-faint text-xs">
             {services} {services === 1 ? "service" : "services"}
           </span>
@@ -277,72 +276,73 @@ export function EnvironmentsPanel({
     if (name) add.mutate();
   };
   return (
-    <Panel title="Environments">
-      <div className={cn("flex flex-col", gap)}>
-        <ul className="divide-line flex flex-col divide-y">
-          {envs.map((e) => (
-            <EnvironmentRow
-              key={e.id}
-              project={project}
-              e={e}
-              services={services.filter((s) => s.environment === e.name).length}
-              last={envs.length === 1}
-            />
-          ))}
-        </ul>
-        <form
-          onSubmit={submit}
-          className="border-line flex flex-wrap items-end gap-1.5 border-t pt-3"
-        >
-          <Field label="New environment">
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value.toLowerCase())}
-              placeholder="e.g. qa"
-              className="w-40 font-mono"
-            />
-          </Field>
-          <Field label="Copy from">
-            <Select
-              value={from}
-              onChange={setFrom}
-            >
-              <option value="">nothing (empty)</option>
-              {envs
-                .filter((e) => !e.deleting)
-                .map((e) => (
-                  <option key={e.id} value={e.name}>
-                    {e.name}
-                  </option>
-                ))}
-            </Select>
-          </Field>
-          {from && (
-            <span className="flex h-8 items-center">
-              <Toggle
-                checked={start}
-                onChange={setStart}
-                label="Start the copied services"
-              />
-            </span>
-          )}
-          <Button type="submit" disabled={!name || add.isPending}>
-            <Plus className="size-3.5" /> {from ? "Copy" : "Add"}
-          </Button>
-        </form>
+    <FormSection
+      title="Environments"
+      description="Separate copies of the project, each with its own services, shared variables and deploy policy."
+    >
+      <ul className="divide-line flex flex-col divide-y">
+        {envs.map((e) => (
+          <EnvironmentRow
+            key={e.id}
+            project={project}
+            e={e}
+            services={services.filter((s) => s.environment === e.name).length}
+            last={envs.length === 1}
+          />
+        ))}
+      </ul>
+      <form
+        onSubmit={submit}
+        className="border-line-strong flex flex-wrap items-end gap-2 border-t pt-3"
+      >
+        <Field label="New environment">
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value.toLowerCase())}
+            placeholder="e.g. qa"
+            className="w-40 font-mono"
+          />
+        </Field>
+        <Field label="Copy from">
+          <Select
+            value={from}
+            onChange={setFrom}
+          >
+            <option value="">nothing (empty)</option>
+            {envs
+              .filter((e) => !e.deleting)
+              .map((e) => (
+                <option key={e.id} value={e.name}>
+                  {e.name}
+                </option>
+              ))}
+          </Select>
+        </Field>
         {from && (
-          <p className="text-faint text-xs">
-            Copies the shared variables, every service's current spec (at 0
-            tasks unless started), jobs and security group memberships. Custom
-            domains, public ports, Git sources, S3 bindings and databases are
-            not copied.
-          </p>
+          <span className="flex h-8 items-center">
+            <Toggle
+              checked={start}
+              onChange={setStart}
+              label="Start the copied services"
+            />
+          </span>
         )}
-        {add.error && (
-          <Alert>{errText(add.error, "Could not add the environment")}</Alert>
-        )}
-      </div>
-    </Panel>
+        <Button type="submit" disabled={!name || add.isPending}>
+          <Plus className="size-3.5" /> {from ? "Copy" : "Add"}
+        </Button>
+      </form>
+      {from && (
+        <p className="text-faint text-xs">
+          Copies the shared variables, every service's current spec (at 0
+          tasks unless started), jobs and security group memberships. Custom
+          domains, public ports, Git sources, S3 bindings and databases are
+          not copied.
+        </p>
+      )}
+      {add.error && (
+        <Alert>{errText(add.error, "Could not add the environment")}</Alert>
+      )}
+    </FormSection>
   );
 }
 
@@ -392,11 +392,11 @@ export function DangerZone({
     if (r.ok) del.mutate(r.option);
   };
   return (
-    <Panel title="Danger zone">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="text-muted">
-          Delete the project, its environments and, if you choose, its services.
-        </span>
+    <FormSection
+      title="Danger zone"
+      description="Delete the project, its environments and, if you choose, its services."
+    >
+      <div>
         <Button
           variant="danger"
           disabled={del.isPending}
@@ -405,6 +405,6 @@ export function DangerZone({
           <Trash2 className="size-3.5" /> Delete project
         </Button>
       </div>
-    </Panel>
+    </FormSection>
   );
 }

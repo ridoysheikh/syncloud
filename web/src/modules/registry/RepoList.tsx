@@ -13,7 +13,7 @@ import { IconButton, Input, StatusBadge } from "@/ui/controls";
 import { Segmented } from "@/ui/choice";
 import { Select } from "@/ui/select";
 import { alertDialog, confirmDialog } from "@/ui/dialogs";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import type { RepoUsage } from "./UsagePanel";
 
 /* The registry's repositories at a glance, and deleting a whole repository. */
@@ -191,8 +191,8 @@ export function RepoOverview({
   const unused = repos.filter((r) => !(users.get(r.name) ?? []).length).length;
 
   return (
-    <div className={cn("flex flex-col", gap)}>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+    <div className={cn("flex flex-col", stack)}>
+      <div className={cn("grid grid-cols-2 md:grid-cols-4", gap)}>
         <StatTile label="Repositories" value={repos.length} hint={`${repos.reduce((n, r) => n + r.tags, 0)} tags`} />
         <StatTile label="Size" value={total === undefined ? "…" : bytes(total)} hint="layers counted once per repository" />
         <StatTile label="Run by services" value={repos.length - unused} hint={`${unused} not in use`} />
@@ -204,7 +204,6 @@ export function RepoOverview({
       </div>
       <Panel
         title={`Repositories (${repos.length})`}
-        flush
         actions={
           <Segmented<Filter>
             size="sm"
@@ -220,7 +219,7 @@ export function RepoOverview({
           />
         }
       >
-        <div className="border-line flex flex-wrap items-center gap-2 border-b p-1.5 md:px-3">
+        <div className="flex flex-wrap items-center gap-2 py-2">
           <div className="relative w-full max-w-xs">
             <Search className="text-faint pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
             <Input

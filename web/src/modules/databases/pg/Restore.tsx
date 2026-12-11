@@ -6,9 +6,9 @@ import { api } from "@/lib/api";
 import { dbPath, useDatabases, type Database } from "@/lib/databases";
 import { usePgBackups } from "@/lib/pg";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { FormSection, FormSections } from "@/ui/Panel";
 import { Alert, Button, Field, Input } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { ChoiceCards } from "@/ui/choice";
 import { errText } from "./shared";
 import { Select } from "@/ui/select";
@@ -89,7 +89,7 @@ export function PgRestorePage() {
   });
 
   return (
-    <div className={cn("mx-auto flex w-full max-w-4xl flex-col", gap)}>
+    <div className={cn("mx-auto flex w-full max-w-4xl flex-col", stack)}>
       <PageHeader
         crumbs={[
           <Link to={"/databases" as string} className="hover:text-fg">
@@ -114,14 +114,14 @@ export function PgRestorePage() {
         </Alert>
       )}
       <form
-        className={cn("flex flex-col", gap)}
+        className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           create.mutate();
         }}
       >
-        <Panel title="Restore to">
-          <div className="flex flex-col gap-3 text-xs">
+        <FormSections className="text-xs">
+          <FormSection title="Restore to">
             <p className="text-muted">
               {name} is not changed: the restore builds a new database from its
               base backup and replays the archived WAL up to the moment you
@@ -215,62 +215,61 @@ export function PgRestorePage() {
                 it.
               </p>
             )}
-          </div>
-        </Panel>
-        <Panel title="New database">
-          <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-            <Field
-              label="Name"
-              hint="Its database inside keeps the source's name, and the source's users and passwords come along."
-            >
-              <Input
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                required
-                maxLength={29}
-                pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?"
-              />
-            </Field>
-            <Field label="Where">
-              <Select
-                value={placement}
-                onChange={(v) =>
-                  setPlacement(v as typeof placement)
-                }
-                className="w-full"
+          </FormSection>
+          <FormSection title="New database">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Field
+                label="Name"
+                hint="Its database inside keeps the source's name, and the source's users and passwords come along."
               >
-                {src && !src.standalone && (
-                  <option value="same">
-                    {src.project} / {src.environment}
-                  </option>
-                )}
-                <option value="standalone">Standalone</option>
-              </Select>
-            </Field>
-            <Field
-              label="Read replicas"
-              hint="Size and settings are copied from the source."
-            >
-              <Select
-                value={replicas}
-                onChange={(v) => setReplicas(Number(v))}
-                className="w-full"
+                <Input
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  required
+                  maxLength={29}
+                  pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?"
+                />
+              </Field>
+              <Field label="Where">
+                <Select
+                  value={placement}
+                  onChange={(v) => setPlacement(v as typeof placement)}
+                  className="w-full"
+                >
+                  {src && !src.standalone && (
+                    <option value="same">
+                      {src.project} / {src.environment}
+                    </option>
+                  )}
+                  <option value="standalone">Standalone</option>
+                </Select>
+              </Field>
+              <Field
+                label="Read replicas"
+                hint="Size and settings are copied from the source."
               >
-                {[0, 1, 2, 3].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-          <p className="text-faint mt-2 text-xs">
-            It archives to the same bucket under its own prefix. Restoring takes
-            as long as downloading the base backup and replaying the WAL.
-          </p>
-        </Panel>
+                <Select
+                  value={replicas}
+                  onChange={(v) => setReplicas(Number(v))}
+                  className="w-full"
+                >
+                  {[0, 1, 2, 3].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            <p className="text-faint">
+              It archives to the same bucket under its own prefix. Restoring
+              takes as long as downloading the base backup and replaying the
+              WAL.
+            </p>
+          </FormSection>
+        </FormSections>
         {create.error && <Alert>{errText(create.error)}</Alert>}
-        <div className="flex items-center gap-2">
+        <div className="border-line-strong flex items-center gap-2 border-t pt-3">
           <Button
             type="submit"
             variant="primary"

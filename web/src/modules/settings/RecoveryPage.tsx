@@ -8,7 +8,7 @@ import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { Dialog } from "@/ui/Dialog";
 import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 
 const kinds: Record<RecoveryItem["kind"], string> = {
   database: "Database",
@@ -28,7 +28,7 @@ export function RecoveryPage() {
   const done = items.filter((i) => i.state === "done").length;
   const failed = items.filter((i) => i.state === "failed" || i.state === "lost").length;
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         title={r?.drill ? (r.move ? "Move to this server" : "Recovery drill") : "Recovery"}
         status={
@@ -85,18 +85,18 @@ export function RecoveryPage() {
       )}
       {!!r?.manual?.length && (
         <Panel title="For you to do">
-          <ul className="flex flex-col gap-1 text-xs">
+          <ul className="divide-line flex flex-col divide-y text-xs">
             {r.manual.map((m) => (
-              <li key={m}>{m}</li>
+              <li key={m} className="py-1.5">{m}</li>
             ))}
           </ul>
         </Panel>
       )}
       {!!r?.dnsChanged?.length && (
         <Panel title="DNS records moved to this server">
-          <ul className="text-muted flex flex-col gap-1 font-mono text-xs">
+          <ul className="divide-line flex flex-col divide-y font-mono text-xs">
             {r.dnsChanged.map((m) => (
-              <li key={m}>{m}</li>
+              <li key={m} className="py-1.5">{m}</li>
             ))}
           </ul>
         </Panel>

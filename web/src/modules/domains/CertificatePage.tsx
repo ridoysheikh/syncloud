@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { FormSection, FormSections, Panel } from "@/ui/Panel";
 import { StatTile } from "@/ui/StatTile";
 import { Tabs } from "@/ui/Tabs";
 import { DataTable } from "@/ui/DataTable";
@@ -33,7 +33,7 @@ import { Segmented } from "@/ui/choice";
 import { Select } from "@/ui/select";
 import { confirmAction } from "@/ui/dialogs";
 import { since } from "@/lib/nodes";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { CertNames, CertSource, CertStatus } from "./CertBits";
 import { NamesEditor, nameProblem } from "./NamesEditor";
 import { Propagation } from "./Propagation";
@@ -93,7 +93,7 @@ function ChallengeTab({ c }: { c: Certificate }) {
     ),
   ];
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn("flex flex-col", stack)}>
       {cnamesMissing.length > 0 ? (
         <Alert tone="warn">
           <div className="flex flex-col gap-1">
@@ -153,19 +153,13 @@ function ChallengeTab({ c }: { c: Certificate }) {
         return (
           <Panel
             key={name}
-            title={
-              <span className="flex items-center gap-2">
-                <span className="font-mono normal-case">{name}</span>
-                <span className="text-faint normal-case">
-                  proves {chs.flatMap((x) => x.names).join(", ")}
-                </span>
-              </span>
-            }
+            title={<span className="font-mono">{name}</span>}
+            description={`proves ${chs.flatMap((x) => x.names).join(", ")}`}
           >
-            <div className="flex flex-col gap-2">
+            <div className="divide-line flex flex-col divide-y [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
               {(first.mode === "delegated" || first.mode === "builtin") &&
                 first.target && (
-                  <div className="border-line flex flex-col gap-2 rounded-sm border p-2">
+                  <div className="flex flex-col gap-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <b>CNAME</b>
                       <StatusBadge
@@ -294,7 +288,7 @@ function ValueRow({
 function Overview({ c, onTab }: { c: Certificate; onTab: (t: Tab) => void }) {
   const issued = c.notAfter && !c.notAfter.startsWith("0001");
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn("flex flex-col", stack)}>
       {c.status === "awaiting_dns" && c.order && (
         <Alert tone="warn">
           This certificate waits for DNS records.{" "}
@@ -365,7 +359,7 @@ function Overview({ c, onTab }: { c: Certificate; onTab: (t: Tab) => void }) {
           hint={c.usedBy.length ? "hosts" : "no route uses it yet"}
         />
       </div>
-      <div className={cn("grid grid-cols-1 lg:grid-cols-2", gap)}>
+      <div className={cn("grid grid-cols-1 lg:grid-cols-2", stack)}>
         <Panel title="Names">
           <CertNames names={c.names} max={50} />
         </Panel>
@@ -425,7 +419,7 @@ function Details({ c }: { c: Certificate }) {
     }
   };
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn("flex flex-col", stack)}>
       <Panel
         title="Certificate"
         actions={
@@ -525,7 +519,7 @@ function History({ id }: { id: string }) {
     requested: "info",
   };
   return (
-    <Panel title="History" flush>
+    <Panel title="History">
       <DataTable
         rows={data}
         rowKey={(e) => String(e.id)}
@@ -609,251 +603,247 @@ function SettingsTab({ c }: { c: Certificate }) {
   const namesChanged =
     names.length !== c.names.length || names.some((n) => !c.names.includes(n));
   return (
-    <div className={cn("grid grid-cols-1 lg:grid-cols-2", gap)}>
-      <div className="flex flex-col gap-2">
-        <Panel title="Renewal">
-          <div className="flex flex-col gap-3">
-            <Toggle
-              checked={c.autoRenew && c.source !== "imported"}
-              disabled={c.source === "imported" || c.source === "self-signed"}
-              onChange={(v) => patch.mutate({ autoRenew: v })}
-              label="Renew by itself"
-              hint={
-                c.source === "imported"
-                  ? "An imported certificate cannot renew: replace it with a new one from your provider; an alert warns before it expires."
-                  : "30 days before it expires, or a third of its life for short certificates."
-              }
-            />
-            {acme && (
-              <>
-                <Field
-                  label="Authority"
-                  hint="Used from the next issuance. The current certificate keeps serving until the new one is valid."
+    <FormSections>
+      <FormSection title="Renewal">
+        <div className="flex max-w-2xl flex-col gap-3">
+          <Toggle
+            checked={c.autoRenew && c.source !== "imported"}
+            disabled={c.source === "imported" || c.source === "self-signed"}
+            onChange={(v) => patch.mutate({ autoRenew: v })}
+            label="Renew by itself"
+            hint={
+              c.source === "imported"
+                ? "An imported certificate cannot renew: replace it with a new one from your provider; an alert warns before it expires."
+                : "30 days before it expires, or a third of its life for short certificates."
+            }
+          />
+          {acme && (
+            <>
+              <Field
+                label="Authority"
+                hint="Used from the next issuance. The current certificate keeps serving until the new one is valid."
+              >
+                <Select
+                  value={c.authorityId}
+                  onChange={(v) => patch.mutate({ authority: v })}
                 >
-                  <Select
-                    value={c.authorityId}
-                    onChange={(v) => patch.mutate({ authority: v })}
-                  >
-                    {(authorities?.items ?? []).map((a) => (
+                  {(authorities?.items ?? []).map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field
+                label="Fallback authority"
+                hint="Tried when the authority above fails repeatedly or is rate limited."
+              >
+                <Select
+                  value={c.fallbackId ?? ""}
+                  onChange={(v) => patch.mutate({ fallback: v })}
+                >
+                  <option value="">The cluster's fallback (if any)</option>
+                  {(authorities?.items ?? [])
+                    .filter(
+                      (a) => a.kind === "acme" && a.id !== c.authorityId,
+                    )
+                    .map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}
                       </option>
                     ))}
-                  </Select>
-                </Field>
-                <Field
-                  label="Fallback authority"
-                  hint="Tried when the authority above fails repeatedly or is rate limited."
-                >
-                  <Select
-                    value={c.fallbackId ?? ""}
-                    onChange={(v) => patch.mutate({ fallback: v })}
-                  >
-                    <option value="">The cluster's fallback (if any)</option>
-                    {(authorities?.items ?? [])
-                      .filter(
-                        (a) => a.kind === "acme" && a.id !== c.authorityId,
-                      )
-                      .map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                  </Select>
-                </Field>
-                <Field
+                </Select>
+              </Field>
+              <Field
+                label="Key type"
+                hint="Applied at the next issuance. RSA is for old clients."
+              >
+                <Segmented
                   label="Key type"
-                  hint="Applied at the next issuance. RSA is for old clients."
-                >
-                  <Segmented
-                    label="Key type"
-                    value={
-                      c.keyType && c.keyType !== "ecdsa-p256"
-                        ? c.keyType
-                        : "ecdsa-p256"
-                    }
-                    onChange={(v) => patch.mutate({ keyType: v })}
-                    options={[
-                      { value: "ecdsa-p256", label: "ECDSA P-256" },
-                      { value: "rsa-2048", label: "RSA 2048" },
-                      { value: "rsa-3072", label: "RSA 3072" },
-                      { value: "rsa-4096", label: "RSA 4096" },
-                    ]}
-                  />
-                </Field>
-              </>
-            )}
-            {patch.error && (
-              <Alert>{errText(patch.error, "Could not save")}</Alert>
-            )}
-          </div>
-        </Panel>
-        <Panel title="Alerts and pinning">
-          <div className="flex flex-col gap-3">
-            <Field
-              label="Alert this many days before it expires"
-              hint="Whole days, separated by commas. Imported and hand-renewed certificates need them most."
-            >
-              <div className="flex gap-1.5">
-                <Input
-                  value={days}
-                  onChange={(e) => setDays(e.target.value)}
-                  className="max-w-xs font-mono"
-                />
-                <Button
-                  disabled={patch.isPending || parseDays().length === 0}
-                  onClick={() => patch.mutate({ alertDays: parseDays() })}
-                >
-                  Save
-                </Button>
-              </div>
-            </Field>
-            <Field
-              label="Pinned hosts"
-              hint="Hosts this certificate must serve even when another covers them better (comma-separated)."
-            >
-              <div className="flex gap-1.5">
-                <Input
-                  value={pins}
-                  onChange={(e) => setPins(e.target.value)}
-                  className="max-w-md font-mono"
-                  placeholder="www.example.com"
-                  spellCheck={false}
-                />
-                <Button
-                  disabled={patch.isPending}
-                  onClick={() =>
-                    patch.mutate({
-                      pinnedHosts: pins.split(/[\s,]+/).filter(Boolean),
-                    })
+                  value={
+                    c.keyType && c.keyType !== "ecdsa-p256"
+                      ? c.keyType
+                      : "ecdsa-p256"
                   }
-                >
-                  Save
-                </Button>
-              </div>
-            </Field>
-          </div>
-        </Panel>
-      </div>
-      <div className="flex flex-col gap-2">
-        {c.managed && acme && (
-          <Panel title="Names">
-            <div className="flex flex-col gap-2">
-              <NamesEditor
-                value={names}
-                onChange={setNames}
-                domains={domains}
-                preferDomain={c.zone}
+                  onChange={(v) => patch.mutate({ keyType: v })}
+                  options={[
+                    { value: "ecdsa-p256", label: "ECDSA P-256" },
+                    { value: "rsa-2048", label: "RSA 2048" },
+                    { value: "rsa-3072", label: "RSA 3072" },
+                    { value: "rsa-4096", label: "RSA 4096" },
+                  ]}
+                />
+              </Field>
+            </>
+          )}
+          {patch.error && (
+            <Alert>{errText(patch.error, "Could not save")}</Alert>
+          )}
+        </div>
+      </FormSection>
+      <FormSection title="Alerts and pinning">
+        <div className="flex max-w-2xl flex-col gap-3">
+          <Field
+            label="Alert this many days before it expires"
+            hint="Whole days, separated by commas. Imported and hand-renewed certificates need them most."
+          >
+            <div className="flex gap-1.5">
+              <Input
+                value={days}
+                onChange={(e) => setDays(e.target.value)}
+                className="max-w-xs font-mono"
               />
-              {names.some((n) => nameProblem(n)) && (
-                <Alert tone="warn">
-                  {names.map(nameProblem).find(Boolean)}
-                </Alert>
-              )}
-              <div>
-                <Button
-                  disabled={
-                    !namesChanged ||
-                    reissue.isPending ||
-                    names.length === 0 ||
-                    names.some((n) => nameProblem(n))
-                  }
-                  onClick={() => reissue.mutate()}
-                >
-                  Reissue with these names
-                </Button>
-              </div>
-              <p className="text-faint text-xs">
-                The old certificate serves until the new one is valid.
-              </p>
-              {reissue.error && (
-                <Alert>{errText(reissue.error, "Could not reissue")}</Alert>
-              )}
+              <Button
+                disabled={patch.isPending || parseDays().length === 0}
+                onClick={() => patch.mutate({ alertDays: parseDays() })}
+              >
+                Save
+              </Button>
             </div>
-          </Panel>
-        )}
-        {c.source === "imported" && (
-          <Panel title="Replace">
+          </Field>
+          <Field
+            label="Pinned hosts"
+            hint="Hosts this certificate must serve even when another covers them better (comma-separated)."
+          >
+            <div className="flex gap-1.5">
+              <Input
+                value={pins}
+                onChange={(e) => setPins(e.target.value)}
+                className="max-w-md font-mono"
+                placeholder="www.example.com"
+                spellCheck={false}
+              />
+              <Button
+                disabled={patch.isPending}
+                onClick={() =>
+                  patch.mutate({
+                    pinnedHosts: pins.split(/[\s,]+/).filter(Boolean),
+                  })
+                }
+              >
+                Save
+              </Button>
+            </div>
+          </Field>
+        </div>
+      </FormSection>
+      {c.managed && acme && (
+        <FormSection title="Names">
+          <div className="flex max-w-3xl flex-col gap-2">
+            <NamesEditor
+              value={names}
+              onChange={setNames}
+              domains={domains}
+              preferDomain={c.zone}
+            />
+            {names.some((n) => nameProblem(n)) && (
+              <Alert tone="warn">
+                {names.map(nameProblem).find(Boolean)}
+              </Alert>
+            )}
+            <div>
+              <Button
+                disabled={
+                  !namesChanged ||
+                  reissue.isPending ||
+                  names.length === 0 ||
+                  names.some((n) => nameProblem(n))
+                }
+                onClick={() => reissue.mutate()}
+              >
+                Reissue with these names
+              </Button>
+            </div>
+            <p className="text-faint text-xs">
+              The old certificate serves until the new one is valid.
+            </p>
+            {reissue.error && (
+              <Alert>{errText(reissue.error, "Could not reissue")}</Alert>
+            )}
+          </div>
+        </FormSection>
+      )}
+      {c.source === "imported" && (
+        <FormSection title="Replace">
+          <div className="flex max-w-2xl items-center justify-between gap-2">
+            <p className="text-muted text-xs">
+              Upload the renewed certificate from your provider: it takes this
+              one's place and pinned hosts.
+            </p>
+            <Link
+              to={`/domains/certificates/import?replace=${c.id}` as string}
+            >
+              <Button>Replace…</Button>
+            </Link>
+          </div>
+        </FormSection>
+      )}
+      <FormSection title="Danger zone">
+        <div className="flex max-w-2xl flex-col gap-3">
+          {c.status !== "revoked" && c.managed && (
             <div className="flex items-center justify-between gap-2">
               <p className="text-muted text-xs">
-                Upload the renewed certificate from your provider: it takes this
-                one's place and pinned hosts.
+                {c.source === "acme"
+                  ? "Revoke at the authority: it is not trusted any more and stops being served."
+                  : "Stop serving it (revoke it at your provider too)."}
               </p>
-              <Link
-                to={`/domains/certificates/import?replace=${c.id}` as string}
+              <Button
+                variant="danger"
+                disabled={revoke.isPending}
+                onClick={async () =>
+                  (await confirmAction(
+                    `Revoke ${c.names[0]}? It stops being served and cannot be renewed.`,
+                  )) && revoke.mutate()
+                }
               >
-                <Button>Replace…</Button>
-              </Link>
+                <Ban className="size-3.5" /> Revoke
+              </Button>
             </div>
-          </Panel>
-        )}
-        <Panel title="Danger zone">
-          <div className="flex flex-col gap-3">
-            {c.status !== "revoked" && c.managed && (
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-muted text-xs">
-                  {c.source === "acme"
-                    ? "Revoke at the authority: it is not trusted any more and stops being served."
-                    : "Stop serving it (revoke it at your provider too)."}
-                </p>
-                <Button
-                  variant="danger"
-                  disabled={revoke.isPending}
-                  onClick={async () =>
-                    (await confirmAction(
-                      `Revoke ${c.names[0]}? It stops being served and cannot be renewed.`,
-                    )) && revoke.mutate()
-                  }
-                >
-                  <Ban className="size-3.5" /> Revoke
-                </Button>
-              </div>
-            )}
-            {c.managed && (
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-muted text-xs">
-                  Delete the certificate and its key from SynCloud. Hosts it
-                  serves get their own certificates again.
-                </p>
-                <Button
-                  variant="danger"
-                  disabled={del.isPending}
-                  onClick={async () =>
-                    (await confirmAction(
-                      `Delete ${c.names[0]}? Its key is removed from SynCloud.`,
-                    )) && del.mutate(false)
-                  }
-                >
-                  <Trash2 className="size-3.5" /> Delete
-                </Button>
-              </div>
-            )}
-            {!c.managed && (
+          )}
+          {c.managed && (
+            <div className="flex items-center justify-between gap-2">
               <p className="text-muted text-xs">
-                An automatic certificate follows its route: it is removed with
-                the route's domain.
+                Delete the certificate and its key from SynCloud. Hosts it
+                serves get their own certificates again.
               </p>
-            )}
-            {(revoke.error || del.error) &&
-              (del.error instanceof ApiError && del.error.status === 409 ? (
-                <Alert tone="warn">
-                  {del.error.message}{" "}
-                  <button
-                    className="underline"
-                    onClick={() => del.mutate(true)}
-                  >
-                    Delete it anyway
-                  </button>
-                </Alert>
-              ) : (
-                <Alert>
-                  {errText(revoke.error ?? del.error, "The change failed")}
-                </Alert>
-              ))}
-          </div>
-        </Panel>
-      </div>
-    </div>
+              <Button
+                variant="danger"
+                disabled={del.isPending}
+                onClick={async () =>
+                  (await confirmAction(
+                    `Delete ${c.names[0]}? Its key is removed from SynCloud.`,
+                  )) && del.mutate(false)
+                }
+              >
+                <Trash2 className="size-3.5" /> Delete
+              </Button>
+            </div>
+          )}
+          {!c.managed && (
+            <p className="text-muted text-xs">
+              An automatic certificate follows its route: it is removed with
+              the route's domain.
+            </p>
+          )}
+          {(revoke.error || del.error) &&
+            (del.error instanceof ApiError && del.error.status === 409 ? (
+              <Alert tone="warn">
+                {del.error.message}{" "}
+                <button
+                  className="underline"
+                  onClick={() => del.mutate(true)}
+                >
+                  Delete it anyway
+                </button>
+              </Alert>
+            ) : (
+              <Alert>
+                {errText(revoke.error ?? del.error, "The change failed")}
+              </Alert>
+            ))}
+        </div>
+      </FormSection>
+    </FormSections>
   );
 }
 
@@ -883,7 +873,7 @@ export function CertificatePage() {
   const shown = tabsList.includes(tab) ? tab : "Overview";
   const canRenew = c.source !== "imported" && c.status !== "revoked";
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={[
           <Link key="d" to={"/domains" as string}>

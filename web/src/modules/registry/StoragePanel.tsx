@@ -124,7 +124,7 @@ function SwitchStatus({ sw }: { sw: Switch }) {
   const pct = p.images > 0 ? (p.imagesDone / p.images) * 100 : 0;
   if (sw.state === "running")
     return (
-      <div className="border-line flex flex-col gap-1.5 rounded-sm border p-2">
+      <div className="border-line flex flex-col gap-1.5 border-t pt-2">
         <div className="flex items-center gap-2">
           <StatusBadge tone="info">switching</StatusBadge>
           <span className="min-w-0 truncate">

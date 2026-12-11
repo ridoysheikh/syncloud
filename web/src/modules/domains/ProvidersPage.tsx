@@ -24,7 +24,7 @@ import {
 } from "@/ui/controls";
 import { Dialog } from "@/ui/Dialog";
 import { confirmAction } from "@/ui/dialogs";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import {
   errText,
   invalidateAll,
@@ -100,7 +100,7 @@ export function ProvidersPage() {
     onSuccess: () => invalidateAll(qc),
   });
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Domains"]}
         title="DNS providers"
@@ -119,7 +119,7 @@ export function ProvidersPage() {
         : SynCloud shows exactly which records to create at your DNS host, and
         checks them live. SynCloud is not a name server.
       </p>
-      <Panel title="Connected providers" flush>
+      <Panel title="Connected providers">
         <DataTable
           rows={data}
           rowKey={(p) => p.id}
@@ -237,7 +237,7 @@ export function ProviderFormPage() {
     if (name.trim() && token.trim()) create.mutate();
   };
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Domains", "DNS providers"]}
         title="Connect Cloudflare"
@@ -245,10 +245,10 @@ export function ProviderFormPage() {
       {!made ? (
         <form
           onSubmit={submit}
-          className="grid grid-cols-1 gap-2 lg:grid-cols-[1fr_22rem]"
+          className={cn("grid grid-cols-1 lg:grid-cols-[1fr_22rem]", stack)}
         >
           <Panel title="Connection">
-            <div className="flex flex-col gap-2">
+            <div className="flex max-w-2xl flex-col gap-3">
               <Field label="Name" hint="Only to tell providers apart.">
                 <Input value={name} onChange={(e) => setName(e.target.value)} />
               </Field>

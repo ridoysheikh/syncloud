@@ -40,7 +40,7 @@ export function LoadMore({
   return (
     <div
       ref={ref}
-      className="text-faint flex items-center justify-center gap-2 px-2 py-1.5 text-xs"
+      className="text-faint flex items-center justify-center gap-2 px-1 py-1.5 text-xs"
     >
       {hint && <span>{hint}</span>}
       {more &&

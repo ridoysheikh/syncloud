@@ -20,7 +20,7 @@ import {
   StatusBadge,
   Toggle,
 } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { Tabs } from "@/ui/Tabs";
 import { confirmAction } from "@/ui/dialogs";
 import { Select } from "@/ui/select";
@@ -142,7 +142,7 @@ export function AlertsPage() {
   const smtp = useSMTP();
   const emailChannels = (channels.data ?? []).some((c) => c.type === "email");
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Monitoring"]}
         title="Alerts"
@@ -201,7 +201,7 @@ function ActiveTab({
   loading: boolean;
 }) {
   return (
-    <Panel title="Active alerts" flush>
+    <Panel title="Active alerts">
       <DataTable
         rows={rows}
         rowKey={(a) => a.ruleId + a.key}
@@ -339,7 +339,6 @@ function RulesTab() {
   return (
     <Panel
       title="Rules"
-      flush
       actions={
         <Button
           onClick={() => restore.mutate()}
@@ -351,12 +350,12 @@ function RulesTab() {
       }
     >
       {(toggle.error || del.error || restore.error) && (
-        <div className="p-2">
+        <div className="mb-2">
           <Alert>{errText(toggle.error ?? del.error ?? restore.error)}</Alert>
         </div>
       )}
       {restore.data && (
-        <div className="p-2">
+        <div className="mb-2">
           <Alert tone="info">
             {restore.data.added
               ? `Added ${restore.data.added} System rules.`
@@ -529,10 +528,10 @@ function ChannelsTab() {
     create.mutate();
   };
   return (
-    <div className={cn("grid grid-cols-1 lg:grid-cols-[1fr_22rem]", gap)}>
-      <Panel title="Channels" flush>
+    <div className={cn("grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem]", stack)}>
+      <Panel title="Channels">
         {del.error && (
-          <div className="p-2">
+          <div className="mb-2">
             <Alert>{errText(del.error)}</Alert>
           </div>
         )}
@@ -604,7 +603,7 @@ function ChannelsTab() {
         />
       </Panel>
       <Panel title="Add a channel">
-        <form onSubmit={submit} className="flex flex-col gap-2">
+        <form onSubmit={submit} className="flex flex-col gap-3">
           <Field label="Type">
             <Select
               value={type}
@@ -693,7 +692,7 @@ function HistoryTab() {
   });
   const { items: data, isLoading } = q;
   return (
-    <Panel title="Notifications" flush>
+    <Panel title="Notifications">
       <DataTable
         {...q.table}
         rows={data}

@@ -30,7 +30,7 @@ import {
   StatusBadge,
   Toggle,
 } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { duration, errText } from "./shared";
 import { confirmAction } from "@/ui/dialogs";
 import { Select } from "@/ui/select";
@@ -95,7 +95,7 @@ export function PgDatabases({
     .map((r) => r.name);
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       {form && (
         <Panel
           title={
@@ -180,7 +180,7 @@ export function PgDatabases({
       )}
       {dropping && (
         <Panel title={`Drop ${dropping.name}`}>
-          <div className="flex flex-col gap-2 text-xs">
+          <div className="flex max-w-3xl flex-col gap-2 text-xs">
             <Alert tone="warn">
               This deletes the database and everything in it, and disconnects
               its sessions. Backups (when configured) are the only way back.
@@ -213,7 +213,6 @@ export function PgDatabases({
       )}
       <Panel
         title="Databases"
-        flush
         actions={
           <>
             <IconButton label="Reload" onClick={() => void dbs.refetch()}>
@@ -239,7 +238,7 @@ export function PgDatabases({
         }
       >
         {dbs.error && (
-          <div className="p-2">
+          <div className="pb-2">
             <Alert>{errText(dbs.error)}</Alert>
           </div>
         )}
@@ -356,7 +355,6 @@ export function PgSessions({ path }: { path: string }) {
   return (
     <Panel
       title="Sessions"
-      flush
       actions={
         <>
           <Toggle checked={all} onChange={setAll} label="Platform sessions" />
@@ -369,7 +367,7 @@ export function PgSessions({ path }: { path: string }) {
       }
     >
       {(sessions.error || signal.error) && (
-        <div className="p-2">
+        <div className="pb-2">
           <Alert>{errText(sessions.error ?? signal.error)}</Alert>
         </div>
       )}

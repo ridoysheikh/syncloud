@@ -9,7 +9,7 @@ import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { ThroughputPanels } from "./IpamPage";
 
 interface MeshPeer {
@@ -93,7 +93,7 @@ export function TopologyPage() {
   }, [items]);
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Network"]} title="Topology" />
       {data && (
         <div className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-xs">
@@ -120,7 +120,7 @@ export function TopologyPage() {
         )}
       </Panel>
       <ThroughputPanels />
-      <Panel title="Members" flush>
+      <Panel title="Members">
         <DataTable
           rows={items}
           rowKey={(n) => n.nodeId}

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { FormSection, FormSections, Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import {
@@ -28,7 +28,7 @@ import {
 import { ChoiceCards } from "@/ui/choice";
 import { Select } from "@/ui/select";
 import { confirmAction } from "@/ui/dialogs";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import {
   errText,
   invalidateAll,
@@ -63,7 +63,7 @@ export function AuthoritiesPage() {
   });
   const fallback = items.find((a) => a.fallback);
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Domains", "SSL certificates"]}
         title="Certificate authorities"
@@ -88,7 +88,7 @@ export function AuthoritiesPage() {
           repeatedly or is rate limited.
         </Alert>
       )}
-      <Panel title="Authorities" flush>
+      <Panel title="Authorities">
         <DataTable
           rows={items}
           rowKey={(a) => a.id}
@@ -362,154 +362,156 @@ export function AuthorityFormPage() {
               ? "Give the key id with the new HMAC key"
               : "";
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Domains", "Authorities"]}
         title={editing ? `Edit ${editing.name}` : "Add a certificate authority"}
       />
-      {!editing && (
-        <Panel title="Which authority">
-          <ChoiceCards
-            label="Authority"
-            value={kind}
-            onChange={pick}
-            columns={3}
-            options={[
-              ...presets
-                .filter((p) => p.id !== "custom")
-                .map((p) => ({
-                  value: p.id as Kind,
-                  title: p.name,
+      <FormSections>
+        {!editing && (
+          <FormSection title="Which authority">
+            <ChoiceCards
+              label="Authority"
+              value={kind}
+              onChange={pick}
+              columns={3}
+              options={[
+                ...presets
+                  .filter((p) => p.id !== "custom")
+                  .map((p) => ({
+                    value: p.id as Kind,
+                    title: p.name,
+                    icon: Landmark,
+                    aside: p.needsEab ? (
+                      <StatusBadge tone="info">needs keys</StatusBadge>
+                    ) : undefined,
+                    description: p.hint,
+                  })),
+                {
+                  value: "custom" as Kind,
+                  title: "Other ACME authority",
                   icon: Landmark,
-                  aside: p.needsEab ? (
-                    <StatusBadge tone="info">needs keys</StatusBadge>
-                  ) : undefined,
-                  description: p.hint,
-                })),
-              {
-                value: "custom" as Kind,
-                title: "Other ACME authority",
-                icon: Landmark,
-                description:
-                  "Any CA that speaks ACME: its directory URL, and its key id and HMAC key if it asks for them.",
-              },
-              {
-                value: "origin" as Kind,
-                title: "Cloudflare origin CA",
-                icon: Cloud,
-                aside: (
-                  <StatusBadge tone="warn">not publicly trusted</StatusBadge>
-                ),
-                description:
-                  "Long-lived certificates for hosts behind Cloudflare's proxy (SSL mode Full strict).",
-              },
-            ]}
-          />
-        </Panel>
-      )}
-      <Panel title="Details">
-        <div className="grid max-w-2xl grid-cols-1 gap-3">
-          <Field label="Name">
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
-          </Field>
-          {origin ? (
-            !editing && (
-              <Field
-                label="DNS provider"
-                hint="The Cloudflare connection whose token has SSL and Certificates: Edit."
-              >
-                <Select
-                  value={provider}
-                  onChange={setProvider}
-                  placeholder="Choose a provider"
+                  description:
+                    "Any CA that speaks ACME: its directory URL, and its key id and HMAC key if it asks for them.",
+                },
+                {
+                  value: "origin" as Kind,
+                  title: "Cloudflare origin CA",
+                  icon: Cloud,
+                  aside: (
+                    <StatusBadge tone="warn">not publicly trusted</StatusBadge>
+                  ),
+                  description:
+                    "Long-lived certificates for hosts behind Cloudflare's proxy (SSL mode Full strict).",
+                },
+              ]}
+            />
+          </FormSection>
+        )}
+        <FormSection title="Details">
+          <div className="grid max-w-2xl grid-cols-1 gap-3">
+            <Field label="Name">
+              <Input value={name} onChange={(e) => setName(e.target.value)} />
+            </Field>
+            {origin ? (
+              !editing && (
+                <Field
+                  label="DNS provider"
+                  hint="The Cloudflare connection whose token has SSL and Certificates: Edit."
                 >
-                  {providers.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            )
-          ) : (
-            <>
-              <Field
-                label="Directory URL"
-                hint="The ACME directory the authority publishes."
-              >
-                <Input
-                  value={dir}
-                  onChange={(e) => setDir(e.target.value)}
-                  className="font-mono"
-                  placeholder="https://acme.example.net/directory"
-                  spellCheck={false}
-                />
-              </Field>
-              <Field
-                label="Account email"
-                hint="Where the authority writes about expiry and problems. Optional."
-              >
-                <Input
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  type="email"
-                />
-              </Field>
-              {needsEab && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field label="Key id (EAB)" hint={preset?.hint}>
-                    <Input
-                      value={kid}
-                      onChange={(e) => setKid(e.target.value)}
-                      className="font-mono"
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
-                  </Field>
-                  <Field
-                    label="HMAC key (EAB)"
-                    hint={
-                      editing?.hasEab
-                        ? "Set. Type a new one to replace it."
-                        : "Base64, as the provider shows it. Sealed, never shown again."
-                    }
+                  <Select
+                    value={provider}
+                    onChange={setProvider}
+                    placeholder="Choose a provider"
                   >
-                    <Input
-                      type="password"
-                      value={hmac}
-                      onChange={(e) => setHmac(e.target.value)}
-                      className="font-mono"
-                      autoComplete="off"
-                      placeholder={editing?.hasEab ? "unchanged" : ""}
-                    />
-                  </Field>
-                </div>
-              )}
-              {!preset?.needsEab && !editing?.hasEab && (
-                <Toggle
-                  checked={useEab}
-                  onChange={setUseEab}
-                  label="This authority asks for an external account binding (a key id and an HMAC key)"
-                />
-              )}
-            </>
-          )}
-          {save.error && <Alert>{errText(save.error, "Could not save")}</Alert>}
-          {problem && <Alert tone="warn">{problem}</Alert>}
-          <div className="flex gap-1.5">
-            <Button
-              variant="primary"
-              disabled={!!problem || save.isPending}
-              onClick={() => save.mutate()}
-            >
-              {save.isPending ? "Saving…" : editing ? "Save" : "Add authority"}
-            </Button>
-            <Link to={"/domains/authorities" as string}>
-              <Button variant="ghost">Cancel</Button>
-            </Link>
+                    {providers.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )
+            ) : (
+              <>
+                <Field
+                  label="Directory URL"
+                  hint="The ACME directory the authority publishes."
+                >
+                  <Input
+                    value={dir}
+                    onChange={(e) => setDir(e.target.value)}
+                    className="font-mono"
+                    placeholder="https://acme.example.net/directory"
+                    spellCheck={false}
+                  />
+                </Field>
+                <Field
+                  label="Account email"
+                  hint="Where the authority writes about expiry and problems. Optional."
+                >
+                  <Input
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    type="email"
+                  />
+                </Field>
+                {needsEab && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field label="Key id (EAB)" hint={preset?.hint}>
+                      <Input
+                        value={kid}
+                        onChange={(e) => setKid(e.target.value)}
+                        className="font-mono"
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                    </Field>
+                    <Field
+                      label="HMAC key (EAB)"
+                      hint={
+                        editing?.hasEab
+                          ? "Set. Type a new one to replace it."
+                          : "Base64, as the provider shows it. Sealed, never shown again."
+                      }
+                    >
+                      <Input
+                        type="password"
+                        value={hmac}
+                        onChange={(e) => setHmac(e.target.value)}
+                        className="font-mono"
+                        autoComplete="off"
+                        placeholder={editing?.hasEab ? "unchanged" : ""}
+                      />
+                    </Field>
+                  </div>
+                )}
+                {!preset?.needsEab && !editing?.hasEab && (
+                  <Toggle
+                    checked={useEab}
+                    onChange={setUseEab}
+                    label="This authority asks for an external account binding (a key id and an HMAC key)"
+                  />
+                )}
+              </>
+            )}
+            {save.error && <Alert>{errText(save.error, "Could not save")}</Alert>}
+            {problem && <Alert tone="warn">{problem}</Alert>}
+            <div className="flex gap-1.5">
+              <Button
+                variant="primary"
+                disabled={!!problem || save.isPending}
+                onClick={() => save.mutate()}
+              >
+                {save.isPending ? "Saving…" : editing ? "Save" : "Add authority"}
+              </Button>
+              <Link to={"/domains/authorities" as string}>
+                <Button variant="ghost">Cancel</Button>
+              </Link>
+            </div>
           </div>
-        </div>
-      </Panel>
+        </FormSection>
+      </FormSections>
     </div>
   );
 }

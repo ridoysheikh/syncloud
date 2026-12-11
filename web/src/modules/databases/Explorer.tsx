@@ -18,7 +18,7 @@ import { bytes } from "@/lib/nodes";
 import { Panel } from "@/ui/Panel";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, IconButton, Input } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { Pagination, useLazyList, usePagination } from "@/ui/paging";
 import { confirmAction } from "@/ui/dialogs";
 import { Select } from "@/ui/select";
@@ -120,13 +120,12 @@ export function Explorer({ path }: { path: string }) {
   return (
     <div
       className={cn(
-        "grid grid-cols-1 items-start lg:grid-cols-[minmax(18rem,26rem)_1fr]",
-        gap,
+        "grid grid-cols-1 items-start lg:grid-cols-[minmax(18rem,26rem)_minmax(0,1fr)]",
+        stack,
       )}
     >
       <Panel
         title={`Keys (${total.toLocaleString()} in the database)`}
-        flush
         actions={
           <>
             <IconButton label="Refresh" onClick={() => void keys.refetch()}>
@@ -144,10 +143,7 @@ export function Explorer({ path }: { path: string }) {
           </>
         }
       >
-        <form
-          onSubmit={search}
-          className="border-line flex gap-1.5 border-b p-1.5"
-        >
+        <form onSubmit={search} className="flex gap-1.5 pb-2">
           <div className="relative min-w-0 flex-1">
             <Search className="text-faint pointer-events-none absolute top-2 left-2 size-3.5" />
             <Input
@@ -172,7 +168,7 @@ export function Explorer({ path }: { path: string }) {
           </Select>
         </form>
         {keys.error && (
-          <div className="p-1.5">
+          <div className="pb-2">
             <Alert tone="warn">{errText(keys.error)}</Alert>
           </div>
         )}
@@ -186,7 +182,7 @@ export function Explorer({ path }: { path: string }) {
                     setAdding(false);
                   }}
                   className={cn(
-                    "hover:bg-hover/50 flex w-full items-center gap-2 px-2 py-1 text-left text-xs",
+                    "hover:bg-hover/50 flex w-full items-center gap-2 px-1 py-1.5 text-left text-xs",
                     selected === k.key && "bg-raised",
                   )}
                 >
@@ -207,7 +203,9 @@ export function Explorer({ path }: { path: string }) {
           {lazy.more}
         </div>
         {list.length === 0 && !keys.isLoading && !keys.error && (
-          <p className="text-faint p-3 text-xs">No keys match {applied}.</p>
+          <p className="text-faint py-3 pl-1 text-xs">
+            No keys match {applied}.
+          </p>
         )}
       </Panel>
       {adding ? (
@@ -379,7 +377,7 @@ function ValueEditor({
       onSaved(nv);
     },
   });
-  const cell = "border-line border-b px-2 py-1 align-top";
+  const cell = "border-line border-b px-2 py-1 align-top first:pl-1";
   const del = async (args: string[]) =>
     (await confirmAction(`Run ${args.join(" ")}?`)) && run(args);
   const addRow = (label: [string, string?], onAdd: () => void) => (
@@ -420,7 +418,7 @@ function ValueEditor({
             value={text}
             onChange={(e) => setText(e.target.value)}
             spellCheck={false}
-            className="bg-bg border-line-strong focus:border-line-accent min-h-48 w-full rounded-input border p-2 font-mono text-xs outline-none"
+            className="bg-bg border-control focus:border-line-accent min-h-48 w-full rounded-input border p-2 font-mono text-xs outline-none"
           />
           <div>
             <Button
@@ -560,7 +558,7 @@ function Table({
 }) {
   const { rows, pager, paged } = usePagination(Children.toArray(children));
   return (
-    <div className="border-line rounded-sm border">
+    <div>
       <div className="max-h-[50vh] overflow-auto">
         <table className="w-full border-collapse text-xs">
           <thead className="bg-surface sticky top-0">
@@ -568,7 +566,7 @@ function Table({
               {head.map((h, i) => (
                 <th
                   key={i}
-                  className="text-muted border-line border-b px-2 py-1 text-left font-medium"
+                  className="text-faint border-line-strong border-b px-2 py-1 text-left font-medium first:pl-1"
                 >
                   {h}
                 </th>
@@ -671,7 +669,7 @@ function NewKey({
             value={value}
             onChange={(e) => setValue(e.target.value)}
             spellCheck={false}
-            className="bg-bg border-line-strong focus:border-line-accent min-h-32 w-full rounded-input border p-2 font-mono text-xs outline-none"
+            className="bg-bg border-control focus:border-line-accent min-h-32 w-full rounded-input border p-2 font-mono text-xs outline-none"
           />
         </Field>
         {create.error && <Alert>{errText(create.error)}</Alert>}
@@ -796,51 +794,46 @@ export function Console({ path }: { path: string }) {
     }
   };
   return (
-    <div className={cn("flex flex-col", gap)}>
-      <Panel title="Console" flush>
-        <div className="bg-bg h-[55vh] overflow-y-auto p-2 font-mono text-xs">
-          {log.length === 0 && (
-            <p className="text-faint">
-              Runs on the primary as an administrator. Try PING, INFO keyspace,
-              SCAN 0, HGETALL user:1. Administration (CONFIG, ACL, REPLICAOF,
-              SHUTDOWN…) and blocking or streaming commands are refused. ↑/↓ for
-              history, “clear” to clear.
-            </p>
-          )}
-          {log.map((x, i) => (
-            <div key={i} className="mb-1.5">
-              <div className="text-accent">&gt; {x.cmd}</div>
-              <pre
-                className={cn(
-                  "whitespace-pre-wrap break-all",
-                  x.error ? "text-bad" : "text-fg",
-                )}
-              >
-                {x.out}
-              </pre>
-            </div>
-          ))}
-          <div ref={end} />
-        </div>
-        <form
-          onSubmit={submit}
-          className="border-line flex items-center gap-1.5 border-t p-1.5"
-        >
-          <span className="text-accent font-mono text-xs">&gt;</span>
-          <Input
-            value={line}
-            onChange={(e) => setLine(e.target.value)}
-            onKeyDown={keys}
-            placeholder="GET greeting"
-            className="h-7 flex-1 font-mono"
-            autoFocus
-            aria-label="Command"
-          />
-          <Button type="submit" disabled={run.isPending}>
-            Run
-          </Button>
-        </form>
-      </Panel>
-    </div>
+    <Panel title="Console">
+      <div className="bg-bg border-line-strong h-[55vh] overflow-y-auto rounded-md border p-2 font-mono text-xs">
+        {log.length === 0 && (
+          <p className="text-faint">
+            Runs on the primary as an administrator. Try PING, INFO keyspace,
+            SCAN 0, HGETALL user:1. Administration (CONFIG, ACL, REPLICAOF,
+            SHUTDOWN…) and blocking or streaming commands are refused. ↑/↓ for
+            history, “clear” to clear.
+          </p>
+        )}
+        {log.map((x, i) => (
+          <div key={i} className="mb-1.5">
+            <div className="text-accent">&gt; {x.cmd}</div>
+            <pre
+              className={cn(
+                "whitespace-pre-wrap break-all",
+                x.error ? "text-bad" : "text-fg",
+              )}
+            >
+              {x.out}
+            </pre>
+          </div>
+        ))}
+        <div ref={end} />
+      </div>
+      <form onSubmit={submit} className="flex items-center gap-1.5 pt-2">
+        <span className="text-accent font-mono text-xs">&gt;</span>
+        <Input
+          value={line}
+          onChange={(e) => setLine(e.target.value)}
+          onKeyDown={keys}
+          placeholder="GET greeting"
+          className="h-7 flex-1 font-mono"
+          autoFocus
+          aria-label="Command"
+        />
+        <Button type="submit" disabled={run.isPending}>
+          Run
+        </Button>
+      </form>
+    </Panel>
   );
 }

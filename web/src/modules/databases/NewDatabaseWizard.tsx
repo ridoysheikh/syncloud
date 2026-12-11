@@ -26,9 +26,9 @@ import {
   type PgReplicationSpec,
 } from "@/lib/databases";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { FormSection, FormSections, Panel } from "@/ui/Panel";
 import { Alert, Button, Field, Input } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { ChoiceCard, ChoiceCards, ChoiceField, Segmented } from "@/ui/choice";
 import {
   AccessEditor,
@@ -98,10 +98,7 @@ export function CapacityFit({
   return (
     <p className="text-faint">
       Each node can give a member:{" "}
-      {fit.nodes
-        .map((n) => `${n.name} ${mib(n.mem)}`)
-        .join(", ")}
-      .{" "}
+      {fit.nodes.map((n) => `${n.name} ${mib(n.mem)}`).join(", ")}.{" "}
       {ok.length > 0 && ok.length < members
         ? `Only ${ok.length} of ${members} members fit on separate nodes; the rest share a node, which does not survive that node's loss.`
         : ok.length >= members
@@ -359,7 +356,7 @@ export function NewDatabaseWizard() {
     ? `/projects/${params.project}/${params.env ?? ""}`
     : "/databases";
   return (
-    <div className={cn("mx-auto flex w-full max-w-5xl flex-col", gap)}>
+    <div className={cn("mx-auto flex w-full max-w-5xl flex-col", stack)}>
       <PageHeader
         crumbs={["Databases"]}
         title="New database"
@@ -369,7 +366,7 @@ export function NewDatabaseWizard() {
           </Link>
         }
       />
-      <div className={cn("grid grid-cols-1 md:grid-cols-[12rem_1fr]", gap)}>
+      <div className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-[12rem_minmax(0,1fr)]">
         <ol className="flex gap-1 overflow-x-auto md:flex-col">
           {steps.map((s, i) => (
             <li key={s}>
@@ -401,7 +398,7 @@ export function NewDatabaseWizard() {
             </li>
           ))}
         </ol>
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-3">
           <Panel title={step}>
             {step === "Engine" && (
               <div className="flex flex-col gap-3 text-xs">
@@ -527,21 +524,25 @@ export function NewDatabaseWizard() {
                 </p>
               </div>
             )}
-            {step === "Capacity" &&
-              (f.engine === "postgres" ? (
-                <PgCapacityStep f={f} set={set} />
-              ) : (
-                <CapacityStep f={f} set={set} />
-              ))}
-            {step === "Data" &&
-              (f.engine === "postgres" ? (
-                <PgDataStep f={f} set={set} backups config />
-              ) : (
-                <DataStep f={f} set={set} />
-              ))}
+            {(step === "Capacity" || step === "Data") && (
+              <FormSections className="text-xs">
+                {step === "Capacity" &&
+                  (f.engine === "postgres" ? (
+                    <PgCapacityStep f={f} set={set} />
+                  ) : (
+                    <CapacityStep f={f} set={set} />
+                  ))}
+                {step === "Data" &&
+                  (f.engine === "postgres" ? (
+                    <PgDataStep f={f} set={set} backups config />
+                  ) : (
+                    <DataStep f={f} set={set} />
+                  ))}
+              </FormSections>
+            )}
             {step === "Network" && (
-              <div className="flex flex-col gap-4 text-xs">
-                <Section title="Inside the cluster: who may connect">
+              <FormSections className="text-xs">
+                <FormSection title="Inside the cluster: who may connect">
                   <AccessEditor
                     value={access}
                     onChange={(v) => set("access", v)}
@@ -551,8 +552,8 @@ export function NewDatabaseWizard() {
                       Default: the services of {owner.project} / {owner.env}.
                     </p>
                   )}
-                </Section>
-                <Section title="From outside the cluster">
+                </FormSection>
+                <FormSection title="From outside the cluster">
                   <PublicFields
                     name={f.name}
                     enabled={f.public}
@@ -563,8 +564,8 @@ export function NewDatabaseWizard() {
                     onAllow={(v) => set("allow", v)}
                     onRequireTls={(v) => set("requireTls", v)}
                   />
-                </Section>
-              </div>
+                </FormSection>
+              </FormSections>
             )}
             {step === "Review" && (
               <Review
@@ -590,7 +591,7 @@ export function NewDatabaseWizard() {
                 : "Could not create the database"}
             </Alert>
           )}
-          <div className="flex justify-between">
+          <div className="border-line flex justify-between border-t pt-3">
             <Button
               variant="ghost"
               disabled={idx === 0}
@@ -666,21 +667,6 @@ export function CountSelect({
   );
 }
 
-export function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <h3 className="text-muted text-xs font-medium">{title}</h3>
-      {children}
-    </div>
-  );
-}
-
 export function CapacityStep({
   f,
   set,
@@ -698,8 +684,8 @@ export function CapacityStep({
   set: SetFn;
 }) {
   return (
-    <div className="flex flex-col gap-4 text-xs">
-      <Section title="Memory (maxmemory)">
+    <>
+      <FormSection title="Memory (maxmemory)">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Start at / never below">
             <SizeSelect
@@ -724,9 +710,9 @@ export function CapacityStep({
           onChange={(v) => set("memoryMode", v)}
         />
         <CapacityFit mem={f.memMax} members={1 + f.repMax} />
-      </Section>
-      <Section title="Read replicas and failover">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      </FormSection>
+      <FormSection title="Read replicas and failover">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <ChoiceField label="At least">
             <CountSelect value={f.repMin} onChange={(v) => set("repMin", v)} />
           </ChoiceField>
@@ -748,8 +734,8 @@ export function CapacityStep({
             ? "One server, no failover: if its node goes down the database is down until it returns."
             : `Replicas run on other nodes and serve the read-only endpoint. Three Sentinels promote a replica within seconds if the primary's node fails${f.repMin === 0 ? " (once a replica exists)" : ""}.`}
         </p>
-      </Section>
-      <Section title="CPU">
+      </FormSection>
+      <FormSection title="CPU">
         <Field
           label="Weight per member (cores)"
           hint="CPU is shared: this is a member's share when the node is busy."
@@ -763,8 +749,8 @@ export function CapacityStep({
             className="max-w-40"
           />
         </Field>
-      </Section>
-    </div>
+      </FormSection>
+    </>
   );
 }
 
@@ -776,13 +762,12 @@ export function DataStep({
   set: SetFn;
 }) {
   return (
-    <div className="flex flex-col gap-4 text-xs">
-      <Section title="Persistence">
+    <>
+      <FormSection title="Persistence">
         <ChoiceCards
           label="Persistence"
           value={f.persistence}
           onChange={(v) => set("persistence", v)}
-          columns={3}
           options={[
             {
               value: "aof",
@@ -807,8 +792,8 @@ export function DataStep({
             },
           ]}
         />
-      </Section>
-      <Section title="When memory is full">
+      </FormSection>
+      <FormSection title="When memory is full">
         <Select
           value={f.eviction}
           onChange={(v) => set("eviction", v)}
@@ -824,15 +809,14 @@ export function DataStep({
             </option>
           ))}
         </Select>
-      </Section>
-      <Section title="Nodes">
-        <p className="text-muted">
-          Optional: keep members on some nodes (within the project's allowed
-          nodes, for a project database). Members always go on different nodes.
-        </p>
+      </FormSection>
+      <FormSection
+        title="Nodes"
+        description="Optional: keep members on some nodes (within the project's allowed nodes, for a project database). Members always go on different nodes."
+      >
         <NodePicker value={f.nodes} onChange={(v) => set("nodes", v)} />
-      </Section>
-    </div>
+      </FormSection>
+    </>
   );
 }
 
@@ -949,9 +933,9 @@ function Review({
   return (
     <dl className="divide-line divide-y text-xs">
       {rows.map(([k, v]) => (
-        <div key={k} className="flex gap-2 py-1.5">
+        <div key={k} className="flex gap-2 py-1.5 pl-1">
           <dt className="text-muted w-28 shrink-0">{k}</dt>
-          <dd className="min-w-0 break-words">{v}</dd>
+          <dd className="text-fg min-w-0 break-words">{v}</dd>
         </div>
       ))}
     </dl>

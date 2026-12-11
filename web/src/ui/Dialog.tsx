@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { cn } from "./cn";
+import { NestedContext } from "./Panel";
 
 const sizes = {
   sm: "max-w-sm",
@@ -74,7 +75,8 @@ export function Dialog({
           className,
         )}
       >
-        {children}
+        {/* The title bar is the heading: sections inside are subsections. */}
+        <NestedContext.Provider value>{children}</NestedContext.Provider>
       </div>
       {footer && (
         <footer className="border-line flex shrink-0 flex-wrap justify-end gap-1.5 border-t px-1.5 py-1.5 sm:px-2 md:px-3">

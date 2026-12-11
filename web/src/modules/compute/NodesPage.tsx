@@ -9,7 +9,7 @@ import { Panel } from "@/ui/Panel";
 import { StatTile } from "@/ui/StatTile";
 import { Dialog } from "@/ui/Dialog";
 import { Alert, Button, Field, IconButton } from "@/ui/controls";
-import { cn, gap, pad } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { NodeGrid, NodesTable, nodeUrl } from "@/entities/nodes";
 import { confirmAction } from "@/ui/dialogs";
 import { CopyBox } from "@/ui/CopyBox";
@@ -76,7 +76,7 @@ export function NodesPage() {
     nodes.filter((n) => n.status === s).length;
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Compute"]}
         title="Nodes"
@@ -110,7 +110,6 @@ export function NodesPage() {
       </div>
       <Panel
         title={`Nodes (${nodes.length})`}
-        flush
         actions={
           <span className="flex items-center" role="group" aria-label="View">
             <IconButton label="Table" aria-pressed={view === "table"} onClick={() => setView("table")} className={cn(view === "table" && "text-fg bg-hover")}>
@@ -123,9 +122,7 @@ export function NodesPage() {
         }
       >
         {view === "cards" && nodes.length > 0 ? (
-          <div className={pad}>
-            <NodeGrid nodes={nodes} />
-          </div>
+          <NodeGrid nodes={nodes} />
         ) : (
           <NodesTable
             nodes={nodes}
@@ -278,9 +275,9 @@ function JoinProgress({ nodes, since }: { nodes: Node[]; since: number }) {
   ];
   const current = stages.findIndex((s) => !s.done);
   return (
-    <div className="bg-raised border-line flex flex-col gap-1.5 rounded-sm border p-2.5 text-xs">
+    <div className="border-line-strong flex flex-col gap-1.5 border-t pt-2.5 text-xs">
       <div className="flex items-center justify-between">
-        <span className="text-faint text-[11px] font-medium tracking-wide uppercase">Progress</span>
+        <span className="text-muted font-semibold">Progress</span>
         <span className="text-faint font-mono text-[11px] tabular-nums">{fmtElapsed(elapsed)}</span>
       </div>
       <ol className="flex flex-col gap-1">
@@ -291,7 +288,7 @@ function JoinProgress({ nodes, since }: { nodes: Node[]; since: number }) {
             ) : i === current ? (
               <Loader2 className="text-accent size-3.5 shrink-0 animate-spin" />
             ) : (
-              <span className="border-line-strong size-3.5 shrink-0 rounded-full border" />
+              <span className="border-control size-3.5 shrink-0 rounded-full border" />
             )}
             <span className="min-w-0 truncate">{s.label}</span>
           </li>

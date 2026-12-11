@@ -48,6 +48,9 @@ interface ServiceDomain {
   certificate?: { state: "covered" | "issuing" | "automatic" | "needs_certificate"; note: string };
 }
 
+const emptyText =
+  "Point your own domain, or a path of it, at this service. Several services can share a domain by path. HTTPS certificates are issued automatically once DNS is in place.";
+
 /** Custom domains of a service with live DNS status (§5.7, Phase 15c). */
 export function DomainsPanel({
   path,
@@ -119,180 +122,185 @@ export function DomainsPanel({
   if (httpPorts.length === 0) return null;
 
   return (
-    <Panel title="Custom domains" flush>
-      <form
-        onSubmit={submit}
-        className="border-line flex flex-wrap items-end gap-1.5 border-b p-3"
-      >
-        <div className="w-full">
-          <DomainPicker project={project} value={host} onChange={setHost} />
-        </div>
-        <ChoiceField label="Action">
-          <Segmented
-            label="Action"
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: "route", label: "Route here", icon: ArrowRight },
-              { value: "redirect", label: "Redirect", icon: CornerUpRight },
-            ]}
-          />
-        </ChoiceField>
-        {mode === "route" ? (
-          <>
-            <Field label="Path prefix (optional)">
+    <Panel title="Custom domains">
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
+          <div className="w-full">
+            <DomainPicker project={project} value={host} onChange={setHost} />
+          </div>
+          <ChoiceField label="Action">
+            <Segmented
+              label="Action"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "route", label: "Route here", icon: ArrowRight },
+                { value: "redirect", label: "Redirect", icon: CornerUpRight },
+              ]}
+            />
+          </ChoiceField>
+          {mode === "route" ? (
+            <>
+              <Field label="Path prefix (optional)">
+                <Input
+                  value={prefix}
+                  onChange={(e) => setPrefix(e.target.value)}
+                  placeholder="/api"
+                  className="w-36 font-mono"
+                  spellCheck={false}
+                />
+              </Field>
+              {!only && httpPorts.length > 1 && (
+                <Field label="Port">
+                  <Select
+                    value={port}
+                    onChange={setPort}
+                  >
+                    {httpPorts.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+              {prefix && (
+                <span className="flex h-8 items-center">
+                  <Toggle
+                    checked={strip}
+                    onChange={setStrip}
+                    label="Strip the prefix"
+                  />
+                </span>
+              )}
+            </>
+          ) : (
+            <Field label="Redirect to">
               <Input
-                value={prefix}
-                onChange={(e) => setPrefix(e.target.value)}
-                placeholder="/api"
-                className="w-36 font-mono"
+                value={redirectTo}
+                onChange={(e) => setRedirectTo(e.target.value)}
+                placeholder="example.com"
+                className="w-56 font-mono"
                 spellCheck={false}
               />
             </Field>
-            {!only && httpPorts.length > 1 && (
-              <Field label="Port">
-                <Select
-                  value={port}
-                  onChange={setPort}
-                >
-                  {httpPorts.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            )}
-            {prefix && (
-              <span className="flex h-8 items-center">
-                <Toggle
-                  checked={strip}
-                  onChange={setStrip}
-                  label="Strip the prefix"
-                />
-              </span>
-            )}
-          </>
-        ) : (
-          <Field label="Redirect to">
-            <Input
-              value={redirectTo}
-              onChange={(e) => setRedirectTo(e.target.value)}
-              placeholder="example.com"
-              className="w-56 font-mono"
-              spellCheck={false}
-            />
-          </Field>
-        )}
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={add.isPending || !ready}
-        >
-          Add domain
-        </Button>
-      </form>
-      {add.error && (
-        <div className="p-2">
+          )}
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={add.isPending || !ready}
+          >
+            Add domain
+          </Button>
+        </form>
+        {add.error && (
           <Alert>
             {add.error instanceof ApiError
               ? add.error.message
               : "Could not add the domain"}
           </Alert>
-        </div>
-      )}
-      <DataTable
-        rows={rows}
-        rowKey={(d) => d.id}
-        empty={
+        )}
+        {/* Inside a port's row an empty list is one line, not a whole page. */}
+        {only && rows.length === 0 ? (
           !isLoading && (
-            <EmptyState icon={Globe} title="No custom domains">
-              Point your own domain, or a path of it, at this service. Several
-              services can share a domain by path. HTTPS certificates are issued
-              automatically once DNS is in place.
-            </EmptyState>
+            <div className="flex flex-col gap-0.5 text-xs">
+              <span className="text-fg font-medium">No custom domains</span>
+              <span className="text-faint">{emptyText}</span>
+            </div>
           )
-        }
-        columns={[
-          {
-            header: "Domain",
-            cell: (d) => (
-              <span className="inline-flex items-center gap-1 font-mono break-all">
-                {d.wildcard && <Sparkles className="text-accent size-3 shrink-0" aria-label="wildcard" />}
-                {d.host}
-                {d.path}
-              </span>
-            ),
-          },
-          {
-            header: "Target",
-            cell: (d) => (
-              <span className="text-muted whitespace-nowrap">
-                {d.redirectTo ? (
-                  <>
-                    redirects to{" "}
-                    <span className="text-fg font-mono">{d.redirectTo}</span>
-                  </>
-                ) : (
-                  <>
-                    port {d.port}
-                    {d.stripPrefix && ", prefix stripped"}
-                  </>
-                )}
-              </span>
-            ),
-          },
-          {
-            header: "Certificate",
-            cell: (d) =>
-              d.certificate ? (
-                <span title={d.certificate.note} className="inline-flex items-center gap-1">
-                  <ShieldCheck className={d.certificate.state === "covered" ? "text-ok size-3.5" : "text-muted size-3.5"} />
-                  <span className="max-w-[16rem] truncate">{d.certificate.state === "covered" ? "valid" : d.certificate.state === "needs_certificate" ? "needs a wildcard certificate" : "automatic"}</span>
-                </span>
-              ) : null,
-          },
-          {
-            header: "DNS",
-            className: "w-full",
-            cell: (d) =>
-              d.dns.ready ? (
-                <StatusBadge tone="ok">points here</StatusBadge>
-              ) : (
-                <div className="flex flex-col gap-0.5 py-1">
-                  <StatusBadge tone="warn">
-                    {d.dns.partial
-                      ? `missing ${d.dns.missing.join(", ")}`
-                      : "waiting for DNS"}
-                  </StatusBadge>
-                  <span className="text-muted">
-                    Create{" "}
-                    <code className="text-fg font-mono break-all whitespace-pre-line">
-                      {d.dns.record || `A record → this server`}
-                    </code>
-                    {d.dns.addresses.length > 0 && (
-                      <> (now resolves to {d.dns.addresses.join(", ")})</>
+        ) : (
+          <DataTable
+            rows={rows}
+            rowKey={(d) => d.id}
+            empty={
+              !isLoading && (
+                <EmptyState icon={Globe} title="No custom domains">
+                  {emptyText}
+                </EmptyState>
+              )
+            }
+            columns={[
+              {
+                header: "Domain",
+                cell: (d) => (
+                  <span className="inline-flex items-center gap-1 font-mono break-all">
+                    {d.wildcard && <Sparkles className="text-accent size-3 shrink-0" aria-label="wildcard" />}
+                    {d.host}
+                    {d.path}
+                  </span>
+                ),
+              },
+              {
+                header: "Target",
+                cell: (d) => (
+                  <span className="text-muted whitespace-nowrap">
+                    {d.redirectTo ? (
+                      <>
+                        redirects to{" "}
+                        <span className="text-fg font-mono">{d.redirectTo}</span>
+                      </>
+                    ) : (
+                      <>
+                        port {d.port}
+                        {d.stripPrefix && ", prefix stripped"}
+                      </>
                     )}
                   </span>
-                </div>
-              ),
-          },
-          {
-            header: "",
-            cell: (d) => (
-              <IconButton
-                label="Remove domain"
-                onClick={async () =>
-                  (await confirmAction(`Stop routing ${d.host}${d.path}?`)) &&
-                  remove.mutate(d.id)
-                }
-              >
-                <Trash2 className="size-3.5" />
-              </IconButton>
-            ),
-          },
-        ]}
-      />
+                ),
+              },
+              {
+                header: "Certificate",
+                cell: (d) =>
+                  d.certificate ? (
+                    <span title={d.certificate.note} className="inline-flex items-center gap-1">
+                      <ShieldCheck className={d.certificate.state === "covered" ? "text-ok size-3.5" : "text-muted size-3.5"} />
+                      <span className="max-w-[16rem] truncate">{d.certificate.state === "covered" ? "valid" : d.certificate.state === "needs_certificate" ? "needs a wildcard certificate" : "automatic"}</span>
+                    </span>
+                  ) : null,
+              },
+              {
+                header: "DNS",
+                className: "w-full",
+                cell: (d) =>
+                  d.dns.ready ? (
+                    <StatusBadge tone="ok">points here</StatusBadge>
+                  ) : (
+                    <div className="flex flex-col gap-0.5 py-1">
+                      <StatusBadge tone="warn">
+                        {d.dns.partial
+                          ? `missing ${d.dns.missing.join(", ")}`
+                          : "waiting for DNS"}
+                      </StatusBadge>
+                      <span className="text-muted">
+                        Create{" "}
+                        <code className="text-fg font-mono break-all whitespace-pre-line">
+                          {d.dns.record || `A record → this server`}
+                        </code>
+                        {d.dns.addresses.length > 0 && (
+                          <> (now resolves to {d.dns.addresses.join(", ")})</>
+                        )}
+                      </span>
+                    </div>
+                  ),
+              },
+              {
+                header: "",
+                cell: (d) => (
+                  <IconButton
+                    label="Remove domain"
+                    onClick={async () =>
+                      (await confirmAction(`Stop routing ${d.host}${d.path}?`)) &&
+                      remove.mutate(d.id)
+                    }
+                  >
+                    <Trash2 className="size-3.5" />
+                  </IconButton>
+                ),
+              },
+            ]}
+          />
+        )}
+      </div>
     </Panel>
   );
 }

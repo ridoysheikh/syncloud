@@ -103,8 +103,8 @@ export function ResourceFields({
   const set = (p: Partial<ResourceForm>) => onChange({ ...f, ...p });
   const num = (v: string) => v.replace(/[^0-9.]/g, "");
   return (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-      <div className="border-line flex flex-col gap-2 rounded-md border p-2">
+    <div className="grid grid-cols-1 items-start gap-x-6 gap-y-5 sm:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-2">
         <ChoiceField
           label="CPU"
           hint={
@@ -150,7 +150,7 @@ export function ResourceFields({
           </p>
         )}
       </div>
-      <div className="border-line flex flex-col gap-2 rounded-md border p-2">
+      <div className="flex min-w-0 flex-col gap-2">
         <ChoiceField
           label="Memory"
           hint={

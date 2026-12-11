@@ -24,7 +24,7 @@ import { Panel } from "@/ui/Panel";
 import { StatTile } from "@/ui/StatTile";
 import { RangePicker, refetchFor, type Range } from "@/ui/RangePicker";
 import { Alert, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { NodesTable } from "@/entities/nodes";
 import { UsageMatrix } from "@/entities/UsageMatrix";
 
@@ -289,7 +289,7 @@ export function OverviewPage() {
     });
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Cluster"]}
         title="Overview"
@@ -400,7 +400,7 @@ export function OverviewPage() {
       <MetricsSection range={range} nodes={nodes} query={metrics} />
 
       {/* Columns pack the panels of different heights without holes. */}
-      <div className="-mb-1.5 columns-1 gap-1.5 sm:-mb-2 sm:gap-2 md:-mb-3 md:gap-3 lg:-mb-4 lg:columns-2 lg:gap-4 2xl:columns-3">
+      <div className="columns-1 gap-1.5 sm:gap-2 md:gap-3 lg:columns-2 lg:gap-4 2xl:columns-3">
         <Packed>
           <BuildsPanel builds={builds} />
         </Packed>
@@ -420,7 +420,6 @@ export function OverviewPage() {
 
       <Panel
         title={`Nodes (${nodes.length})`}
-        flush
         actions={<MoreLink href="/compute/nodes">Manage</MoreLink>}
       >
         <NodesTable nodes={nodes} loading={isLoading} compact />
@@ -473,13 +472,13 @@ function AttentionList({
   items: { tone: "bad" | "warn"; text: string; href: string }[];
 }) {
   return (
-    <Panel title={`Needs attention (${items.length})`} flush>
+    <Panel title={`Needs attention (${items.length})`}>
       <ul className="divide-line divide-y">
         {items.slice(0, 8).map((a, i) => (
           <li key={i}>
             <Link
               to={to(a.href)}
-              className="hover:bg-hover/50 flex min-h-8 items-center gap-2 px-2 py-1 text-xs md:px-3"
+              className="hover:bg-hover/50 flex min-h-8 items-center gap-2 px-1 py-1 text-xs"
             >
               <StatusBadge tone={a.tone}>
                 {a.tone === "bad" ? "Problem" : "Warning"}
@@ -614,9 +613,7 @@ function MetricsSection({
         </div>
       </Panel>
       <Panel title="Traffic and controller" actions={<ControllerHint />}>
-        <div
-          className={cn("grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4", gap)}
-        >
+        <div className={cn("grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4", gap)}>
           {chart("Requests by status", charts.requests, fmtReq, {
             colors: status,
             stack: true,
@@ -652,7 +649,7 @@ function Row({
     <li>
       <Link
         to={to(href)}
-        className="hover:bg-hover/50 flex h-8 items-center gap-2 px-2 text-xs md:px-3"
+        className="hover:bg-hover/50 flex h-8 items-center gap-2 px-1 text-xs"
       >
         <span className="min-w-0 flex-1 truncate">{left}</span>
         <span className="text-muted flex shrink-0 items-center gap-2">
@@ -679,13 +676,12 @@ function ListPanel({
   return (
     <Panel
       title={count !== undefined ? `${title} (${count})` : title}
-      flush
       actions={<MoreLink href={href}>All</MoreLink>}
     >
       {children.length ? (
         <ul className="divide-line divide-y">{children}</ul>
       ) : (
-        <p className="text-faint px-2 py-3 text-xs md:px-3">{empty}</p>
+        <p className="text-faint py-1 text-xs">{empty}</p>
       )}
     </Panel>
   );

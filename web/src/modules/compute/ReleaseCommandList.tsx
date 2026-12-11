@@ -88,18 +88,18 @@ function CommandList({
   };
   return (
     <section className="flex flex-col gap-1.5">
-      <h3 className="text-xs font-medium">{title}</h3>
+      <h3 className="text-muted text-xs font-semibold">{title}</h3>
       <p className="text-faint text-xs">{hint}</p>
       {rows.length === 0 && <p className="text-muted text-xs">No commands.</p>}
-      <ol className="flex flex-col gap-1.5">
+      <ol className="divide-line flex flex-col divide-y">
         {rows.map((r, i) => (
           <li
             key={r.name ?? `new-${i}`}
-            className="border-line flex flex-col gap-1.5 rounded-md border p-1.5 sm:flex-row sm:items-start"
+            className="flex flex-col gap-2 py-2 first:pt-0 last:pb-0 sm:flex-row sm:items-start"
           >
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <label className="flex flex-col gap-0.5">
-                <span className="text-faint text-xs">Command {i + 1}</span>
+                <span className="text-muted text-xs">Command {i + 1}</span>
                 <Input
                   value={r.command}
                   onChange={(e) =>
@@ -126,7 +126,7 @@ function CommandList({
             </div>
             <div className="flex items-end gap-1">
               <label className="flex flex-col gap-0.5">
-                <span className="text-faint text-xs">Timeout (s)</span>
+                <span className="text-muted text-xs">Timeout (s)</span>
                 <Input
                   value={r.timeout}
                   onChange={(e) => update(i, { timeout: e.target.value })}
@@ -136,7 +136,7 @@ function CommandList({
                 />
               </label>
               <label className="flex flex-col gap-0.5">
-                <span className="text-faint text-xs">Retries</span>
+                <span className="text-muted text-xs">Retries</span>
                 <Input
                   value={r.retries}
                   onChange={(e) => update(i, { retries: e.target.value })}

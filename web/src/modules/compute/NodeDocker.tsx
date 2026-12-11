@@ -21,7 +21,7 @@ import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Tabs } from "@/ui/Tabs";
 import { Alert, Button, IconButton, Input, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { confirmDialog } from "@/ui/dialogs";
 
 interface App {
@@ -285,7 +285,7 @@ export function NodeDockerTab({ nodeId }: { nodeId: string }) {
   ];
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       {data.pending > 0 && (
         <Alert tone="info">
           <span className="flex items-center gap-2">
@@ -393,18 +393,20 @@ export function NodeDockerTab({ nodeId }: { nodeId: string }) {
             <Alert>{errText(clean.error)}</Alert>
           </div>
         )}
-        <div className={cn("grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5", gap)}>
+        <ul className="divide-line divide-y">
           {cards.map((c) => (
-            <div
+            <li
               key={c.title}
-              className="border-line bg-bg flex min-w-0 flex-col gap-1.5 rounded-md border p-2 md:p-3"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2 first:pt-0 sm:grid-cols-[minmax(0,1fr)_7rem_auto]"
             >
-              <div className="flex items-center gap-1.5 text-xs font-medium">
-                <c.icon className="text-muted size-3.5 shrink-0" />
-                <span className="truncate">{c.title}</span>
+              <div className="col-span-2 flex min-w-0 items-start gap-2 text-xs sm:col-span-1">
+                <c.icon className="text-muted mt-0.5 size-3.5 shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-medium">{c.title}</div>
+                  <p className="text-faint">{c.text}</p>
+                </div>
               </div>
-              <div className="font-mono text-lg tabular-nums">{bytes(c.bytes)}</div>
-              <p className="text-muted flex-1 text-xs">{c.text}</p>
+              <div className="font-mono text-sm tabular-nums sm:text-right">{bytes(c.bytes)}</div>
               <Button
                 variant={c.danger ? "danger" : "default"}
                 disabled={clean.isPending || c.bytes === 0}
@@ -413,9 +415,9 @@ export function NodeDockerTab({ nodeId }: { nodeId: string }) {
                 <Eraser className="size-3.5" />
                 {clean.isPending ? "Cleaning…" : "Clean"}
               </Button>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
         <p className="text-faint mt-2 text-xs">
           SynCloud's own containers and named volumes (databases, the registry,
           service data) are never removed in bulk: remove them one by one in
@@ -424,32 +426,33 @@ export function NodeDockerTab({ nodeId }: { nodeId: string }) {
         </p>
       </Panel>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Tabs
-          tabs={["apps", "containers", "images", "volumes", "cache"] as Section[]}
-          value={section}
-          onChange={setSection}
-          capitalize={false}
-          label={(s) =>
-            ({
-              apps: `Apps (${data.apps.length})`,
-              containers: `Containers (${data.containers.length})`,
-              images: `Images (${data.images.length})`,
-              volumes: `Volumes (${data.volumes.length})`,
-              cache: `Build cache (${data.buildCacheCount})`,
-            })[s]
-          }
-          className="min-w-0 flex-1"
-        />
-        <div className="relative w-full max-w-60">
-          <Search className="text-faint pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search"
-            className="h-7 pl-7 text-xs"
+      <div className={cn("flex flex-col", gap)}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Tabs
+            tabs={["apps", "containers", "images", "volumes", "cache"] as Section[]}
+            value={section}
+            onChange={setSection}
+            capitalize={false}
+            label={(s) =>
+              ({
+                apps: `Apps (${data.apps.length})`,
+                containers: `Containers (${data.containers.length})`,
+                images: `Images (${data.images.length})`,
+                volumes: `Volumes (${data.volumes.length})`,
+                cache: `Build cache (${data.buildCacheCount})`,
+              })[s]
+            }
+            className="min-w-0 flex-1"
           />
-        </div>
+          <div className="relative w-full max-w-60">
+            <Search className="text-faint pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search"
+              className="h-7 pl-7 text-xs"
+            />
+          </div>
       </div>
 
       {section === "apps" && <AppsTable data={data} match={match} />}
@@ -507,6 +510,7 @@ export function NodeDockerTab({ nodeId }: { nodeId: string }) {
           }
         />
       )}
+      </div>
     </div>
   );
 }
@@ -555,12 +559,7 @@ function AppsTable({
   return (
     <Panel
       title="What each app consumes"
-      flush
-      actions={
-        <span className="text-faint text-xs">
-          images shared by several apps count in full for each
-        </span>
-      }
+      description="images shared by several apps count in full for each"
     >
       <DataTable
         rows={rows}
@@ -612,7 +611,7 @@ function ContainersTable({
   onDelete: (c: DockerContainer) => void;
 }) {
   return (
-    <Panel title="Containers" flush>
+    <Panel title="Containers">
       <DataTable
         rows={rows}
         rowKey={(c) => c.id}
@@ -684,7 +683,7 @@ function ImagesTable({
   onDelete: (i: DockerImage) => void;
 }) {
   return (
-    <Panel title="Images" flush>
+    <Panel title="Images">
       <DataTable
         rows={rows}
         rowKey={(i) => i.id}
@@ -763,7 +762,7 @@ function VolumesTable({
   onDelete: (v: DockerVolume) => void;
 }) {
   return (
-    <Panel title="Volumes" flush>
+    <Panel title="Volumes">
       <DataTable
         rows={rows}
         rowKey={(v) => v.name}
@@ -835,7 +834,6 @@ function CacheTable({
   return (
     <Panel
       title="Build cache"
-      flush
       actions={
         total > rows.length && (
           <span className="text-faint text-xs">

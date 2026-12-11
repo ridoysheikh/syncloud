@@ -4,10 +4,10 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, RotateCcw, Save } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { FormSection, FormSections } from "@/ui/Panel";
 import { Alert, Button, Field, Input, StatusBadge, Toggle } from "@/ui/controls";
 import { NodeLink } from "@/entities/nodes";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { Select } from "@/ui/select";
 
 export interface TraefikSettings {
@@ -137,7 +137,7 @@ export function TraefikPage() {
   const running = data.replicas.filter((r) => r.state === "running" || r.state === "healthy").length;
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Network"]}
         title="Traefik"
@@ -173,9 +173,9 @@ export function TraefikPage() {
         </Alert>
       )}
 
-      <div className={cn("grid grid-cols-1 xl:grid-cols-2", gap)}>
-        <Panel title="HTTPS and TLS · applies live">
-          <div className="flex flex-col gap-3">
+      <FormSections>
+        <FormSection title="HTTPS and TLS · applies live">
+          <div className="flex max-w-3xl flex-col gap-3">
             <Toggle
               checked={form.redirectHttps}
               onChange={(v) => set("redirectHttps", v)}
@@ -200,10 +200,10 @@ export function TraefikPage() {
               hint="Refuse TLS clients that do not name a known domain (bare-IP HTTPS and old clients fail)."
             />
           </div>
-        </Panel>
+        </FormSection>
 
-        <Panel title="Defaults for every service route · applies live">
-          <div className="flex flex-col gap-3">
+        <FormSection title="Defaults for every service route · applies live">
+          <div className="flex max-w-3xl flex-col gap-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Retry attempts" hint="On another task, idempotent requests only. 0 turns retries off.">
                 <Input type="number" min={0} max={10} value={form.retryAttempts} onChange={(e) => num("retryAttempts", e.target.value)} />
@@ -231,10 +231,10 @@ export function TraefikPage() {
               </Link>
             </p>
           </div>
-        </Panel>
+        </FormSection>
 
-        <Panel title="Client addresses · restarts Traefik">
-          <div className="flex flex-col gap-3">
+        <FormSection title="Client addresses · restarts Traefik">
+          <div className="flex max-w-3xl flex-col gap-3">
             <Field
               label="Trusted proxies"
               hint="IPs or CIDRs, one per line. Their X-Forwarded-For/Proto headers are kept; from anyone else Traefik replaces them."
@@ -245,7 +245,7 @@ export function TraefikPage() {
                 rows={4}
                 spellCheck={false}
                 placeholder="e.g. 10.0.0.0/8"
-                className="bg-bg border-line-strong focus:border-line-accent w-full rounded-input border p-2 font-mono text-xs outline-none"
+                className="bg-bg border-control focus:border-line-accent w-full rounded-input border p-2 font-mono text-xs outline-none"
               />
             </Field>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -262,10 +262,10 @@ export function TraefikPage() {
               hint="For TCP load balancers that pass the client address that way (only from trusted proxies)."
             />
           </div>
-        </Panel>
+        </FormSection>
 
-        <Panel title="Entrypoints · restarts Traefik">
-          <div className="flex flex-col gap-3">
+        <FormSection title="Entrypoints · restarts Traefik">
+          <div className="flex max-w-3xl flex-col gap-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {dur("readTimeout", "Read timeout", "Whole request, incl. body. Default 60s.")}
               {dur("writeTimeout", "Write timeout", "Whole response. Default none.")}
@@ -280,20 +280,20 @@ export function TraefikPage() {
               </Select>
             </Field>
           </div>
-        </Panel>
+        </FormSection>
 
-        <Panel title="Connections to tasks · restarts Traefik">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <FormSection title="Connections to tasks · restarts Traefik">
+          <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-3">
             {dur("dialTimeout", "Connect timeout", "Default 5s: long enough for a slow handshake over the private network, short enough that a request to a crashed node's task is retried elsewhere.")}
             {dur("responseHeaderTimeout", "Response header timeout", "Wait for the app's first byte. Default none.")}
             <Field label="Idle connections per task" hint="0 = Traefik default (200).">
               <Input type="number" min={0} value={form.maxIdleConnsPerHost} onChange={(e) => num("maxIdleConnsPerHost", e.target.value)} />
             </Field>
           </div>
-        </Panel>
+        </FormSection>
 
-        <Panel title="Replicas">
-          <div className="flex flex-col gap-2 text-xs">
+        <FormSection title="Replicas">
+          <div className="flex max-w-3xl flex-col gap-2 text-xs">
             {data.replicas.map((r) => (
               <div key={r.role + r.node} className="flex items-center gap-2">
                 <StatusBadge tone={stateTone(r.state)}>{r.state || "unknown"}</StatusBadge>
@@ -306,13 +306,13 @@ export function TraefikPage() {
                 )}
               </div>
             ))}
-            <div className="text-muted mt-1">Flags added to every replica</div>
+            <div className="text-muted mt-2 font-semibold">Flags added to every replica</div>
             <pre className="bg-bg border-line overflow-x-auto rounded-sm border p-1.5 font-mono text-[11px] leading-relaxed">
               {data.staticArgs.join("\n")}
             </pre>
           </div>
-        </Panel>
-      </div>
+        </FormSection>
+      </FormSections>
     </div>
   );
 }

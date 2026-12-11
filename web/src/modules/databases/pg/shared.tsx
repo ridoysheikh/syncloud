@@ -96,9 +96,9 @@ export function ResultGrid({
     <div>
       <div className="max-h-[60vh] overflow-auto">
         <table className="w-full border-collapse font-mono text-xs">
-          <thead className="bg-surface sticky top-0 z-10">
-            <tr className="border-line border-b">
-              <th className="text-faint w-8 px-2 text-right font-normal">
+          <thead className="text-faint bg-surface sticky top-0 z-10">
+            <tr className="border-line-strong border-b">
+              <th className="w-8 pr-2 pl-1 text-right font-normal">
                 <button
                   type="button"
                   onClick={() => setWrap((w) => !w)}
@@ -142,7 +142,7 @@ export function ResultGrid({
                 key={i}
                 className="border-line hover:bg-hover/50 border-b last:border-b-0"
               >
-                <td className="text-faint px-2 py-1 text-right align-top">
+                <td className="text-faint py-1 pr-2 pl-1 text-right align-top">
                   {first + i + 1}
                 </td>
                 {r.map((v, j) => (
@@ -178,17 +178,15 @@ export function Fact({
 }) {
   return (
     <div className="flex min-w-0 flex-col">
-      <span className="text-faint text-[10px] tracking-wide uppercase">
-        {label}
-      </span>
-      <span className="truncate">{value}</span>
+      <span className="text-muted">{label}</span>
+      <span className="text-fg truncate">{value}</span>
     </div>
   );
 }
 
 export function SqlBlock({ sql }: { sql: string }) {
   return (
-    <pre className="bg-bg border-line overflow-x-auto rounded-sm border p-2 font-mono text-xs leading-relaxed whitespace-pre">
+    <pre className="bg-bg border-line-strong overflow-x-auto rounded-md border p-2 font-mono text-xs leading-relaxed whitespace-pre">
       {sql}
     </pre>
   );

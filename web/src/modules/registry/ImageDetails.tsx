@@ -4,6 +4,7 @@ import { bytes, since } from "@/lib/nodes";
 import { Dialog } from "@/ui/Dialog";
 import { Alert, Button } from "@/ui/controls";
 import { StatTile } from "@/ui/StatTile";
+import { Panel } from "@/ui/Panel";
 
 interface Details {
   tag: string;
@@ -27,7 +28,7 @@ interface Details {
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-2 py-0.5 text-xs">
+    <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-2 py-1 text-xs">
       <span className="text-muted">{k}</span>
       <span className="min-w-0 font-mono break-all">{children}</span>
     </div>
@@ -75,7 +76,7 @@ export function ImageDetails({
         </Alert>
       )}
       {d && (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
             <StatTile label="Size" value={bytes(d.sizeBytes)} hint={d.platform} />
             <StatTile
@@ -96,17 +97,14 @@ export function ImageDetails({
             </Alert>
           )}
           {d.layers.length > 0 && (
-            <div>
-              <h3 className="text-muted mb-1 text-xs font-medium uppercase">
-                Layers
-              </h3>
-              <div className="border-line rounded-sm border">
+            <Panel title="Layers">
+              <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-xs">
                   <thead>
-                    <tr className="border-line text-muted border-b text-left">
-                      <th className="h-7 px-2 font-medium">#</th>
+                    <tr className="border-line-strong text-faint border-b text-left">
+                      <th className="h-7 pr-2 pl-1 font-medium">#</th>
                       <th className="px-2 font-medium">Size</th>
-                      <th className="w-full px-2 font-medium">Step</th>
+                      <th className="w-full pr-1 pl-2 font-medium">Step</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -115,7 +113,7 @@ export function ImageDetails({
                         key={l.digest}
                         className="border-line border-b align-top last:border-b-0"
                       >
-                        <td className="text-faint px-2 py-1 font-mono">
+                        <td className="text-faint py-1 pr-2 pl-1 font-mono">
                           {i + 1}
                         </td>
                         <td className="px-2 py-1 whitespace-nowrap">
@@ -132,7 +130,7 @@ export function ImageDetails({
                           </div>
                         </td>
                         <td
-                          className="max-w-0 px-2 py-1 font-mono break-all"
+                          className="max-w-0 py-1 pr-1 pl-2 font-mono break-all"
                           title={l.digest}
                         >
                           {l.command || (
@@ -146,35 +144,34 @@ export function ImageDetails({
                   </tbody>
                 </table>
               </div>
-            </div>
+            </Panel>
           )}
           {!d.cache && (
-            <div>
-              <h3 className="text-muted mb-1 text-xs font-medium uppercase">
-                Image
-              </h3>
-              <Row k="Entrypoint">{cmd(d.entrypoint)}</Row>
-              <Row k="Command">{cmd(d.cmd)}</Row>
-              <Row k="Working dir">{d.workingDir || "—"}</Row>
-              <Row k="User">{d.user || "—"}</Row>
-              <Row k="Ports">{d.ports.join(", ") || "—"}</Row>
-              <Row k="Variables">{d.envNames.join(", ") || "—"}</Row>
-              {d.variants.length > 1 && (
-                <Row k="Platforms">
-                  {d.variants
-                    .map((v) => `${v.platform} (${bytes(v.sizeBytes)})`)
-                    .join(", ")}
-                </Row>
-              )}
-              {Object.entries(d.labels).map(([k, v]) => (
-                <Row key={k} k={k.length > 18 ? `${k.slice(0, 17)}…` : k}>
-                  {v}
-                </Row>
-              ))}
+            <Panel title="Image">
+              <div className="divide-line flex flex-col divide-y">
+                <Row k="Entrypoint">{cmd(d.entrypoint)}</Row>
+                <Row k="Command">{cmd(d.cmd)}</Row>
+                <Row k="Working dir">{d.workingDir || "—"}</Row>
+                <Row k="User">{d.user || "—"}</Row>
+                <Row k="Ports">{d.ports.join(", ") || "—"}</Row>
+                <Row k="Variables">{d.envNames.join(", ") || "—"}</Row>
+                {d.variants.length > 1 && (
+                  <Row k="Platforms">
+                    {d.variants
+                      .map((v) => `${v.platform} (${bytes(v.sizeBytes)})`)
+                      .join(", ")}
+                  </Row>
+                )}
+                {Object.entries(d.labels).map(([k, v]) => (
+                  <Row key={k} k={k.length > 18 ? `${k.slice(0, 17)}…` : k}>
+                    {v}
+                  </Row>
+                ))}
+              </div>
               <p className="text-faint mt-1 text-xs">
                 Variable values are not shown: images can bake secrets in.
               </p>
-            </div>
+            </Panel>
           )}
         </div>
       )}

@@ -10,7 +10,7 @@ import { CopyBox } from "@/ui/CopyBox";
 import { DataTable } from "@/ui/DataTable";
 import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
 import { confirmAction } from "@/ui/dialogs";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import {
   type ChallengeServer,
   errText,
@@ -30,8 +30,8 @@ function Path({ s }: { s: ChallengeServer }) {
   const box = (label: string, value: string, accent?: boolean) => (
     <div
       className={cn(
-        "bg-raised border-line min-w-0 flex-1 rounded-sm border px-2 py-1.5",
-        accent && "border-line-accent",
+        "min-w-0 flex-1 border-l-2 pl-2.5",
+        accent ? "border-line-accent" : "border-line-strong",
       )}
     >
       <div className="text-faint text-[11px]">{label}</div>
@@ -130,13 +130,13 @@ function Check() {
         )}
         {check.data && (
           <ul
-            className="border-line divide-line divide-y rounded-sm border text-xs"
+            className="border-line divide-line divide-y border-y text-xs"
             aria-label="Check results"
           >
             {check.data.checks.map((c) => (
               <li
                 key={c.name}
-                className="flex flex-wrap items-start gap-2 px-2 py-1.5"
+                className="flex flex-wrap items-start gap-2 py-1.5"
               >
                 <StatusBadge tone={c.ok ? "ok" : "bad"}>
                   {c.ok ? "ok" : "not yet"}
@@ -146,7 +146,7 @@ function Check() {
               </li>
             ))}
             {check.data.ok && (
-              <li className="text-ok flex items-center gap-1.5 px-2 py-1.5">
+              <li className="text-ok flex items-center gap-1.5 py-1.5">
                 <ShieldCheck className="size-3.5" /> Everything works. Each
                 domain needs one CNAME, once.
               </li>
@@ -177,7 +177,7 @@ export function ChallengeServerPage() {
       "Turn the challenge server off? Domains that CNAME to it fall back to adding the TXT record by hand until you turn it on again. Certificates that already exist keep serving.",
     )) && set.mutate({ enabled: false });
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Domains"]}
         title="Challenge server"
@@ -213,7 +213,7 @@ export function ChallengeServerPage() {
       </Panel>
       {set.error && <Alert>{errText(set.error, "Could not save")}</Alert>}
       {!s.enabled && (
-        <div className={cn("grid grid-cols-1 xl:grid-cols-2", gap)}>
+        <div className={cn("grid grid-cols-1 xl:grid-cols-2", stack)}>
           <TurnOn />
           <Panel title="Before you start">
             <ul className="text-muted flex list-disc flex-col gap-1.5 pl-4 text-xs">
@@ -302,12 +302,12 @@ export function ChallengeServerPage() {
             </Alert>
           )}
           <Check />
-          <Panel title="Domains it answers" flush>
+          <Panel title="Domains it answers">
             <DataTable
               rows={s.domains}
               rowKey={(d) => d}
               empty={
-                <p className="text-muted px-3 py-4 text-xs">
+                <p className="text-muted py-3 text-xs">
                   No domain uses it yet. A domain without a DNS provider does
                   automatically; a domain at a provider can choose it on its
                   Challenge tab.

@@ -4,12 +4,12 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { ChevronRight, Database, Download, FileIcon, Folder, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { FormSection, FormSections, Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, IconButton, Input } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { Select } from "@/ui/select";
 
@@ -62,7 +62,7 @@ export const useEndpoints = () =>
 export function StoragePage() {
   const { data = [], isLoading, error } = useEndpoints();
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Storage"]}
         title="S3 storage"
@@ -80,7 +80,7 @@ export function StoragePage() {
         S3_ENDPOINT, S3_BUCKET, AWS_ACCESS_KEY_ID and the rest as environment variables.
       </Alert>
       {error && <Alert>{errText(error, "Unavailable")}</Alert>}
-      <Panel flush>
+      <Panel>
         <DataTable
           rows={data}
           rowKey={(e) => e.id}
@@ -95,10 +95,10 @@ export function StoragePage() {
               ),
             },
             { header: "URL", cell: (e) => <span className="font-mono">{e.url}</span> },
-            { header: "Region", cell: (e) => <span className="text-muted">{e.region || "—"}</span> },
+            { header: "Region", cell: (e) => e.region || "—" },
             { header: "Access key", cell: (e) => <span className="text-muted font-mono">{e.accessKeyId}</span> },
-            { header: "Addressing", cell: (e) => <span className="text-muted">{e.pathStyle ? "path" : "virtual-host"}</span> },
-            { header: "Bindings", className: "w-full", cell: (e) => <span className="text-muted">{e.bindings}</span> },
+            { header: "Addressing", cell: (e) => (e.pathStyle ? "path" : "virtual-host") },
+            { header: "Bindings", className: "w-full", cell: (e) => e.bindings },
           ]}
         />
       </Panel>
@@ -137,7 +137,7 @@ export function EndpointFormPage() {
   });
   return (
     <form
-      className={cn("flex flex-col", gap)}
+      className={cn("flex flex-col", stack)}
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
@@ -157,38 +157,40 @@ export function EndpointFormPage() {
           </>
         }
       />
-      <Panel title="Endpoint">
-        <div className="grid max-w-4xl grid-cols-1 gap-2 sm:grid-cols-2">
-          <Field label="Name" hint="how bindings and synctl refer to it">
-            <Input value={f.name} onChange={set("name")} placeholder="r2" autoFocus={isNew} />
-          </Field>
-          <Field label="URL" hint="scheme and host, no bucket or path">
-            <Input value={f.url} onChange={set("url")} placeholder="https://s3.eu-central-1.amazonaws.com" className="font-mono" />
-          </Field>
-          <Field label="Region" hint="auto for R2; empty for MinIO">
-            <Input value={f.region} onChange={set("region")} placeholder="eu-central-1" />
-          </Field>
-          <ChoiceField label="Bucket addressing">
-            <Segmented
-              label="Bucket addressing"
-              value={f.pathStyle ? "path" : "host"}
-              onChange={(v) => setF({ ...f, pathStyle: v === "path" })}
-              options={[
-                { value: "path", label: "Path-style" },
-                { value: "host", label: "Virtual-hosted" },
-              ]}
-            />
-            <span className="text-faint text-xs">{f.pathStyle ? "MinIO, Garage, most self-hosted servers" : "AWS S3 and most hosted services"}</span>
-          </ChoiceField>
-          <Field label="Access key ID">
-            <Input value={f.accessKeyId} onChange={set("accessKeyId")} className="font-mono" autoComplete="off" />
-          </Field>
-          <Field label="Secret access key" hint={isNew ? "sealed with the master key; never shown again" : "leave empty to keep the stored one"}>
-            <Input type="password" value={f.secretAccessKey} onChange={set("secretAccessKey")} autoComplete="new-password" />
-          </Field>
-        </div>
-        <p className="text-muted mt-2 text-xs">The credentials are checked by listing buckets before the endpoint is saved.</p>
-      </Panel>
+      <FormSections>
+        <FormSection title="Endpoint">
+          <div className="grid max-w-4xl grid-cols-1 items-start gap-3 sm:grid-cols-2">
+            <Field label="Name" hint="how bindings and synctl refer to it">
+              <Input value={f.name} onChange={set("name")} placeholder="r2" autoFocus={isNew} />
+            </Field>
+            <Field label="URL" hint="scheme and host, no bucket or path">
+              <Input value={f.url} onChange={set("url")} placeholder="https://s3.eu-central-1.amazonaws.com" className="font-mono" />
+            </Field>
+            <Field label="Region" hint="auto for R2; empty for MinIO">
+              <Input value={f.region} onChange={set("region")} placeholder="eu-central-1" />
+            </Field>
+            <ChoiceField label="Bucket addressing">
+              <Segmented
+                label="Bucket addressing"
+                value={f.pathStyle ? "path" : "host"}
+                onChange={(v) => setF({ ...f, pathStyle: v === "path" })}
+                options={[
+                  { value: "path", label: "Path-style" },
+                  { value: "host", label: "Virtual-hosted" },
+                ]}
+              />
+              <span className="text-faint text-xs">{f.pathStyle ? "MinIO, Garage, most self-hosted servers" : "AWS S3 and most hosted services"}</span>
+            </ChoiceField>
+            <Field label="Access key ID">
+              <Input value={f.accessKeyId} onChange={set("accessKeyId")} className="font-mono" autoComplete="off" />
+            </Field>
+            <Field label="Secret access key" hint={isNew ? "sealed with the master key; never shown again" : "leave empty to keep the stored one"}>
+              <Input type="password" value={f.secretAccessKey} onChange={set("secretAccessKey")} autoComplete="new-password" />
+            </Field>
+          </div>
+          <p className="text-muted text-xs">The credentials are checked by listing buckets before the endpoint is saved.</p>
+        </FormSection>
+      </FormSections>
       {save.error && <Alert>{errText(save.error, "Could not save the endpoint")}</Alert>}
     </form>
   );
@@ -225,35 +227,36 @@ export function EndpointPage() {
   });
   const e = ep.data?.endpoint;
   return (
-    <div className={cn("flex flex-col", gap)}>
-      <PageHeader
-        crumbs={["Storage", "S3"]}
-        title={endpoint}
-        actions={
-          <>
-            <Link to={`/storage/endpoints/${endpoint}/edit` as string}>
-              <IconButton label="Edit">
-                <Pencil className="size-3.5" />
+    <div className={cn("flex flex-col", stack)}>
+      <div className="flex flex-col gap-1.5">
+        <PageHeader
+          crumbs={["Storage", "S3"]}
+          title={endpoint}
+          actions={
+            <>
+              <Link to={`/storage/endpoints/${endpoint}/edit` as string}>
+                <IconButton label="Edit">
+                  <Pencil className="size-3.5" />
+                </IconButton>
+              </Link>
+              <IconButton label="Delete" onClick={async () => (await confirmAction(`Delete the S3 endpoint ${endpoint}? Buckets and their data are not touched.`)) && del.mutate()}>
+                <Trash2 className="size-3.5" />
               </IconButton>
-            </Link>
-            <IconButton label="Delete" onClick={async () => (await confirmAction(`Delete the S3 endpoint ${endpoint}? Buckets and their data are not touched.`)) && del.mutate()}>
-              <Trash2 className="size-3.5" />
-            </IconButton>
-          </>
-        }
-      />
-      {e && (
-        <div className="text-muted flex flex-wrap gap-x-6 text-xs">
-          <span className="text-fg font-mono">{e.url}</span>
-          <span>region {e.region || "—"}</span>
-          <span>{e.pathStyle ? "path-style" : "virtual-host"} addressing</span>
-          <span className="font-mono">key {e.accessKeyId}</span>
-        </div>
-      )}
+            </>
+          }
+        />
+        {e && (
+          <div className="text-muted flex flex-wrap gap-x-6 text-xs">
+            <span className="text-fg font-mono">{e.url}</span>
+            <span>region {e.region || "—"}</span>
+            <span>{e.pathStyle ? "path-style" : "virtual-host"} addressing</span>
+            <span className="font-mono">key {e.accessKeyId}</span>
+          </div>
+        )}
+      </div>
       {(ep.error || del.error) && <Alert>{errText(ep.error ?? del.error, "Failed")}</Alert>}
       <Panel
         title="Buckets"
-        flush
         actions={
           <form
             className="flex items-center gap-1"
@@ -269,9 +272,9 @@ export function EndpointPage() {
           </form>
         }
       >
-        {mb.error && <div className="p-2"><Alert>{errText(mb.error, "Could not create the bucket")}</Alert></div>}
+        {mb.error && <div className="py-2"><Alert>{errText(mb.error, "Could not create the bucket")}</Alert></div>}
         {buckets.error ? (
-          <div className="p-2">
+          <div className="py-2">
             <Alert>{errText(buckets.error, "Cannot list buckets")}</Alert>
           </div>
         ) : (
@@ -292,17 +295,17 @@ export function EndpointPage() {
               {
                 header: "Bound by",
                 className: "w-full",
-                cell: (b) => <span className="text-muted">{b.boundBy.length ? b.boundBy.join(", ") : "—"}</span>,
+                cell: (b) => (b.boundBy.length ? b.boundBy.join(", ") : "—"),
               },
             ]}
           />
         )}
       </Panel>
-      <Panel title="Service bindings" flush>
+      <Panel title="Service bindings">
         <DataTable
           rows={ep.data?.bindings ?? []}
           rowKey={(b) => b.id}
-          empty={<span className="text-faint p-2 text-xs">No service is bound to this endpoint. Bind buckets on a service's S3 tab.</span>}
+          empty={<span className="text-faint block py-2 text-xs">No service is bound to this endpoint. Bind buckets on a service's S3 tab.</span>}
           columns={[
             {
               header: "Service",
@@ -388,7 +391,7 @@ export function BucketPage() {
   const objects = list.data?.objects ?? [];
   const last = objects[objects.length - 1];
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Storage", "S3", endpoint]}
         title={bucket}
@@ -404,93 +407,95 @@ export function BucketPage() {
           </>
         }
       />
-      <div className="flex flex-wrap items-center gap-1 text-xs">
-        <Link to={`/storage/${endpoint}` as string} className="text-muted hover:text-fg">
-          {endpoint}
-        </Link>
-        <ChevronRight className="text-faint size-3" />
-        <button className={cn(parts.length ? "text-accent hover:underline" : "text-fg font-medium")} onClick={() => setPrefix("")}>
-          {bucket}
-        </button>
-        {parts.map((p, i) => (
-          <span key={i} className="flex items-center gap-1">
-            <ChevronRight className="text-faint size-3" />
-            <button
-              className={i === parts.length - 1 ? "text-fg font-medium" : "text-accent hover:underline"}
-              onClick={() => setPrefix(parts.slice(0, i + 1).join("/") + "/")}
-            >
-              {p}
-            </button>
-          </span>
-        ))}
-        {usage.data && (
-          <span className="text-muted ml-auto">
-            {usage.data.partial ? "at least " : ""}
-            {usage.data.objects} objects · {bytes(usage.data.bytes)} under {prefix || "the bucket"}
-          </span>
+      <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-1 text-xs">
+          <Link to={`/storage/${endpoint}` as string} className="text-muted hover:text-fg">
+            {endpoint}
+          </Link>
+          <ChevronRight className="text-faint size-3" />
+          <button className={cn(parts.length ? "text-accent hover:underline" : "text-fg font-medium")} onClick={() => setPrefix("")}>
+            {bucket}
+          </button>
+          {parts.map((p, i) => (
+            <span key={i} className="flex items-center gap-1">
+              <ChevronRight className="text-faint size-3" />
+              <button
+                className={i === parts.length - 1 ? "text-fg font-medium" : "text-accent hover:underline"}
+                onClick={() => setPrefix(parts.slice(0, i + 1).join("/") + "/")}
+              >
+                {p}
+              </button>
+            </span>
+          ))}
+          {usage.data && (
+            <span className="text-muted ml-auto">
+              {usage.data.partial ? "at least " : ""}
+              {usage.data.objects} objects · {bytes(usage.data.bytes)} under {prefix || "the bucket"}
+            </span>
+          )}
+        </div>
+        {(list.error || del.error || usage.error || uploadErr) && (
+          <Alert>{uploadErr || errText(list.error ?? del.error ?? usage.error, "Failed")}</Alert>
         )}
-      </div>
-      {(list.error || del.error || usage.error || uploadErr) && (
-        <Alert>{uploadErr || errText(list.error ?? del.error ?? usage.error, "Failed")}</Alert>
-      )}
-      <Panel flush>
-        <DataTable
-          rows={objects}
-          rowKey={(o) => o.key}
-          empty={!list.isLoading && <EmptyState icon={Folder} title="Empty">Upload files, or let a bound service write here.</EmptyState>}
-          columns={[
-            {
-              header: "Name",
-              className: "w-full",
-              cell: (o) => {
-                const name = o.key.slice(prefix.length);
-                return o.folder ? (
-                  <button className="text-accent flex items-center gap-1.5 hover:underline" onClick={() => setPrefix(o.key)}>
-                    <Folder className="size-3.5" /> {name}
-                  </button>
-                ) : (
-                  <span className="flex items-center gap-1.5 font-mono">
-                    <FileIcon className="text-muted size-3.5" /> {name}
-                  </span>
-                );
+        <Panel>
+          <DataTable
+            rows={objects}
+            rowKey={(o) => o.key}
+            empty={!list.isLoading && <EmptyState icon={Folder} title="Empty">Upload files, or let a bound service write here.</EmptyState>}
+            columns={[
+              {
+                header: "Name",
+                className: "w-full",
+                cell: (o) => {
+                  const name = o.key.slice(prefix.length);
+                  return o.folder ? (
+                    <button className="text-accent flex items-center gap-1.5 hover:underline" onClick={() => setPrefix(o.key)}>
+                      <Folder className="size-3.5" /> {name}
+                    </button>
+                  ) : (
+                    <span className="flex items-center gap-1.5 font-mono">
+                      <FileIcon className="text-muted size-3.5" /> {name}
+                    </span>
+                  );
+                },
               },
-            },
-            { header: "Size", cell: (o) => <span className="text-muted whitespace-nowrap tabular-nums">{o.folder ? "" : bytes(o.size)}</span> },
-            {
-              header: "Modified",
-              cell: (o) => <span className="text-muted whitespace-nowrap">{o.lastModified ? new Date(o.lastModified).toLocaleString() : ""}</span>,
-            },
-            { header: "Type", cell: (o) => <span className="text-faint whitespace-nowrap">{o.contentType ?? ""}</span> },
-            {
-              header: "",
-              cell: (o) => (
-                <div className="flex justify-end gap-0.5">
-                  {!o.folder && (
-                    <a href={`/api/v1${base}/object?key=${enc(o.key)}`} aria-label="Download" className="text-muted hover:text-fg p-1">
-                      <Download className="size-3.5" />
-                    </a>
-                  )}
-                  <IconButton
-                    label="Delete"
-                    onClick={async () =>
-                      (await confirmAction(o.folder ? `Delete everything under ${o.key}?` : `Delete ${o.key}?`)) && del.mutate(o.key)
-                    }
-                  >
-                    <Trash2 className="size-3.5" />
-                  </IconButton>
-                </div>
-              ),
-            },
-          ]}
-        />
-        {list.data?.truncated && last && (
-          <div className="p-2">
-            <Button variant="ghost" onClick={() => setPages([...pages, last.key])}>
-              Load more
-            </Button>
-          </div>
-        )}
-      </Panel>
+              { header: "Size", cell: (o) => <span className="text-muted whitespace-nowrap tabular-nums">{o.folder ? "" : bytes(o.size)}</span> },
+              {
+                header: "Modified",
+                cell: (o) => <span className="text-muted whitespace-nowrap">{o.lastModified ? new Date(o.lastModified).toLocaleString() : ""}</span>,
+              },
+              { header: "Type", cell: (o) => <span className="text-faint whitespace-nowrap">{o.contentType ?? ""}</span> },
+              {
+                header: "",
+                cell: (o) => (
+                  <div className="flex justify-end gap-0.5">
+                    {!o.folder && (
+                      <a href={`/api/v1${base}/object?key=${enc(o.key)}`} aria-label="Download" className="text-muted hover:text-fg p-1">
+                        <Download className="size-3.5" />
+                      </a>
+                    )}
+                    <IconButton
+                      label="Delete"
+                      onClick={async () =>
+                        (await confirmAction(o.folder ? `Delete everything under ${o.key}?` : `Delete ${o.key}?`)) && del.mutate(o.key)
+                      }
+                    >
+                      <Trash2 className="size-3.5" />
+                    </IconButton>
+                  </div>
+                ),
+              },
+            ]}
+          />
+          {list.data?.truncated && last && (
+            <div className="pt-2">
+              <Button variant="ghost" onClick={() => setPages([...pages, last.key])}>
+                Load more
+              </Button>
+            </div>
+          )}
+        </Panel>
+      </div>
     </div>
   );
 }
@@ -535,7 +540,7 @@ export function ServiceS3Panel({ path }: { path: string }) {
           </Alert>
         )}
         {list.map((r, i) => (
-          <div key={i} className="flex flex-wrap items-end gap-1.5">
+          <div key={i} className="border-line flex flex-wrap items-end gap-1.5 border-b pb-2">
             <Field label="Endpoint">
               <Select value={r.endpoint} onChange={(v) => patch(i, { endpoint: v })} size="sm" className="w-36">
                 {endpoints.map((e) => (

@@ -13,10 +13,10 @@ import {
 } from "@/lib/workloads";
 import { ServiceCard } from "@/entities/services";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { FormSection, FormSections, Panel } from "@/ui/Panel";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, Input } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { useLazyList } from "@/ui/paging";
 import { formatBytes, MetricsPanel } from "./MetricsPanel";
 import { fmtRate, sumFigures, useUsage } from "@/entities/usage";
@@ -132,114 +132,116 @@ export function ProjectPage() {
   }
 
   return (
-    <div className={cn("flex flex-col", gap)}>
-      <PageHeader
-        crumbs={[
-          <Link key="p" to={"/projects" as string} className="hover:text-fg">
-            Projects
-          </Link>,
-        ]}
-        title={p.name}
-        actions={
-          <>
-            <EnvironmentSelect
-              environments={p.environments}
-              value={env}
-              counts={counts}
-              onChange={(e) => void navigate({ to: `/projects/${p.name}/${e}` as string })}
-              onManage={() => setTab("settings")}
-            />
-            <Link to={newTo}>
-              <Button variant="primary">
-                <Plus className="size-3.5" /> New service
-              </Button>
-            </Link>
-          </>
-        }
-      />
-      {p.description && (
-        <p className="text-muted -mt-1 text-xs">{p.description}</p>
-      )}
-      <DeployLockBanner project={p.name} env={env} />
-      <ProjectFigures project={p.name} env={env} />
-      <div className="flex flex-wrap-reverse items-end justify-between gap-x-2 gap-y-1">
-        <Tabs
-          className="flex-1"
-          tabs={
-            [
-              "services",
-              "databases",
-              "deployments",
-              "domains",
-              "load-balancer",
-              "metrics",
-              "traffic",
-              "logs",
-              "variables",
-              "settings",
-            ] as Tab[]
-          }
-          value={tab}
-          onChange={setTab}
-          label={(t) =>
-            t === "variables" ? "Shared variables" : t === "load-balancer" ? "Load balancer" : t
+    <div className={cn("flex flex-col", stack)}>
+      <div className="flex flex-col gap-2">
+        <PageHeader
+          crumbs={[
+            <Link key="p" to={"/projects" as string} className="hover:text-fg">
+              Projects
+            </Link>,
+          ]}
+          title={p.name}
+          actions={
+            <>
+              <EnvironmentSelect
+                environments={p.environments}
+                value={env}
+                counts={counts}
+                onChange={(e) => void navigate({ to: `/projects/${p.name}/${e}` as string })}
+                onManage={() => setTab("settings")}
+              />
+              <Link to={newTo}>
+                <Button variant="primary">
+                  <Plus className="size-3.5" /> New service
+                </Button>
+              </Link>
+            </>
           }
         />
+        {p.description && <p className="text-muted text-xs">{p.description}</p>}
+        <DeployLockBanner project={p.name} env={env} />
       </div>
-      <ErrorBoundary resetKey={tab}>
-        {tab === "services" && <ServiceGrid services={inEnv} newTo={newTo} />}
-        {tab === "databases" && <ProjectDatabases project={p.name} env={env} />}
-        {tab === "deployments" && (
-          <ProjectDeployments
-            key={env}
-            project={p.name}
-            env={env}
-            services={inEnv.map((s) => s.name)}
+      <ProjectFigures project={p.name} env={env} />
+      <div className="flex min-w-0 flex-col gap-1.5 sm:gap-2 md:gap-3 lg:gap-4">
+        <div className="flex flex-wrap-reverse items-end justify-between gap-x-2 gap-y-1">
+          <Tabs
+            className="flex-1"
+            tabs={
+              [
+                "services",
+                "databases",
+                "deployments",
+                "domains",
+                "load-balancer",
+                "metrics",
+                "traffic",
+                "logs",
+                "variables",
+                "settings",
+              ] as Tab[]
+            }
+            value={tab}
+            onChange={setTab}
+            label={(t) =>
+              t === "variables" ? "Shared variables" : t === "load-balancer" ? "Load balancer" : t
+            }
           />
-        )}
-        {tab === "domains" && (
-          <ProjectDomains key={env} project={p.name} env={env} services={inEnv} />
-        )}
-        {tab === "load-balancer" && (
-          <LoadBalancerTab key={p.name} project={p.name} environments={p.environments} />
-        )}
-        {tab === "metrics" && (
-          <MetricsPanel key={env} path={envPath(p.name, env)} by="service" />
-        )}
-        {tab === "traffic" && (
-          <div className={cn("flex flex-col", gap)}>
-            <TrafficPanel
+        </div>
+        <ErrorBoundary resetKey={tab}>
+          {tab === "services" && <ServiceGrid services={inEnv} newTo={newTo} />}
+          {tab === "databases" && <ProjectDatabases project={p.name} env={env} />}
+          {tab === "deployments" && (
+            <ProjectDeployments
               key={env}
-              path={`${envPath(p.name, env)}/traffic`}
-              scope="environment"
+              project={p.name}
+              env={env}
+              services={inEnv.map((s) => s.name)}
             />
-            <RequestsTail filter={{ project: p.name, environment: env }} />
-          </div>
-        )}
-        {tab === "logs" && (
-          <LogsView key={env} filter={{ project: p.name, environment: env }} />
-        )}
-        {tab === "variables" && (
-          <SharedVariables
-            key={env}
-            project={p.name}
-            env={env}
-            services={inEnv}
-          />
-        )}
-        {tab === "settings" && (
-          <ProjectSettings
-            key={p.name}
-            project={p.name}
-            projectId={p.id}
-            createdAt={p.createdAt}
-            description={p.description}
-            rollbackWindow={p.rollbackWindow}
-            nodes={p.nodes ?? []}
-            services={services.filter((s) => s.project === p.name)}
-          />
-        )}
-      </ErrorBoundary>
+          )}
+          {tab === "domains" && (
+            <ProjectDomains key={env} project={p.name} env={env} services={inEnv} />
+          )}
+          {tab === "load-balancer" && (
+            <LoadBalancerTab key={p.name} project={p.name} environments={p.environments} />
+          )}
+          {tab === "metrics" && (
+            <MetricsPanel key={env} path={envPath(p.name, env)} by="service" />
+          )}
+          {tab === "traffic" && (
+            <div className={cn("flex flex-col", stack)}>
+              <TrafficPanel
+                key={env}
+                path={`${envPath(p.name, env)}/traffic`}
+                scope="environment"
+              />
+              <RequestsTail filter={{ project: p.name, environment: env }} />
+            </div>
+          )}
+          {tab === "logs" && (
+            <LogsView key={env} filter={{ project: p.name, environment: env }} />
+          )}
+          {tab === "variables" && (
+            <SharedVariables
+              key={env}
+              project={p.name}
+              env={env}
+              services={inEnv}
+            />
+          )}
+          {tab === "settings" && (
+            <ProjectSettings
+              key={p.name}
+              project={p.name}
+              projectId={p.id}
+              createdAt={p.createdAt}
+              description={p.description}
+              rollbackWindow={p.rollbackWindow}
+              nodes={p.nodes ?? []}
+              services={services.filter((s) => s.project === p.name)}
+            />
+          )}
+        </ErrorBoundary>
+      </div>
     </div>
   );
 }
@@ -382,30 +384,18 @@ function ProjectSettings({
   services: Service[];
 }) {
   return (
-    <div className={cn("grid grid-cols-1 items-start lg:grid-cols-2", gap)}>
-      <div className="lg:col-span-2">
-        <ProjectGeneralPanel
-          project={project}
-          projectId={projectId}
-          createdAt={createdAt}
-          description={description}
-          rollbackWindow={rollbackWindow}
-        />
-      </div>
-      <div className="lg:col-span-2">
-        <EnvironmentsPanel project={project} services={services} />
-      </div>
-      <div className="lg:col-span-2">
-        <ProjectNodesPanel
-          project={project}
-          nodes={nodes}
-          services={services}
-        />
-      </div>
-      <div className="lg:col-span-2">
-        <DangerZone project={project} services={services} />
-      </div>
-    </div>
+    <FormSections>
+      <ProjectGeneralPanel
+        project={project}
+        projectId={projectId}
+        createdAt={createdAt}
+        description={description}
+        rollbackWindow={rollbackWindow}
+      />
+      <EnvironmentsPanel project={project} services={services} />
+      <ProjectNodesPanel project={project} nodes={nodes} services={services} />
+      <DangerZone project={project} services={services} />
+    </FormSections>
   );
 }
 
@@ -472,10 +462,9 @@ function ProjectDatabases({ project, env }: { project: string; env: string }) {
   );
   const newTo: string = `/projects/${project}/${env}/new-database`;
   return (
-    <>
+    <div className={cn("flex flex-col", stack)}>
       <Panel
         title={`Databases in ${env} (${items.length})`}
-        flush
         actions={
           <Link to={newTo}>
             <Button variant="primary">
@@ -489,12 +478,11 @@ function ProjectDatabases({ project, env }: { project: string; env: string }) {
       {reachable.length > 0 && (
         <Panel
           title={`Other databases ${env} can reach (${reachable.length})`}
-          flush
         >
           <DatabasesTable items={reachable} />
         </Panel>
       )}
-    </>
+    </div>
   );
 }
 
@@ -527,21 +515,13 @@ function ProjectGeneralPanel({
   const bad = !Number.isInteger(n) || n < 1 || n > 50;
   const dirty = desc !== description || n !== rollbackWindow;
   return (
-    <Panel
+    <FormSection
       title="General"
-      actions={
-        <Button
-          variant="primary"
-          disabled={!dirty || bad || save.isPending}
-          onClick={() => save.mutate()}
-        >
-          {save.isPending ? "Saving…" : "Save"}
-        </Button>
-      }
+      description="What the project runs, and how far back its services can roll back."
     >
       <div
         className={cn(
-          "grid grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]",
+          "grid grid-cols-1 items-start sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]",
           gap,
         )}
       >
@@ -567,7 +547,7 @@ function ProjectGeneralPanel({
           />
         </Field>
       </div>
-      <dl className="text-muted mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+      <dl className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-xs">
         <div>
           <dt className="inline">ID </dt>
           <dd className="text-fg inline font-mono break-all">{projectId}</dd>
@@ -580,14 +560,21 @@ function ProjectGeneralPanel({
         </div>
       </dl>
       {save.error && (
-        <div className="mt-2">
-          <Alert>
-            {save.error instanceof ApiError
-              ? save.error.message
-              : "Could not save the project"}
-          </Alert>
-        </div>
+        <Alert>
+          {save.error instanceof ApiError
+            ? save.error.message
+            : "Could not save the project"}
+        </Alert>
       )}
-    </Panel>
+      <div>
+        <Button
+          variant="primary"
+          disabled={!dirty || bad || save.isPending}
+          onClick={() => save.mutate()}
+        >
+          {save.isPending ? "Saving…" : "Save"}
+        </Button>
+      </div>
+    </FormSection>
   );
 }

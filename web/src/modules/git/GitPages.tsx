@@ -11,7 +11,7 @@ import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { StatTile } from "@/ui/StatTile";
 import { Button, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import {
   BuildsTable,
   buildsRefetch,
@@ -65,7 +65,7 @@ export function GitSourcesPage() {
   });
   const failing = data.filter((s) => s.lastError).length;
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Git & Builds"]}
         title="Sources"
@@ -85,7 +85,7 @@ export function GitSourcesPage() {
           tone={failing ? "bad" : undefined}
         />
       </div>
-      <Panel title="Git sources" flush>
+      <Panel title="Git sources">
         <DataTable
           rows={data}
           rowKey={(s) => `${s.project}/${s.environment}/${s.service}`}
@@ -132,19 +132,11 @@ export function GitSourcesPage() {
             },
             {
               header: "Builder",
-              cell: (s) => (
-                <span className="text-muted">
-                  {builderShort[s.builder ?? "auto"]}
-                </span>
-              ),
+              cell: (s) => builderShort[s.builder ?? "auto"],
             },
             {
               header: "Deploys",
-              cell: (s) => (
-                <span className="text-muted">
-                  {s.autoDeploy ? "auto" : "manual"}
-                </span>
-              ),
+              cell: (s) => (s.autoDeploy ? "auto" : "manual"),
             },
             {
               header: "Trigger",
@@ -190,7 +182,7 @@ export function BuildsPage() {
   const count = (st: Build["status"]) =>
     data.filter((b) => b.status === st).length;
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Git & Builds"]} title="Builds" />
       <div className={cn("grid grid-cols-2 md:grid-cols-4", gap)}>
         <StatTile label="Building" value={count("building")} />

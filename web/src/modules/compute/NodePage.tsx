@@ -25,7 +25,7 @@ import { NodeFirewallTab } from "@/modules/network/HostFirewall";
 import { NodeDockerTab } from "./NodeDocker";
 import { Terminal } from "@/ui/Terminal";
 import { Alert, Button } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
 
@@ -83,7 +83,7 @@ export function NodePage() {
 
   if (!node) {
     return (
-      <div className={cn("flex flex-col", gap)}>
+      <div className={cn("flex flex-col", stack)}>
         <PageHeader
           crumbs={["Compute", <Link to={nodesPath}>Nodes</Link>]}
           title={name}
@@ -94,7 +94,7 @@ export function NodePage() {
   }
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={[
           "Compute",
@@ -130,7 +130,7 @@ export function NodePage() {
       <ErrorBoundary resetKey={tab}>
         {tab === "overview" && <Overview node={node} tasks={tasks} />}
         {tab === "tasks" && (
-          <Panel title={`Tasks on this node (${tasks.length})`} flush>
+          <Panel title={`Tasks on this node (${tasks.length})`}>
             <TasksTable tasks={tasks} loading={tasksLoading} showNode={false} />
           </Panel>
         )}
@@ -251,7 +251,7 @@ function Overview({ node, tasks }: { node: Node; tasks: Task[] }) {
           hint={`seen ${since(node.lastSeenAt)}`}
         />
       </div>
-      <div className={cn("grid grid-cols-1 xl:grid-cols-[1fr_20rem]", gap)}>
+      <div className={cn("grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_20rem]", stack)}>
         <NodeCharts node={node} />
         <Details node={node} />
       </div>
@@ -284,10 +284,10 @@ function Details({ node }: { node: Node }) {
     ["Node ID", <span className="font-mono">{node.id}</span>],
   ];
   return (
-    <Panel title="Details" flush>
+    <Panel title="Details">
       <dl className="divide-line divide-y text-xs">
         {rows.map(([k, v]) => (
-          <div key={k} className="flex gap-2 px-2 py-1.5 md:px-3">
+          <div key={k} className="flex gap-2 py-1.5">
             <dt className="text-muted w-24 shrink-0">{k}</dt>
             <dd className="min-w-0 break-words">{v}</dd>
           </div>
@@ -363,7 +363,7 @@ function NodeCharts({ node }: { node: Node }) {
         </Alert>
       ) : (
         <div
-          className={cn("grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3", gap)}
+          className="grid grid-cols-1 gap-x-4 gap-y-5 md:grid-cols-2 2xl:grid-cols-3"
         >
           {chart("CPU", lines(c?.cpu), fmtPct, { max: 100 })}
           {chart("Memory", pick(c?.memory, "used"), formatBytes, {

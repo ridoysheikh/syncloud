@@ -7,9 +7,9 @@ import { type Database, type DatabaseSpec } from "@/lib/databases";
 import { useS3Buckets, useS3Endpoints, type PgBaseBackup } from "@/lib/pg";
 import { useProjects } from "@/lib/workloads";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { FormSection, FormSections } from "@/ui/Panel";
 import { Alert, Button, Field, Input } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { ChoiceCards, Segmented } from "@/ui/choice";
 import { Combobox, Select } from "@/ui/select";
 import { errText } from "./shared";
@@ -131,7 +131,7 @@ export function PgArchiveRestorePage() {
 
   const noEndpoints = endpoints.data && endpoints.data.length === 0;
   return (
-    <div className={cn("mx-auto flex w-full max-w-4xl flex-col", gap)}>
+    <div className={cn("mx-auto flex w-full max-w-4xl flex-col", stack)}>
       <PageHeader
         crumbs={[
           <Link to={"/databases" as string} className="hover:text-fg">
@@ -141,14 +141,14 @@ export function PgArchiveRestorePage() {
         title="Restore from another server"
       />
       <form
-        className={cn("flex flex-col", gap)}
+        className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           create.mutate();
         }}
       >
-        <Panel title="Archive">
-          <div className="flex flex-col gap-3 text-xs">
+        <FormSections className="text-xs">
+          <FormSection title="Archive">
             <p className="text-muted">
               A WAL-G archive that a PostgreSQL server outside SynCloud wrote to
               S3: its base backups and archived WAL. SynCloud only reads it. The
@@ -249,14 +249,12 @@ export function PgArchiveRestorePage() {
                 </Fact>
               </div>
             )}
-          </div>
-        </Panel>
+          </FormSection>
 
-        {current && current.backups.length > 0 && (
-          <>
-            {current.encrypted !== false && (
-              <Panel title="Decryption">
-                <div className="flex flex-col gap-3 text-xs">
+          {current && current.backups.length > 0 && (
+            <>
+              {current.encrypted !== false && (
+                <FormSection title="Decryption">
                   <p className="text-muted">
                     {current.encrypted
                       ? "The archive is encrypted with libsodium. Give the source server's key, as it is set there."
@@ -286,12 +284,10 @@ export function PgArchiveRestorePage() {
                       />
                     </Field>
                   </div>
-                </div>
-              </Panel>
-            )}
+                </FormSection>
+              )}
 
-            <Panel title="Restore to">
-              <div className="flex flex-col gap-3 text-xs">
+              <FormSection title="Restore to">
                 <ChoiceCards
                   label="Restore to"
                   value={mode}
@@ -356,108 +352,112 @@ export function PgArchiveRestorePage() {
                     after it.
                   </p>
                 )}
-              </div>
-            </Panel>
+              </FormSection>
 
-            <Panel title="New database">
-              <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-                <Field label="Name">
-                  <Input
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                    maxLength={29}
-                    pattern={nameRE}
-                  />
-                </Field>
-                <Field
-                  label="App database"
-                  hint="The database your app uses on the old server. The app user becomes its owner, and of everything in it."
-                >
-                  <Input
-                    value={database}
-                    onChange={(e) => setDatabase(e.target.value)}
-                    placeholder={
-                      name.replaceAll("-", "_") || "default: the name"
-                    }
-                    maxLength={63}
-                    className="font-mono"
-                  />
-                </Field>
-                <Field label="Where">
-                  <Select
-                    value={placement}
-                    onChange={(v) => setPlacement(v as typeof placement)}
-                    className="w-full"
+              <FormSection title="New database">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field label="Name">
+                    <Input
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      required
+                      maxLength={29}
+                      pattern={nameRE}
+                    />
+                  </Field>
+                  <Field
+                    label="App database"
+                    hint="The database your app uses on the old server. The app user becomes its owner, and of everything in it."
                   >
-                    {projects.length > 0 && (
-                      <option value="project">In a project</option>
-                    )}
-                    <option value="standalone">Standalone</option>
-                  </Select>
-                </Field>
-                {placement === "project" && projects.length > 0 && (
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field label="Project">
-                      <Select
-                        value={project}
-                        onChange={setProject}
-                        className="w-full"
-                      >
-                        {projects.map((p) => (
-                          <option key={p.name}>{p.name}</option>
-                        ))}
-                      </Select>
-                    </Field>
-                    <Field label="Environment">
-                      <Select value={env} onChange={setEnv} className="w-full">
-                        {envs.map((e) => (
-                          <option key={e}>{e}</option>
-                        ))}
-                      </Select>
-                    </Field>
-                  </div>
-                )}
-                <Field label="Memory per member">
-                  <Select
-                    value={memory}
-                    onChange={(v) => setMemory(Number(v))}
-                    className="w-full"
-                  >
-                    {SIZES.map((n) => (
-                      <option key={n} value={n}>
-                        {n >= 1024 ? `${n / 1024} GiB` : `${n} MiB`}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Read replicas">
-                  <Select
-                    value={replicas}
-                    onChange={(v) => setReplicas(Number(v))}
-                    className="w-full"
-                  >
-                    {[0, 1, 2, 3].map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              </div>
-              <p className="text-faint mt-2 text-xs">
-                PostgreSQL {current.version ?? ""}, as in the archive. It
-                archives to the same bucket under its own prefix. Add-ons the
-                old server used (TimescaleDB, pg_cron, …) are enabled afterwards
-                on its Extensions tab. Restoring takes as long as downloading
-                the base backup and replaying the WAL.
-              </p>
-            </Panel>
-          </>
-        )}
+                    <Input
+                      value={database}
+                      onChange={(e) => setDatabase(e.target.value)}
+                      placeholder={
+                        name.replaceAll("-", "_") || "default: the name"
+                      }
+                      maxLength={63}
+                      className="font-mono"
+                    />
+                  </Field>
+                  <Field label="Where">
+                    <Select
+                      value={placement}
+                      onChange={(v) => setPlacement(v as typeof placement)}
+                      className="w-full"
+                    >
+                      {projects.length > 0 && (
+                        <option value="project">In a project</option>
+                      )}
+                      <option value="standalone">Standalone</option>
+                    </Select>
+                  </Field>
+                  {placement === "project" && projects.length > 0 && (
+                    <div className="grid grid-cols-2 gap-3">
+                      <Field label="Project">
+                        <Select
+                          value={project}
+                          onChange={setProject}
+                          className="w-full"
+                        >
+                          {projects.map((p) => (
+                            <option key={p.name}>{p.name}</option>
+                          ))}
+                        </Select>
+                      </Field>
+                      <Field label="Environment">
+                        <Select
+                          value={env}
+                          onChange={setEnv}
+                          className="w-full"
+                        >
+                          {envs.map((e) => (
+                            <option key={e}>{e}</option>
+                          ))}
+                        </Select>
+                      </Field>
+                    </div>
+                  )}
+                  <Field label="Memory per member">
+                    <Select
+                      value={memory}
+                      onChange={(v) => setMemory(Number(v))}
+                      className="w-full"
+                    >
+                      {SIZES.map((n) => (
+                        <option key={n} value={n}>
+                          {n >= 1024 ? `${n / 1024} GiB` : `${n} MiB`}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label="Read replicas">
+                    <Select
+                      value={replicas}
+                      onChange={(v) => setReplicas(Number(v))}
+                      className="w-full"
+                    >
+                      {[0, 1, 2, 3].map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+                <p className="text-faint">
+                  PostgreSQL {current.version ?? ""}, as in the archive. It
+                  archives to the same bucket under its own prefix. Add-ons the
+                  old server used (TimescaleDB, pg_cron, …) are enabled
+                  afterwards on its Extensions tab. Restoring takes as long as
+                  downloading the base backup and replaying the WAL.
+                </p>
+              </FormSection>
+            </>
+          )}
+        </FormSections>
 
         {create.error && <Alert>{errText(create.error)}</Alert>}
-        <div className="flex items-center gap-2">
+        <div className="border-line-strong flex items-center gap-2 border-t pt-3">
           <Button
             type="submit"
             variant="primary"
@@ -491,7 +491,7 @@ function Fact({
 }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-faint">{label}</span>
+      <span className="text-muted">{label}</span>
       <span className="text-fg">{children}</span>
     </div>
   );

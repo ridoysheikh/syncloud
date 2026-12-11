@@ -10,7 +10,7 @@ import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, IconButton, Input, Toggle } from "@/ui/controls";
 import { ChipSelect, ChoiceCards } from "@/ui/choice";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { Select } from "@/ui/select";
 
@@ -76,7 +76,7 @@ export function RoutingPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["middlewares"] }),
   });
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Network"]}
         title="Routing"
@@ -98,7 +98,7 @@ export function RoutingPage() {
         .
       </Alert>
       {del.error && <Alert>{del.error instanceof ApiError ? del.error.message : "Could not delete"}</Alert>}
-      <Panel title="Middleware presets" flush>
+      <Panel title="Middleware presets">
         <DataTable
           rows={data?.items ?? []}
           rowKey={(m) => m.id}
@@ -203,7 +203,7 @@ function CustomConfigPanel() {
         spellCheck={false}
         rows={12}
         placeholder={"http:\n  routers:\n    legacy:\n      rule: Host(`legacy.example.com`)\n      service: legacy\n  services:\n    legacy:\n      loadBalancer:\n        servers:\n          - url: http://10.0.0.5:8080"}
-        className="bg-bg border-line-strong focus:border-line-accent w-full rounded-input border p-2 font-mono text-xs outline-none"
+        className="bg-bg border-control focus:border-line-accent w-full rounded-input border p-2 font-mono text-xs outline-none"
       />
       {checked === "ok" && <p className="text-ok mt-1 text-xs">Valid.</p>}
       {checked && checked !== "ok" && (
@@ -326,7 +326,7 @@ function PresetFields({ type, config, set }: { type: PresetType; config: Record<
               </IconButton>
             </div>
           ))}
-          <div>
+          <div className="mb-2">
             <Button variant="ghost" onClick={() => patch({ users: [...users, { username: "", password: "" }] })}>
               <Plus className="size-3.5" /> Add user
             </Button>
@@ -433,7 +433,7 @@ export function MiddlewarePage() {
   });
   if (!isNew && data && !existing) {
     return (
-      <div className={cn("flex flex-col", gap)}>
+      <div className={cn("flex flex-col", stack)}>
         <PageHeader crumbs={["Network", "Routing"]} title="Middleware not found" />
       </div>
     );
@@ -444,7 +444,7 @@ export function MiddlewarePage() {
         e.preventDefault();
         save.mutate();
       }}
-      className={cn("flex flex-col", gap)}
+      className={cn("flex flex-col", stack)}
     >
       <PageHeader
         crumbs={["Network", "Routing"]}
@@ -480,8 +480,8 @@ export function MiddlewarePage() {
         </Panel>
       )}
       <Panel title={presetLabels[type]}>
-        <div className="flex max-w-3xl flex-col gap-2">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="flex max-w-3xl flex-col gap-3">
+          <div className="border-line grid grid-cols-1 gap-2 border-b pb-3 sm:grid-cols-2">
             <Field label="Project">
               <Select value={project} onChange={setProject} disabled={!isNew} className="w-full">
                 {projects.map((p) => (

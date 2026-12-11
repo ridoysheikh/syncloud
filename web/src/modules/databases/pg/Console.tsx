@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { usePgDatabases, usePgRoles, type PgQueryResult } from "@/lib/pg";
 import { Panel } from "@/ui/Panel";
 import { Alert, Button, Toggle } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { errText, ResultGrid } from "./shared";
 import { Select } from "@/ui/select";
 
@@ -86,96 +86,92 @@ export function PgConsole({
     : null;
 
   return (
-    <div className={cn("flex flex-col", gap)}>
-      <Panel
-        title="SQL"
-        flush
-        actions={
-          <Select
-            value=""
-            onChange={(v) => v && setSql(v)}
-            aria-label="History"
-            title="Recent queries (this browser)"
-            size="sm"
-            className="max-w-56"
-          >
-            <option value="">History ({history.length})</option>
-            {history.map((h, i) => (
-              <option key={i} value={h}>
-                {h.replace(/\s+/g, " ").slice(0, 80)}
-              </option>
-            ))}
-          </Select>
-        }
-      >
-        <div className="border-line flex flex-wrap items-center gap-2 border-b p-2 text-xs">
-          <label className="flex items-center gap-1.5">
-            <span className="text-muted whitespace-nowrap">Database</span>
+    <div className={cn("flex flex-col", stack)}>
+      <div className="flex flex-col gap-3">
+        <Panel
+          title="SQL"
+          actions={
             <Select
-              value={db}
-              onChange={setDb}
+              value=""
+              onChange={(v) => v && setSql(v)}
+              aria-label="History"
+              title="Recent queries (this browser)"
               size="sm"
-              className="w-40"
+              className="max-w-56"
             >
-              {(dbs.data ?? []).map((d) => (
-                <option key={d.name}>{d.name}</option>
+              <option value="">History ({history.length})</option>
+              {history.map((h, i) => (
+                <option key={i} value={h}>
+                  {h.replace(/\s+/g, " ").slice(0, 80)}
+                </option>
               ))}
             </Select>
-          </label>
-          <label className="flex items-center gap-1.5">
-            <span className="text-muted whitespace-nowrap">Run as</span>
-            <Select
-              value={role}
-              onChange={setRole}
-              size="sm"
-              className="w-40"
-            >
-              {runAs.map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </Select>
-          </label>
-          <Toggle
-            checked={write}
-            onChange={setWrite}
-            label={write ? "Writes allowed (audited)" : "Read-only"}
+          }
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-2 text-xs">
+            <label className="flex items-center gap-1.5">
+              <span className="text-muted whitespace-nowrap">Database</span>
+              <Select value={db} onChange={setDb} size="sm" className="w-40">
+                {(dbs.data ?? []).map((d) => (
+                  <option key={d.name}>{d.name}</option>
+                ))}
+              </Select>
+            </label>
+            <label className="flex items-center gap-1.5">
+              <span className="text-muted whitespace-nowrap">Run as</span>
+              <Select
+                value={role}
+                onChange={setRole}
+                size="sm"
+                className="w-40"
+              >
+                {runAs.map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </Select>
+            </label>
+            <Toggle
+              checked={write}
+              onChange={setWrite}
+              label={write ? "Writes allowed (audited)" : "Read-only"}
+            />
+            <span className="flex-1" />
+            <span className="text-faint hidden sm:inline">
+              Ctrl+Enter runs the selection or everything
+            </span>
+            <Button variant="primary" onClick={submit} disabled={run.isPending}>
+              <Play className="size-3.5" /> {run.isPending ? "Running…" : "Run"}
+            </Button>
+          </div>
+          <textarea
+            ref={area}
+            value={sql}
+            onChange={(e) => setSql(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+            spellCheck={false}
+            aria-label="SQL"
+            className={cn(
+              "bg-bg border-control rounded-input block min-h-48 w-full resize-y border p-2 font-mono text-xs leading-relaxed outline-none",
+              write && "shadow-[inset_3px_0_0_var(--color-warn)]",
+            )}
           />
-          <span className="flex-1" />
-          <span className="text-faint hidden sm:inline">
-            Ctrl+Enter runs the selection or everything
-          </span>
-          <Button variant="primary" onClick={submit} disabled={run.isPending}>
-            <Play className="size-3.5" /> {run.isPending ? "Running…" : "Run"}
-          </Button>
-        </div>
-        <textarea
-          ref={area}
-          value={sql}
-          onChange={(e) => setSql(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          spellCheck={false}
-          aria-label="SQL"
-          className={cn(
-            "bg-bg block min-h-48 w-full resize-y p-2 font-mono text-xs leading-relaxed outline-none",
-            write && "shadow-[inset_3px_0_0_var(--color-warn)]",
-          )}
-        />
-      </Panel>
-      {write && (
-        <Alert tone="warn">
-          <span className="flex items-center gap-1.5">
-            <TriangleAlert className="size-3.5" /> Statements run and commit as{" "}
-            <span className="font-mono">{role}</span>; the text is recorded in
-            the audit log. A transaction left open is rolled back.
-          </span>
-        </Alert>
-      )}
-      {run.error && <Alert>{errText(run.error)}</Alert>}
+        </Panel>
+        {write && (
+          <Alert tone="warn">
+            <span className="flex items-center gap-1.5">
+              <TriangleAlert className="size-3.5" /> Statements run and commit
+              as <span className="font-mono">{role}</span>; the text is recorded
+              in the audit log. A transaction left open is rolled back.
+            </span>
+          </Alert>
+        )}
+        {run.error && <Alert>{errText(run.error)}</Alert>}
+      </div>
       {r?.results.map((s, i) => (
         <StatementResult key={i} n={i} s={s} />
       ))}
@@ -233,7 +229,6 @@ function StatementResult({
       : null;
   return (
     <Panel
-      flush
       title={
         <span className="normal-case">
           <span className="text-faint">#{n + 1}</span> {s.tag}
@@ -247,7 +242,7 @@ function StatementResult({
       }
     >
       {plan ? (
-        <div className="p-2 text-xs">
+        <div className="text-xs">
           <PlanNode node={plan} />
         </div>
       ) : s.columns.length > 0 ? (

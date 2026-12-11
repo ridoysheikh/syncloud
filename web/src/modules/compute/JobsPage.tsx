@@ -11,7 +11,7 @@ import { DataTable } from "@/ui/DataTable";
 import { Dialog } from "@/ui/Dialog";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, IconButton, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { LogsView } from "@/modules/logs/LogsView";
 import { duration, runTone, type JobRun } from "@/lib/jobs";
 
@@ -53,7 +53,7 @@ export function JobsPage() {
   });
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Compute"]} title="Jobs" />
       {run.error && (
         <Alert>
@@ -62,7 +62,7 @@ export function JobsPage() {
             : "Could not start the job"}
         </Alert>
       )}
-      <Panel title="Jobs" flush>
+      <Panel title="Jobs">
         <DataTable
           rows={jobs}
           rowKey={(j) => j.id}
@@ -180,13 +180,13 @@ function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
         </Button>
       }
     >
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <div className="text-muted text-xs">
           <span className="font-mono">
             {(job.spec.command ?? []).join(" ") || "(task definition command)"}
           </span>
         </div>
-        <div className="border-line max-h-60 overflow-auto rounded-sm border">
+        <div className="max-h-60 overflow-auto">
           <DataTable
             {...runsQ.table}
             rows={runs}

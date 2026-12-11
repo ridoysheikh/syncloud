@@ -10,7 +10,7 @@ import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { ChoiceCards } from "@/ui/choice";
 import { Select } from "@/ui/select";
@@ -95,7 +95,7 @@ export function BackupsPage() {
   const st = data?.status;
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Settings"]}
         title="Backups"
@@ -127,7 +127,7 @@ export function BackupsPage() {
 
       <RecoveryKeyPanel />
 
-      <div className={cn("grid lg:grid-cols-2", gap)}>
+      <div className={cn("grid grid-cols-1 items-start lg:grid-cols-2", stack)}>
         <Panel
           title="S3 destination"
           actions={
@@ -145,7 +145,7 @@ export function BackupsPage() {
           }
         >
           {showForm ? (
-            <form onSubmit={submit} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <form onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <ChoiceCards
                   label="Credentials"
@@ -225,15 +225,18 @@ export function BackupsPage() {
                   </div>
                 </>
               )}
-              <Field label="Every (minutes)">
-                <Input type="number" min={5} value={form.intervalMinutes} onChange={set("intervalMinutes")} />
-              </Field>
-              <Field label="Keep (backups)">
-                <Input type="number" min={1} max={1000} value={form.retain} onChange={set("retain")} />
-              </Field>
-              <Field label="Daily copies (days)" hint="Also the newest backup of each day; -1 for none.">
-                <Input type="number" min={-1} max={3650} value={form.retainDays ?? 30} onChange={set("retainDays")} />
-              </Field>
+              {/* When and how long, apart from where. */}
+              <div className="border-line grid grid-cols-1 items-start gap-3 border-t pt-3 sm:col-span-2 sm:grid-cols-3">
+                <Field label="Every (minutes)">
+                  <Input type="number" min={5} value={form.intervalMinutes} onChange={set("intervalMinutes")} />
+                </Field>
+                <Field label="Keep (backups)">
+                  <Input type="number" min={1} max={1000} value={form.retain} onChange={set("retain")} />
+                </Field>
+                <Field label="Daily copies (days)" hint="Also the newest backup of each day; -1 for none.">
+                  <Input type="number" min={-1} max={3650} value={form.retainDays ?? 30} onChange={set("retainDays")} />
+                </Field>
+              </div>
               {save.error && (
                 <div className="sm:col-span-2">
                   <Alert>{save.error instanceof ApiError ? save.error.message : "Could not save"}</Alert>
@@ -297,12 +300,16 @@ export function BackupsPage() {
             <dt className="text-muted">Last error</dt>
             <dd className={st?.lastError ? "text-bad" : "text-faint"}>{st?.lastError || "none"}</dd>
           </dl>
-          {run.error && <Alert>{run.error instanceof ApiError ? run.error.message : "Backup failed"}</Alert>}
+          {run.error && (
+            <div className="mt-2">
+              <Alert>{run.error instanceof ApiError ? run.error.message : "Backup failed"}</Alert>
+            </div>
+          )}
         </Panel>
       </div>
 
       {data?.configured && (
-        <Panel title="Stored backups" flush>
+        <Panel title="Stored backups">
           <DataTable
             rows={objects.data ?? []}
             rowKey={(o) => o.name}

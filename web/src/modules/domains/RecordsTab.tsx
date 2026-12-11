@@ -28,7 +28,7 @@ import { Dialog } from "@/ui/Dialog";
 import { Select } from "@/ui/select";
 import { CopyBox } from "@/ui/CopyBox";
 import { confirmAction } from "@/ui/dialogs";
-import { cn } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import {
   errText,
   type Domain,
@@ -224,13 +224,13 @@ export function PlanList({ steps }: { steps: PlanStep[] }) {
   if (steps.length === 0)
     return <p className="text-muted text-xs">Nothing to do.</p>;
   return (
-    <ul className="border-line divide-line divide-y rounded-sm border text-xs">
+    <ul className="border-line divide-line divide-y border-y text-xs">
       {steps.map((s, i) => {
         const Icon = stepIcon[s.action];
         return (
           <li
             key={i}
-            className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2 py-1.5"
+            className="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5"
           >
             <span
               className={cn(
@@ -366,7 +366,9 @@ function PointDialog({
           />
         )}
         <div className="flex items-center gap-2">
-          <span className="text-muted text-xs">What would change</span>
+          <span className="text-muted text-xs font-semibold">
+            What would change
+          </span>
           {(stale || preview.isFetching) && (
             <RefreshCw className="text-faint size-3 animate-spin" />
           )}
@@ -466,7 +468,7 @@ function CleanupDialog({
         </>
       }
     >
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-4">
         {found.isPending && <p className="text-muted text-xs">Looking…</p>}
         {d && (
           <>
@@ -566,7 +568,6 @@ export function RecordsTab({ domain }: { domain: Domain }) {
     <>
       <Panel
         title="DNS records"
-        flush
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             <Input
@@ -606,9 +607,7 @@ export function RecordsTab({ domain }: { domain: Domain }) {
         }
       >
         {error ? (
-          <div className="p-2">
-            <Alert>{errText(error, "Could not read the records")}</Alert>
-          </div>
+          <Alert>{errText(error, "Could not read the records")}</Alert>
         ) : (
           <DataTable
             rows={data}
@@ -626,7 +625,7 @@ export function RecordsTab({ domain }: { domain: Domain }) {
               {
                 header: "Type",
                 cell: (r) => (
-                  <span className="bg-raised border-line rounded-sm border px-1.5 font-mono">
+                  <span className="font-mono font-semibold">
                     {r.type}
                   </span>
                 ),
@@ -742,7 +741,7 @@ function ManualRecords({ domain }: { domain: Domain }) {
   });
   const records = shown.data?.manual ?? [];
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn("flex flex-col", stack)}>
       <Alert tone="info">
         {domain.name} has no DNS provider, so SynCloud cannot write its records:
         it shows what to create at your DNS host and checks it live. Connect
@@ -785,7 +784,7 @@ function ManualRecords({ domain }: { domain: Domain }) {
                   key={r.type + r.content}
                   className="grid grid-cols-[3rem_1fr_1fr] items-center gap-2"
                 >
-                  <span className="bg-raised border-line rounded-sm border px-1.5 text-center font-mono text-xs">
+                  <span className="font-mono text-xs font-semibold">
                     {r.type}
                   </span>
                   <CopyBox value={r.name} />

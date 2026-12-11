@@ -189,8 +189,8 @@ export function ImageUpdatesPanel({
         )}
 
         <section className="border-line flex flex-col gap-1.5 border-t pt-3">
-          <h3 className="flex items-center gap-1.5 font-medium">
-            <Webhook className="text-muted size-3.5" /> Deploy webhook
+          <h3 className="text-muted flex items-center gap-1.5 font-semibold">
+            <Webhook className="size-3.5" /> Deploy webhook
           </h3>
           <p className="text-muted">
             For CI: call this URL after <code className="font-mono">docker push</code>{" "}

@@ -9,7 +9,7 @@ import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, IconButton, Input, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 
 interface DomainSettings {
   baseDomain: string;
@@ -81,7 +81,7 @@ export function DomainsPage() {
   const onNewHost = result && typeof window !== "undefined" && window.location.hostname !== result.baseDomain;
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Settings"]}
         title="Domains & certificates"
@@ -124,7 +124,7 @@ export function DomainsPage() {
         </Alert>
       )}
 
-      <div className={cn("grid lg:grid-cols-2", gap)}>
+      <div className={cn("grid grid-cols-1 items-start lg:grid-cols-2", stack)}>
         <Panel title="Base domain">
           <dl className="grid grid-cols-[8rem_1fr] gap-y-1.5 text-xs">
             <dt className="text-muted">Base domain</dt>
@@ -147,7 +147,7 @@ export function DomainsPage() {
         </Panel>
 
         <Panel title="Change base domain">
-          <form onSubmit={submit} className="flex flex-col gap-2">
+          <form onSubmit={submit} className="flex flex-col gap-2.5">
             <Field label="Domain" hint="Point an A record for the domain and its registry. subdomain (or a wildcard) at the public IP first.">
               <div className="flex gap-1.5">
                 <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="cloud.example.com" className="flex-1 font-mono" />
@@ -173,7 +173,6 @@ export function DomainsPage() {
 
       <Panel
         title="Certificates"
-        flush
         actions={
           settings && (
             <span className="text-faint text-xs">

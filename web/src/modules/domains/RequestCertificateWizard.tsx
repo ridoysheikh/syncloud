@@ -297,14 +297,14 @@ export function RequestCertificateWizard() {
               />
               {effective === "dns-01" && (
                 <div className="flex flex-col gap-2">
-                  <span className="text-muted text-xs">
+                  <span className="text-muted text-xs font-semibold">
                     TXT records this needs
                   </span>
-                  <ul className="border-line divide-line divide-y rounded-sm border text-xs">
+                  <ul className="border-line divide-line divide-y border-y text-xs">
                     {challenges.map((c) => (
                       <li
                         key={c.name}
-                        className="flex flex-wrap items-center gap-2 px-2 py-1.5"
+                        className="flex flex-wrap items-center gap-2 py-1.5"
                       >
                         <span className="font-mono">{c.name}</span>
                         <span className="text-faint">

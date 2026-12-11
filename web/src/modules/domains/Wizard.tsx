@@ -4,7 +4,7 @@ import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { PageHeader } from "@/ui/PageHeader";
 import { Panel } from "@/ui/Panel";
 import { Alert, Button } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 
 /**
  * A full-page wizard: the steps on the left, one panel per step, Back and
@@ -41,7 +41,7 @@ export function Wizard<S extends string>({
   const blocked = steps.slice(0, idx + 1).find((s) => problems[s]);
   const last = idx === steps.length - 1;
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={crumbs}
         title={title}
@@ -84,7 +84,7 @@ export function Wizard<S extends string>({
             </li>
           ))}
         </ol>
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-3">
           <Panel title={step}>{children}</Panel>
           {blocked && blocked !== step && (
             <Alert tone="warn">
@@ -144,7 +144,7 @@ export function TextArea({
     <textarea
       {...props}
       className={cn(
-        "bg-bg border-line-strong placeholder:text-faint focus:border-line-accent rounded-input w-full border px-2 py-1.5 font-mono text-xs outline-none",
+        "bg-bg border-control placeholder:text-faint focus:border-line-accent rounded-input w-full border px-2 py-1.5 font-mono text-xs outline-none",
         className,
       )}
     />

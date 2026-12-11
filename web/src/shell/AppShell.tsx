@@ -70,7 +70,7 @@ export function AppShell() {
                   <X className="size-3.5" />
                 </IconButton>
               </div>
-              <div className="p-1.5">
+              <div className="px-2 py-1.5">
                 <ShellPanel height="h-[34vh]" />
               </div>
             </section>

@@ -14,7 +14,7 @@ import { PageHeader } from "@/ui/PageHeader";
 import { Panel } from "@/ui/Panel";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
-import { cn, gap, pad } from "@/ui/cn";
+import { cn, gap, pad, stack } from "@/ui/cn";
 import { TaskDots } from "@/entities/TaskDots";
 import { UsageMatrix } from "@/entities/UsageMatrix";
 import { NetRates, sumFigures, useUsage, type Figures } from "@/entities/usage";
@@ -31,7 +31,7 @@ export function ProjectsPage() {
   const lazy = useLazyList(projects);
   const { data: usage } = useUsage();
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={[]}
         title="Projects"
@@ -52,28 +52,30 @@ export function ProjectsPage() {
           </EmptyState>
         </Panel>
       ) : (
-        <>
-          <div
-            className={cn(
-              "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3",
-              gap,
-            )}
-          >
-            {lazy.shown.map((p) => (
-              <ProjectCard
-                key={p.id}
-                project={p}
-                services={services.filter((s) => s.project === p.name)}
-                usage={
-                  usage &&
-                  sumFigures(usage.items.filter((u) => u.project === p.name))
-                }
-              />
-            ))}
+        <div className={cn("flex flex-col", stack)}>
+          <div className="flex flex-col">
+            <div
+              className={cn(
+                "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3",
+                gap,
+              )}
+            >
+              {lazy.shown.map((p) => (
+                <ProjectCard
+                  key={p.id}
+                  project={p}
+                  services={services.filter((s) => s.project === p.name)}
+                  usage={
+                    usage &&
+                    sumFigures(usage.items.filter((u) => u.project === p.name))
+                  }
+                />
+              ))}
+            </div>
+            {lazy.more}
           </div>
-          {lazy.more}
           <UsageMatrix />
-        </>
+        </div>
       )}
     </div>
   );
@@ -118,14 +120,9 @@ function ProjectCard({
           </StatusBadge>
         )}
       </div>
-      <div className="flex flex-wrap gap-1">
+      <div className="text-muted flex flex-wrap gap-x-3 font-mono text-xs">
         {p.environments.map((e) => (
-          <span
-            key={e}
-            className="border-line text-muted rounded-sm border px-1.5 text-xs"
-          >
-            {e}
-          </span>
+          <span key={e}>{e}</span>
         ))}
       </div>
       <div className="text-muted flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -176,7 +173,7 @@ function CardFigure({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex justify-between gap-2">
       <dt className="text-muted">{label}</dt>
-      <dd className="font-mono tabular-nums">{value}</dd>
+      <dd className="text-fg font-mono tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -210,7 +207,7 @@ export function NewProjectPage() {
     if (name && !nameErr && !envErr) create.mutate();
   };
   return (
-    <div className={cn("mx-auto flex w-full max-w-2xl flex-col", gap)}>
+    <div className={cn("mx-auto flex w-full max-w-2xl flex-col", stack)}>
       <PageHeader crumbs={["Projects"]} title="New project" />
       <Panel>
         <form onSubmit={submit} className="flex flex-col gap-3">

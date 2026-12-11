@@ -54,7 +54,7 @@ import { EmptyState } from "@/ui/EmptyState";
 import { StatTile } from "@/ui/StatTile";
 import { Alert, Button, IconButton, StatusBadge } from "@/ui/controls";
 import { alertDialog, confirmAction, confirmChoice } from "@/ui/dialogs";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { LogsView } from "@/modules/logs/LogsView";
 import { TasksTable } from "@/entities/tasks";
 import { Select } from "@/ui/select";
@@ -382,7 +382,7 @@ export function DeploymentsTable({
     },
   ];
   return (
-    <Panel flush>
+    <Panel>
       <DataTable
         {...q.table}
         rows={rows}
@@ -620,7 +620,7 @@ function HookRuns({ runs }: { runs: JobRun[] }) {
   const shown = sel ?? runs.at(-1)?.id ?? null;
   return (
     <div className={cn("flex flex-col", gap)}>
-      <Panel title="Pre- and post-deploy jobs" flush>
+      <Panel title="Pre- and post-deploy jobs">
         <DataTable
           rows={runs}
           rowKey={(r) => r.id}
@@ -718,7 +718,7 @@ export function DeploymentPage() {
   ];
   if (q.error)
     return (
-      <div className={cn("flex flex-col", gap)}>
+      <div className={cn("flex flex-col", stack)}>
         <PageHeader crumbs={crumbs} title="Deployment" />
         <Alert>{errMsg(q.error)}</Alert>
       </div>
@@ -729,7 +729,7 @@ export function DeploymentPage() {
     (t) => t.revision === d.toRevision,
   );
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={crumbs}
         title={
@@ -824,7 +824,7 @@ export function DeploymentPage() {
       </Panel>
       <DeploymentLog events={d.events} />
       {d.build?.runId && (
-        <Panel title={`Build output · ${d.build.sha.slice(0, 12)}`} flush>
+        <Panel title={`Build output · ${d.build.sha.slice(0, 12)}`}>
           <LogsView
             key={d.build.runId}
             filter={{ task: d.build.runId }}
@@ -833,7 +833,7 @@ export function DeploymentPage() {
         </Panel>
       )}
       {d.runs.length > 0 && <HookRuns runs={d.runs} />}
-      <Panel title={`Tasks of revision ${d.toRevision}`} flush>
+      <Panel title={`Tasks of revision ${d.toRevision}`}>
         <TasksTable
           tasks={revTasks}
           loading={tasks.isLoading}

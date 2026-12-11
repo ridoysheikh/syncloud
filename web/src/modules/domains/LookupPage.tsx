@@ -9,7 +9,7 @@ import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Input, StatusBadge } from "@/ui/controls";
 import { Segmented } from "@/ui/choice";
 import { Select } from "@/ui/select";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { errText } from "./lib";
 
 interface Answer {
@@ -55,7 +55,7 @@ export function LookupPage() {
     answers.filter((a) => !a.error).map((a) => a.values.join("|")),
   );
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Domains"]} title="DNS lookup" />
       <p className="text-muted text-xs">
         Ask public resolvers and the domain's own name servers what a name
@@ -101,7 +101,7 @@ export function LookupPage() {
       </Panel>
       {error && <Alert>{errText(error, "The lookup failed")}</Alert>}
       {asked && !error && (
-        <Panel title="Answers" flush>
+        <Panel title="Answers">
           <DataTable
             rows={answers}
             rowKey={(a) => a.kind + a.server}

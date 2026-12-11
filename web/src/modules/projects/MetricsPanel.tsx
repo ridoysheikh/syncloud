@@ -6,7 +6,7 @@ import { HistoryChart, type HistorySeries } from "@/charts/HistoryChart";
 import { Panel } from "@/ui/Panel";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { RangePicker, refetchFor, type Range } from "@/ui/RangePicker";
 
 interface MetricSeries {
@@ -114,7 +114,7 @@ export function MetricsPanel({
         </Panel>
       )}
       {!isLoading && charts && !empty && (
-        <div className={cn("grid grid-cols-1 xl:grid-cols-2", gap)}>
+        <div className={cn("grid grid-cols-1 xl:grid-cols-2", stack)}>
           <Panel title="CPU (100% = one core)">
             <HistoryChart
               series={charts.cpu}

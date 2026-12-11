@@ -17,7 +17,7 @@ import { formatBytes } from "@/modules/projects/MetricsPanel";
 import { fmtRate } from "@/entities/usage";
 import { LogsView } from "@/modules/logs/LogsView";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { FormSections, Panel } from "@/ui/Panel";
 import { StatTile } from "@/ui/StatTile";
 import { DataTable, type Column } from "@/ui/DataTable";
 import { RangePicker, refetchFor, type Range } from "@/ui/RangePicker";
@@ -33,7 +33,7 @@ import {
 import { ChoiceField, Segmented } from "@/ui/choice";
 import { NodeLink } from "@/entities/nodes";
 import { TaskState } from "@/entities/tasks";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { fmtOps } from "./DatabasesPage";
 import {
   CapacityStep,
@@ -198,43 +198,45 @@ export function DatabasePage() {
         onChange={setTab}
       />
       <ErrorBoundary resetKey={tab}>
-        {tab === "overview" && <Overview d={d} path={path} />}
-        {tab === "connectivity" && <Connectivity d={d} path={path} />}
-        {tab === "metrics" && <Metrics path={path} pg={pg} />}
-        {tab === "databases" && pg && (
-          <PgDatabases
-            path={path}
-            onExplore={(db) => {
-              setPgDb(db);
-              setTab("explorer");
-            }}
-          />
-        )}
-        {tab === "roles" && pg && <PgRoles path={path} name={d.name} />}
-        {tab === "explorer" &&
-          (pg ? (
-            <PgExplorer path={path} db={pgDb} setDb={setPgDb} />
-          ) : (
-            <Explorer path={path} />
-          ))}
-        {tab === "console" &&
-          (pg ? (
-            <PgConsole path={path} db={pgDb} setDb={setPgDb} />
-          ) : (
-            <Console path={path} />
-          ))}
-        {tab === "sessions" && pg && <PgSessions path={path} />}
-        {tab === "backups" &&
-          (pg ? (
-            <PgBackupsTab d={d} path={path} />
-          ) : (
-            <ValkeyBackupsTab d={d} path={path} />
-          ))}
-        {tab === "replication" && pg && <PgReplicationTab path={path} />}
-        {tab === "configuration" && pg && <PgConfigTab d={d} path={path} />}
-        {tab === "autoscaling" && !pg && <Autoscaling d={d} path={path} />}
-        {tab === "logs" && <LogsView filter={{ database: d.name }} />}
-        {tab === "settings" && <Settings d={d} path={path} />}
+        <div className={cn("flex min-w-0 flex-col pt-1.5", stack)}>
+          {tab === "overview" && <Overview d={d} path={path} />}
+          {tab === "connectivity" && <Connectivity d={d} path={path} />}
+          {tab === "metrics" && <Metrics path={path} pg={pg} />}
+          {tab === "databases" && pg && (
+            <PgDatabases
+              path={path}
+              onExplore={(db) => {
+                setPgDb(db);
+                setTab("explorer");
+              }}
+            />
+          )}
+          {tab === "roles" && pg && <PgRoles path={path} name={d.name} />}
+          {tab === "explorer" &&
+            (pg ? (
+              <PgExplorer path={path} db={pgDb} setDb={setPgDb} />
+            ) : (
+              <Explorer path={path} />
+            ))}
+          {tab === "console" &&
+            (pg ? (
+              <PgConsole path={path} db={pgDb} setDb={setPgDb} />
+            ) : (
+              <Console path={path} />
+            ))}
+          {tab === "sessions" && pg && <PgSessions path={path} />}
+          {tab === "backups" &&
+            (pg ? (
+              <PgBackupsTab d={d} path={path} />
+            ) : (
+              <ValkeyBackupsTab d={d} path={path} />
+            ))}
+          {tab === "replication" && pg && <PgReplicationTab path={path} />}
+          {tab === "configuration" && pg && <PgConfigTab d={d} path={path} />}
+          {tab === "autoscaling" && !pg && <Autoscaling d={d} path={path} />}
+          {tab === "logs" && <LogsView filter={{ database: d.name }} />}
+          {tab === "settings" && <Settings d={d} path={path} />}
+        </div>
       </ErrorBoundary>
     </div>
   );
@@ -273,9 +275,7 @@ function Overview({ d, path }: { d: Database; path: string }) {
     : 0;
   return (
     <>
-      <div
-        className={cn("grid grid-cols-2 sm:grid-cols-4", gap)}
-      >
+      <div className={cn("grid grid-cols-2 sm:grid-cols-4", gap)}>
         <StatTile
           label="Memory"
           value={memPct.toFixed(0)}
@@ -334,7 +334,9 @@ function PgOverview({ d, path }: { d: Database; path: string }) {
           label="Connections"
           value={u.clients}
           hint={`${u.activeClients} active · of ${u.maxClients || "—"}`}
-          tone={u.maxClients && u.clients > 0.9 * u.maxClients ? "warn" : undefined}
+          tone={
+            u.maxClients && u.clients > 0.9 * u.maxClients ? "warn" : undefined
+          }
         />
         <StatTile
           label="Queries"
@@ -350,7 +352,11 @@ function PgOverview({ d, path }: { d: Database; path: string }) {
         <StatTile
           label="Data on disk"
           value={bytes(u.sizeBytes)}
-          hint={u.hitRate < 0 ? "no block reads lately" : `${u.hitRate.toFixed(1)}% from cache`}
+          hint={
+            u.hitRate < 0
+              ? "no block reads lately"
+              : `${u.hitRate.toFixed(1)}% from cache`
+          }
         />
         <StatTile
           label="Leader memory"
@@ -430,7 +436,7 @@ function Line({
   copy?: boolean;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-2 text-xs">
+    <div className="flex min-w-0 items-center gap-2 py-0.5 pl-1 text-xs">
       <span className="text-muted w-24 shrink-0">{label}</span>
       <code
         className={cn("min-w-0 flex-1 truncate", mono && "font-mono")}
@@ -493,7 +499,7 @@ function Connection({ d, path }: { d: Database; path: string }) {
         </Button>
       }
     >
-      <div className="flex flex-col gap-1.5">
+      <div className="divide-line flex flex-col divide-y">
         <Line label="Read-write" value={`${d.host}:${d.port}`} />
         <Line label="Read-only" value={`${d.readHost}:${d.port}`} />
         <Line label="Username" value={pg ? "app" : "default"} />
@@ -550,7 +556,7 @@ function Connection({ d, path }: { d: Database; path: string }) {
           </>
         )}
         {creds.error && <Alert>{errText(creds.error)}</Alert>}
-        <p className="text-faint text-xs">
+        <p className="text-faint max-w-4xl pt-2 pl-1 text-xs">
           Inside the cluster, the services on the access list connect over the
           private network ({accessSummary(d)}).
           {d.public.enabled && d.public.available
@@ -642,9 +648,9 @@ function Connectivity({ d, path }: { d: Database; path: string }) {
   });
   const dirty = JSON.stringify(f) !== JSON.stringify(init);
   return (
-    <div className={cn("grid grid-cols-1 items-start lg:grid-cols-2", gap)}>
+    <div className={cn("grid grid-cols-1 items-start lg:grid-cols-2", stack)}>
       <Panel title="Endpoints">
-        <div className="flex flex-col gap-1.5">
+        <div className="divide-line flex flex-col divide-y">
           <Line label="Internal" value={`${d.host}:${d.port}`} />
           <Line label="Internal read" value={`${d.readHost}:${d.port}`} />
           {d.public.enabled && d.public.available ? (
@@ -665,13 +671,13 @@ function Connectivity({ d, path }: { d: Database; path: string }) {
               />
             </>
           ) : (
-            <p className="text-faint text-xs">
+            <p className="text-faint py-1.5 pl-1 text-xs">
               {d.public.enabled
                 ? `Public endpoint unavailable: ${d.public.reason}`
                 : "No public endpoint: only the access list below can connect."}
             </p>
           )}
-          <p className="text-faint pt-1 text-xs">
+          <p className="text-faint pt-2 pl-1 text-xs">
             The public endpoint is served by Traefik on the controller and edge
             nodes, on two ports of the database's own. It terminates TLS with
             the platform's certificate and forwards to the current primary (the
@@ -683,41 +689,39 @@ function Connectivity({ d, path }: { d: Database; path: string }) {
       </Panel>
       <Panel title="Access">
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <h3 className="text-muted text-xs font-medium">
-              Inside the cluster
-            </h3>
+          <Panel title="Inside the cluster">
             <AccessEditor
               value={f.access}
               onChange={(v) => setF((x) => ({ ...x, access: v }))}
             />
-          </div>
-          <div className="flex flex-col gap-2">
-            <h3 className="text-muted text-xs font-medium">
-              From outside the cluster
-            </h3>
-            <PublicFields
-              name={d.name}
-              enabled={f.public}
-              allow={f.allow}
-              requireTls={f.requireTls}
-              port={d.public.port || undefined}
-              engine={d.engine}
-              onEnabled={(v) => setF((x) => ({ ...x, public: v }))}
-              onAllow={(v) => setF((x) => ({ ...x, allow: v }))}
-              onRequireTls={(v) => setF((x) => ({ ...x, requireTls: v }))}
-            />
-            {f.public && (
-              <PublicPortsField
-                mode={f.portMode}
-                port={f.port}
-                readPort={f.readPort}
-                onChange={(p) => setF((x) => ({ ...x, ...p }))}
-              />
-            )}
+          </Panel>
+          <div className="border-line border-t pt-4">
+            <Panel title="From outside the cluster">
+              <div className="flex flex-col gap-3">
+                <PublicFields
+                  name={d.name}
+                  enabled={f.public}
+                  allow={f.allow}
+                  requireTls={f.requireTls}
+                  port={d.public.port || undefined}
+                  engine={d.engine}
+                  onEnabled={(v) => setF((x) => ({ ...x, public: v }))}
+                  onAllow={(v) => setF((x) => ({ ...x, allow: v }))}
+                  onRequireTls={(v) => setF((x) => ({ ...x, requireTls: v }))}
+                />
+                {f.public && (
+                  <PublicPortsField
+                    mode={f.portMode}
+                    port={f.port}
+                    readPort={f.readPort}
+                    onChange={(p) => setF((x) => ({ ...x, ...p }))}
+                  />
+                )}
+              </div>
+            </Panel>
           </div>
           {save.error && <Alert>{errText(save.error)}</Alert>}
-          <div className="flex items-center gap-2">
+          <div className="border-line flex items-center gap-2 border-t pt-3">
             <Button
               variant="primary"
               disabled={!dirty || save.isPending}
@@ -874,7 +878,7 @@ function Members({ d }: { d: Database }) {
     { header: "Created", cell: (m) => since(m.createdAt) },
   ];
   return (
-    <Panel title={`Members (${d.members.length})`} flush>
+    <Panel title={`Members (${d.members.length})`}>
       <DataTable
         columns={columns}
         rows={[...d.members].sort((a, b) =>
@@ -887,7 +891,7 @@ function Members({ d }: { d: Database }) {
         rowKey={(m) => m.id}
       />
       {d.members.some((m) => m.error) && (
-        <div className="border-line border-t px-2 py-1.5 text-xs md:px-3">
+        <div className="border-line border-t py-1.5 pl-1 text-xs">
           {d.members
             .filter((m) => m.error)
             .map((m) => (
@@ -959,9 +963,7 @@ function Metrics({ path, pg }: { path: string; pg: boolean }) {
       {error ? (
         <Alert tone="warn">{errText(error)}</Alert>
       ) : (
-        <div
-          className={cn("grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3", gap)}
-        >
+        <div className="grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2 2xl:grid-cols-3">
           {pg &&
             chart(
               "Memory used by each member",
@@ -971,14 +973,21 @@ function Metrics({ path, pg }: { path: string; pg: boolean }) {
           {pg && chart("CPU (% of one core)", lines("containerCpu"), fmtPct)}
           {pg && (
             <>
-              {chart("Connections", lines("clients"), (v) => `${Math.round(v)}`, {
-                integer: true,
-              })}
+              {chart(
+                "Connections",
+                lines("clients"),
+                (v) => `${Math.round(v)}`,
+                {
+                  integer: true,
+                },
+              )}
               {chart("Queries per second", lines("ops"), (v) => fmtOps(v))}
               {chart("Transactions per second", lines("tx"), (v) => fmtOps(v))}
               {chart("Network", lines("network"), fmtRate)}
               {chart("Data on disk", lines("size"), formatBytes)}
-              {chart("Read from cache", lines("cacheHit"), fmtPct, { max: 100 })}
+              {chart("Read from cache", lines("cacheHit"), fmtPct, {
+                max: 100,
+              })}
               {chart("Replication lag", lines("lag"), formatBytes)}
             </>
           )}
@@ -1108,45 +1117,36 @@ function Autoscaling({ d, path }: { d: Database; path: string }) {
         />
       </div>
       {a.blocked && <Alert tone="warn">{a.blocked}</Alert>}
-      <div
-        className={cn(
-          "grid grid-cols-1 items-start xl:grid-cols-[28rem_1fr]",
-          gap,
-        )}
-      >
-        <Panel title="Limits">
-          <div className="flex flex-col gap-3">
+      <Panel title="Limits">
+        <div className="flex max-w-5xl flex-col gap-4">
+          <FormSections className="text-xs">
             <CapacityStep f={f} set={set as never} />
-            {save.error && <Alert>{errText(save.error)}</Alert>}
-            <div className="flex items-center gap-2">
-              <Button
-                variant="primary"
-                disabled={!dirty || save.isPending}
-                onClick={() => save.mutate()}
-              >
-                Save
-              </Button>
-              <span className="text-faint text-xs">
-                Memory and replicas change online. A maximum above the size the
-                members were created for restarts them one at a time.
-              </span>
-            </div>
+          </FormSections>
+          {save.error && <Alert>{errText(save.error)}</Alert>}
+          <div className="border-line flex items-center gap-2 border-t pt-3">
+            <Button
+              variant="primary"
+              disabled={!dirty || save.isPending}
+              onClick={() => save.mutate()}
+            >
+              Save
+            </Button>
+            <span className="text-faint text-xs">
+              Memory and replicas change online. A maximum above the size the
+              members were created for restarts them one at a time.
+            </span>
           </div>
-        </Panel>
-        <Panel title="Events" flush>
-          <DataTable
-            columns={columns}
-            {...events.table}
-            rows={events.items}
-            rowKey={(e) => String(e.id)}
-            empty={
-              <p className="text-faint px-2 py-3 text-xs md:px-3">
-                No events yet.
-              </p>
-            }
-          />
-        </Panel>
-      </div>
+        </div>
+      </Panel>
+      <Panel title="Events">
+        <DataTable
+          columns={columns}
+          {...events.table}
+          rows={events.items}
+          rowKey={(e) => String(e.id)}
+          empty={<p className="text-faint py-3 pl-1 text-xs">No events yet.</p>}
+        />
+      </Panel>
     </>
   );
 }
@@ -1192,22 +1192,23 @@ function Settings({ d, path }: { d: Database; path: string }) {
   });
   const dirty = JSON.stringify(f) !== JSON.stringify(init);
   return (
-    <div className={cn("grid grid-cols-1 items-start lg:grid-cols-2", gap)}>
+    <div className={cn("flex max-w-5xl flex-col", stack)}>
       <Panel title="Data and placement">
-        <div className="flex flex-col gap-3">
-          {d.engine === "postgres" && (
-            <MemoryModeField
-              value={f.memoryMode}
-              onChange={(v) => set("memoryMode", v)}
-            />
-          )}
-          {d.engine === "postgres" ? (
-            <PgDataStep f={{ ...f, name: d.name }} set={set as never} />
-          ) : (
-            <DataStep f={f} set={set as never} />
-          )}
+        <div className="flex flex-col gap-4">
+          <FormSections className="text-xs">
+            {d.engine === "postgres" ? (
+              <PgDataStep f={{ ...f, name: d.name }} set={set as never}>
+                <MemoryModeField
+                  value={f.memoryMode}
+                  onChange={(v) => set("memoryMode", v)}
+                />
+              </PgDataStep>
+            ) : (
+              <DataStep f={f} set={set as never} />
+            )}
+          </FormSections>
           {save.error && <Alert>{errText(save.error)}</Alert>}
-          <div className="flex items-center gap-2">
+          <div className="border-line flex items-center gap-2 border-t pt-3">
             <Button
               variant="primary"
               disabled={!dirty || save.isPending}
@@ -1229,7 +1230,7 @@ function Settings({ d, path }: { d: Database; path: string }) {
             v={<span className="font-mono">{d.id}</span>}
           />
           <Detail k="Created" v={new Date(d.createdAt).toLocaleString()} />
-          <div className="flex items-center justify-between gap-2 pt-2">
+          <div className="border-line mt-1 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
             <span className="text-muted">
               Deleting stops every member and deletes its data volumes. This
               cannot be undone.

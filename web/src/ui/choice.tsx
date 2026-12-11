@@ -22,7 +22,7 @@ export const selectable = (selected: boolean, disabled?: boolean) =>
     "border transition-colors outline-none focus-visible:border-line-accent",
     selected
       ? "border-line-accent bg-btn-primary/15"
-      : "border-line-strong bg-surface hover:bg-hover/60",
+      : "border-line-strong bg-transparent hover:bg-hover/60",
     disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
   );
 
@@ -92,19 +92,12 @@ export function ChoiceCard({
     >
       <span className="flex min-w-0 items-start gap-2">
         {IconC && (
-          <span
+          <IconC
             className={cn(
-              "border-line-strong bg-bg mt-px flex size-7 shrink-0 items-center justify-center rounded-sm border",
-              selected && "border-line-accent",
+              "mt-0.5 size-4 shrink-0",
+              selected ? "text-accent" : "text-muted",
             )}
-          >
-            <IconC
-              className={cn(
-                "size-3.5",
-                selected ? "text-accent" : "text-muted",
-              )}
-            />
-          </span>
+          />
         )}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-1.5">
@@ -161,7 +154,7 @@ export function ChoiceCards<T extends string>({
   options: Choice<T>[];
   /** Accessible name of the group. */
   label: string;
-  /** Columns from the `sm` breakpoint (one column on phones). */
+  /** Columns when the group has room for them (one column when narrow). */
   columns?: 2 | 3 | 4;
   className?: string;
 }) {
@@ -171,32 +164,33 @@ export function ChoiceCards<T extends string>({
     onChange,
   );
   return (
-    <div
-      ref={keys.ref}
-      role="radiogroup"
-      aria-label={label}
-      onKeyDown={keys.onKeyDown}
-      className={cn(
-        "grid grid-cols-1 gap-1.5 sm:gap-2",
-        columns === 2 && "sm:grid-cols-2",
-        columns === 3 && "sm:grid-cols-3",
-        columns === 4 && "sm:grid-cols-2 lg:grid-cols-4",
-        className,
-      )}
-    >
-      {options.map((o) => (
-        <ChoiceCard
-          key={o.value}
-          selected={o.value === value}
-          onSelect={() => onChange(o.value)}
-          title={o.title}
-          description={o.description}
-          icon={o.icon}
-          aside={o.aside}
-          disabled={o.disabled}
-          tabIndex={o.value === value ? 0 : -1}
-        />
-      ))}
+    <div className={cn("@container min-w-0", className)}>
+      <div
+        ref={keys.ref}
+        role="radiogroup"
+        aria-label={label}
+        onKeyDown={keys.onKeyDown}
+        className={cn(
+          "grid grid-cols-1 gap-1.5 sm:gap-2",
+          columns === 2 && "@md:grid-cols-2",
+          columns === 3 && "@xl:grid-cols-3",
+          columns === 4 && "@md:grid-cols-2 @3xl:grid-cols-4",
+        )}
+      >
+        {options.map((o) => (
+          <ChoiceCard
+            key={o.value}
+            selected={o.value === value}
+            onSelect={() => onChange(o.value)}
+            title={o.title}
+            description={o.description}
+            icon={o.icon}
+            aside={o.aside}
+            disabled={o.disabled}
+            tabIndex={o.value === value ? 0 : -1}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -254,7 +248,7 @@ export function ChipSelect<T extends string>({
                 aria-hidden
                 className={cn(
                   "flex size-3.5 shrink-0 items-center justify-center rounded-full",
-                  on ? "bg-accent" : "border-line-strong border",
+                  on ? "bg-accent" : "border-control border",
                 )}
               >
                 {on && (
@@ -319,7 +313,7 @@ export function Segmented<T extends string>({
       aria-label={label}
       onKeyDown={keys.onKeyDown}
       className={cn(
-        "bg-bg border-line-strong rounded-input inline-flex max-w-full items-center gap-0.5 overflow-x-auto border p-0.5",
+        "bg-bg border-control rounded-input inline-flex max-w-full items-center gap-0.5 overflow-x-auto border p-0.5",
         size === "md" ? "h-8" : "h-7",
       )}
     >

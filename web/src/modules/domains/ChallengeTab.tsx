@@ -17,7 +17,7 @@ import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
 import { ChoiceCards } from "@/ui/choice";
 import { Select } from "@/ui/select";
 import { confirmAction } from "@/ui/dialogs";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { Propagation } from "./Propagation";
 import {
   type ChallengeMode,
@@ -66,8 +66,8 @@ function HowItWorks({
   const step = (label: string, value: string, tone?: "accent") => (
     <div
       className={cn(
-        "bg-raised border-line min-w-0 flex-1 rounded-sm border px-2 py-1.5",
-        tone === "accent" && "border-line-accent",
+        "min-w-0 flex-1 border-l-2 pl-2.5",
+        tone === "accent" ? "border-line-accent" : "border-line-strong",
       )}
     >
       <div className="text-faint text-[11px]">{label}</div>
@@ -145,7 +145,7 @@ function CnameCard({
   const conflict =
     make.error && /confirmation|other records/i.test(errText(make.error, ""));
   return (
-    <div className="border-line flex flex-col gap-2 rounded-sm border p-2">
+    <div className="border-line flex flex-col gap-2 border-t pt-3">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <b>CNAME</b>
         <StatusBadge tone={c.present ? "ok" : c.seen?.length ? "bad" : "warn"}>
@@ -265,7 +265,7 @@ function Inspect({ d }: { d: Domain }) {
         )}
         {error && <Alert>{errText(error, "Could not check the name")}</Alert>}
         {route && !bad && (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="text-muted">Challenge name</span>
               <span className="font-mono">{route.name}</span>
@@ -319,7 +319,7 @@ export function ChallengeTab({ d }: { d: Domain }) {
   const dirty =
     way !== current || (way === "zone" && pick !== (d.challengeZone ?? ""));
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <Alert tone="info">
         <div className="flex flex-col gap-0.5">
           <b>
@@ -333,7 +333,7 @@ export function ChallengeTab({ d }: { d: Domain }) {
           </span>
         </div>
       </Alert>
-      <div className={cn("grid grid-cols-1 lg:grid-cols-2", gap)}>
+      <div className={cn("grid grid-cols-1 lg:grid-cols-2", stack)}>
         <Panel title="How it is answered">
           <div className="flex flex-col gap-3">
             <ChoiceCards

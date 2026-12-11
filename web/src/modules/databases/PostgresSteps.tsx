@@ -1,7 +1,9 @@
+import type { ReactNode } from "react";
 import { NodePicker } from "@/entities/nodes";
 import { useS3Buckets, useS3Endpoints } from "@/lib/pg";
 import { Field, Input } from "@/ui/controls";
 import { ChoiceField } from "@/ui/choice";
+import { FormSection } from "@/ui/Panel";
 import {
   PgAddonsField,
   PgParamsField,
@@ -12,7 +14,6 @@ import {
   CapacityFit,
   MemoryModeField,
   CountSelect,
-  Section,
   SizeSelect,
   type Form,
   type SetFn,
@@ -28,8 +29,8 @@ export function PgCapacityStep({
   set: SetFn;
 }) {
   return (
-    <div className="flex flex-col gap-4 text-xs">
-      <Section title="Each member">
+    <>
+      <FormSection title="Each member">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field
             label="Memory"
@@ -52,12 +53,9 @@ export function PgCapacityStep({
           value={f.memoryMode}
           onChange={(v) => set("memoryMode", v)}
         />
-        <CapacityFit
-          mem={f.memMin}
-          members={1 + f.repMin}
-        />
-      </Section>
-      <Section title="Replicas and failover">
+        <CapacityFit mem={f.memMin} members={1 + f.repMin} />
+      </FormSection>
+      <FormSection title="Replicas and failover">
         <ChoiceField label="Read replicas">
           <div>
             <CountSelect
@@ -86,8 +84,8 @@ export function PgCapacityStep({
           onChange={(v) => set("pg", { ...f.pg, replication: v })}
           replicas={f.repMin}
         />
-      </Section>
-    </div>
+      </FormSection>
+    </>
   );
 }
 
@@ -97,6 +95,7 @@ export function PgDataStep({
   set,
   backups,
   config,
+  children,
 }: {
   f: Pick<Form, "nodes" | "name"> &
     Partial<Pick<Form, "backupEndpoint" | "backupBucket" | "pg">>;
@@ -105,26 +104,29 @@ export function PgDataStep({
   backups?: boolean;
   /** Offer add-ons and parameters (the wizard; afterwards on the Configuration tab). */
   config?: boolean;
+  /** More settings of the database itself, under its group. */
+  children?: ReactNode;
 }) {
   const catalog = usePgCatalog();
   const pg = f.pg;
   const endpoints = useS3Endpoints();
   const buckets = useS3Buckets(f.backupEndpoint ?? "");
   return (
-    <div className="flex flex-col gap-4 text-xs">
-      <Section title="Database">
+    <>
+      <FormSection title="Database">
         <p className="text-muted">
           A database{" "}
-          <code className="font-mono">
+          <code className="text-fg font-mono">
             {(f.name || "NAME").replace(/-/g, "_")}
           </code>{" "}
-          owned by the user <code className="font-mono">app</code> is created.
-          Data lives on node-local volumes with page checksums.
+          owned by the user <code className="text-fg font-mono">app</code> is
+          created. Data lives on node-local volumes with page checksums.
         </p>
-      </Section>
+        {children}
+      </FormSection>
       {config && pg && (
         <>
-          <Section title="Add-ons">
+          <FormSection title="Add-ons">
             <PgAddonsField
               addons={catalog.addons}
               value={pg.extensions}
@@ -139,8 +141,8 @@ export function PgDataStep({
                 set("pg", { ...pg, extensions: v, parameters: params });
               }}
             />
-          </Section>
-          <Section title="Parameters (optional)">
+          </FormSection>
+          <FormSection title="Parameters (optional)">
             <p className="text-muted">
               The platform tunes memory settings from the member size; set only
               what you need. Everything here can be changed later on the
@@ -152,11 +154,11 @@ export function PgDataStep({
               onChange={(v) => set("pg", { ...pg, parameters: v })}
               addons={pg.extensions}
             />
-          </Section>
+          </FormSection>
         </>
       )}
       {backups && (
-        <Section title="Backups and point-in-time recovery">
+        <FormSection title="Backups and point-in-time recovery">
           <p className="text-muted">
             WAL-G archives every change to S3 within a minute and takes a daily
             base backup, encrypted; any moment of the last 7 days can be
@@ -201,15 +203,14 @@ export function PgDataStep({
               No S3 endpoint is registered yet; add one under Storage.
             </p>
           )}
-        </Section>
+        </FormSection>
       )}
-      <Section title="Nodes">
-        <p className="text-muted">
-          Optional: keep members on some nodes. Members always go on different
-          nodes.
-        </p>
+      <FormSection
+        title="Nodes"
+        description="Optional: keep members on some nodes. Members always go on different nodes."
+      >
         <NodePicker value={f.nodes} onChange={(v) => set("nodes", v)} />
-      </Section>
-    </div>
+      </FormSection>
+    </>
   );
 }

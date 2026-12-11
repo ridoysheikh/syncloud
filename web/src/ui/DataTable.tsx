@@ -38,10 +38,10 @@ export function DataTable<T>({
     <div>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-xs">
-          <thead className="bg-surface sticky top-0">
-            <tr className="border-line border-b">
+          <thead>
+            <tr className="border-line-strong border-b">
               {columns.map((c) => (
-                <th key={c.header} className={cn("text-muted h-7 px-2 text-left font-medium whitespace-nowrap md:px-3", c.className)}>
+                <th key={c.header} className={cn("text-faint h-7 px-2 text-left font-medium whitespace-nowrap first:pl-1 last:pr-1 md:px-3", c.className)}>
                   {c.header}
                 </th>
               ))}
@@ -51,7 +51,7 @@ export function DataTable<T>({
             {visible.map((r) => (
               <tr key={rowKey(r)} className="border-line hover:bg-hover/50 h-8 border-b last:border-b-0">
                 {columns.map((c) => (
-                  <td key={c.header} className={cn("px-2 whitespace-nowrap md:px-3", c.className)}>
+                  <td key={c.header} className={cn("px-2 whitespace-nowrap first:pl-1 last:pr-1 md:px-3", c.className)}>
                     {c.cell(r)}
                   </td>
                 ))}

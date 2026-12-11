@@ -8,7 +8,7 @@ import { DataTable } from "@/ui/DataTable";
 import { Dialog } from "@/ui/Dialog";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, IconButton, Input } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { CopyBox } from "@/ui/CopyBox";
 
@@ -42,7 +42,7 @@ function when(iso: string | null) {
 /** Your access keys and personal access tokens (§7.1). */
 export function CredentialsPage() {
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["IAM"]} title="Access keys & tokens" />
       <AccessKeysPanel />
       <TokensPanel />
@@ -67,7 +67,6 @@ function AccessKeysPanel() {
   return (
     <Panel
       title={`Access keys (${keys.length}/${MAX_KEYS})`}
-      flush
       actions={
         <Button onClick={() => setCreating(true)} disabled={keys.length >= MAX_KEYS} title={keys.length >= MAX_KEYS ? "Delete a key first (2 max, for rotation)" : undefined}>
           <Plus className="size-3.5" /> Create key
@@ -145,7 +144,6 @@ function TokensPanel() {
   return (
     <Panel
       title="Personal access tokens"
-      flush
       actions={
         <Button onClick={() => setCreating(true)}>
           <Plus className="size-3.5" /> Create token

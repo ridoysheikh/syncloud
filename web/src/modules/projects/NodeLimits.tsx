@@ -6,7 +6,7 @@ import { Layers, ListChecks, Network, Shuffle } from "lucide-react";
 import { NodePicker } from "@/entities/nodes";
 import { ChoiceCards } from "@/ui/choice";
 import { useTasks, type Service } from "@/lib/workloads";
-import { Panel } from "@/ui/Panel";
+import { FormSection, Panel } from "@/ui/Panel";
 import { Alert, Button } from "@/ui/controls";
 import { cn } from "@/ui/cn";
 
@@ -101,37 +101,37 @@ export function ProjectNodesPanel({
   const dirty = next.join(",") !== nodes.join(",");
   const invalid = value !== null && value.length === 0;
   return (
-    <Panel title="Allowed nodes">
-      <div className="flex flex-col gap-2 text-xs">
-        <p className="text-muted">
-          Where this project's services and jobs may run. Each service can
-          narrow it further under its Placement tab. Tasks on a node you remove
-          move to an allowed node, the new task starting first. Naming the
-          controller lets the project run there even when it takes no general
-          workloads.
-        </p>
-        <NodeLimitEditor
-          value={value}
-          onChange={setValue}
-          counts={counts}
-          anyLabel="Any schedulable node"
-        />
-        {invalid && <Alert tone="warn">Pick at least one node.</Alert>}
-        {save.error && <Alert>{errText(save.error)}</Alert>}
-        <div className="flex items-center gap-2">
-          <Button
-            variant="primary"
-            disabled={!dirty || invalid || save.isPending}
-            onClick={() => save.mutate()}
-          >
-            Save
-          </Button>
-          {save.isSuccess && !dirty && (
-            <span className="text-ok">Saved. Tasks are moving if needed.</span>
-          )}
-        </div>
+    <FormSection
+      title="Allowed nodes"
+      description="Where this project's services and jobs may run."
+    >
+      <p className="text-muted text-xs">
+        Each service can narrow it further under its Placement tab. Tasks on a
+        node you remove move to an allowed node, the new task starting first.
+        Naming the controller lets the project run there even when it takes no
+        general workloads.
+      </p>
+      <NodeLimitEditor
+        value={value}
+        onChange={setValue}
+        counts={counts}
+        anyLabel="Any schedulable node"
+      />
+      {invalid && <Alert tone="warn">Pick at least one node.</Alert>}
+      {save.error && <Alert>{errText(save.error)}</Alert>}
+      <div className="flex items-center gap-2 text-xs">
+        <Button
+          variant="primary"
+          disabled={!dirty || invalid || save.isPending}
+          onClick={() => save.mutate()}
+        >
+          Save
+        </Button>
+        {save.isSuccess && !dirty && (
+          <span className="text-ok">Saved. Tasks are moving if needed.</span>
+        )}
       </div>
-    </Panel>
+    </FormSection>
   );
 }
 
@@ -179,9 +179,9 @@ export function ServicePlacementPanel({
   const invalid = value !== null && value.length === 0;
   return (
     <Panel title="Placement">
-      <div className="flex flex-col gap-3 text-xs">
-        <div className="flex flex-col gap-1">
-          <span className="text-muted font-medium">Nodes</span>
+      <div className="flex flex-col gap-4 text-xs">
+        <div className="flex flex-col gap-1.5">
+          <h3 className="text-muted font-semibold">Nodes</h3>
           <p className="text-muted">
             {projectNodes.length ? (
               <>
@@ -208,8 +208,8 @@ export function ServicePlacementPanel({
             }
           />
         </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-muted font-medium">Spreading</span>
+        <div className="border-line flex flex-col gap-1.5 border-t pt-4">
+          <h3 className="text-muted font-semibold">Spreading</h3>
           <ChoiceCards
             label="Spreading"
             value={strategy}

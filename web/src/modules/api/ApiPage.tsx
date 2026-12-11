@@ -5,7 +5,7 @@ import { api, ApiError } from "@/lib/api";
 import { PageHeader } from "@/ui/PageHeader";
 import { Panel } from "@/ui/Panel";
 import { Alert, Button, Input, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 
 const Terminal = lazy(() => import("@/ui/Terminal").then((m) => ({ default: m.Terminal })));
 
@@ -68,14 +68,14 @@ export function ApiPage() {
   }, [ops, filter]);
   const tags = [...new Set(shown.map((o) => o.tag))];
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={[]} title="API & CLI" />
       <ShellPanel />
       <Panel title="synctl">
         <div className="flex flex-col gap-1.5 text-xs">
           <span className="text-muted">Install the CLI, then sign in through this dashboard (no keys on your laptop):</span>
           {[`curl -fsSL ${base}/downloads/synctl-linux-amd64 -o synctl && chmod +x synctl && sudo mv synctl /usr/local/bin/`, `synctl login --endpoint ${base}`].map((c) => (
-            <div key={c} className="bg-bg border-line flex items-center gap-2 rounded-sm border px-2 py-1 font-mono">
+            <div key={c} className="bg-bg border-line-strong flex items-center gap-2 rounded-sm border px-2 py-1 font-mono">
               <span className="flex-1 break-all">{c}</span>
               <button onClick={() => copy(c)} className="text-muted hover:text-fg" aria-label="Copy">
                 <Copy className="size-3.5" />
@@ -90,10 +90,10 @@ export function ApiPage() {
         </div>
       </Panel>
       <Panel title={`API reference · ${ops.length} operations`} actions={<Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="filter" className="h-7 w-56" />}>
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           {tags.map((t) => (
             <div key={t} className="flex flex-col">
-              <span className="text-faint mb-1 text-[11px] font-medium tracking-wide uppercase">{t}</span>
+              <h3 className="text-muted mb-1 pl-1 text-xs font-semibold tracking-wide uppercase">{t}</h3>
               {shown
                 .filter((o) => o.tag === t)
                 .map((o) => {
@@ -127,7 +127,7 @@ export function ApiPage() {
                             </span>
                           )}
                           {([["curl", curl], ...(synctl ? [["synctl", synctl]] : [])] as [string, string][]).map(([label, cmd]) => (
-                            <div key={label} className="bg-bg border-line flex items-center gap-2 rounded-sm border px-2 py-1 font-mono">
+                            <div key={label} className="bg-bg border-line-strong flex items-center gap-2 rounded-sm border px-2 py-1 font-mono">
                               <span className="text-faint w-10">{label}</span>
                               <span className="flex-1 break-all">{cmd}</span>
                               <button onClick={() => copy(cmd)} className="text-muted hover:text-fg" aria-label={`Copy as ${label}`}>

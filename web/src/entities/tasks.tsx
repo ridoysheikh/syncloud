@@ -336,7 +336,7 @@ export function TasksTable({
         </Dialog>
       )}
       {toolbar && (useful || tasks.length > 8) && (
-        <div className="border-line flex flex-wrap items-center gap-1.5 border-b px-2 py-1.5 md:px-3">
+        <div className="flex flex-wrap items-center gap-1.5 pb-2">
           <div role="tablist" className="flex flex-wrap items-center gap-1">
             {chips
               .filter(([f]) => f === "all" || counts[f] > 0 || filter === f)
@@ -387,7 +387,7 @@ export function TasksTable({
         empty={
           !loading &&
           (tasks.length > 0 ? (
-            <p className="text-faint px-2 py-3 text-xs md:px-3">
+            <p className="text-faint py-2 pl-1 text-xs">
               No task matches.
             </p>
           ) : (

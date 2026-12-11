@@ -15,7 +15,7 @@ import {
   StatusBadge,
   Toggle,
 } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { LogsView } from "@/modules/logs/LogsView";
 import { Link } from "@tanstack/react-router";
 import { servicePath, serviceUrl } from "@/lib/workloads";
@@ -112,7 +112,7 @@ export function BuildsPanel({ path }: { path: string }) {
   if (source.isLoading) return null;
   if (!source.data) return <ConnectForm path={path} />;
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <SourcePanel path={path} src={source.data} />
       <BuildList path={path} />
     </div>
@@ -164,16 +164,21 @@ function ConnectForm({ path, initial }: { path: string; initial?: GitSource }) {
     if (ready) save.mutate();
   };
   return (
-    <Panel title="Build from Git">
-      <form onSubmit={submit} className="flex max-w-xl flex-col gap-2">
-        <p className="text-muted text-xs">
+    <Panel
+      title="Build from Git"
+      description={
+        <>
           New commits on matching branches (and tags) are built with BuildKit,
           pushed to the private registry and
           {autoDeploy
             ? " deployed as a new revision"
             : " listed for deploying by hand"}
           .
-        </p>
+        </>
+      }
+    >
+      {/* Where the code is, how it builds, what happens after: ruled apart. */}
+      <form onSubmit={submit} className="flex max-w-2xl flex-col gap-3">
         <RepoPicker
           connections={conns}
           connection={connection}
@@ -194,7 +199,7 @@ function ConnectForm({ path, initial }: { path: string; initial?: GitSource }) {
             />
           </Field>
         )}
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <Field label="Branch" hint="A name, or a pattern like release/*">
             {connection ? (
               <BranchInput
@@ -228,7 +233,7 @@ function ConnectForm({ path, initial }: { path: string; initial?: GitSource }) {
             />
           </Field>
         </div>
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+        <div className="border-line grid grid-cols-1 gap-3 border-t pt-3 md:grid-cols-3">
           <div className="md:col-span-2">
             <Field label="Builder">
               <Select
@@ -272,7 +277,7 @@ function ConnectForm({ path, initial }: { path: string; initial?: GitSource }) {
             rows={3}
             spellCheck={false}
             placeholder={"services/api/**\n!services/api/docs/**"}
-            className="bg-bg border-line w-full rounded-sm border p-2 font-mono text-xs"
+            className="bg-bg border-control w-full rounded-sm border p-2 font-mono text-xs"
           />
         </Field>
         {connection === "" && (
@@ -292,11 +297,13 @@ function ConnectForm({ path, initial }: { path: string; initial?: GitSource }) {
             />
           </Field>
         )}
-        <Toggle
-          checked={autoDeploy}
-          onChange={setAutoDeploy}
-          label="Deploy successful builds automatically"
-        />
+        <div className="border-line border-t pt-3">
+          <Toggle
+            checked={autoDeploy}
+            onChange={setAutoDeploy}
+            label="Deploy successful builds automatically"
+          />
+        </div>
         {save.error && (
           <Alert>
             {errText(save.error, "Could not connect the repository")}
@@ -374,7 +381,7 @@ function SourcePanel({ path, src }: { path: string; src: GitSource }) {
         </>
       }
     >
-      <dl className="grid grid-cols-[7rem_1fr] gap-y-1 text-xs">
+      <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
         <dt className="text-muted">Repository</dt>
         <dd className="font-mono break-all">
           {src.repo ? (
@@ -548,9 +555,9 @@ export function BuildsTable({
   const shown = data.find((b) => b.id === open);
   return (
     <>
-      <Panel title="Builds" flush>
+      <Panel title="Builds">
         {(deploy.error || cancel.error || rebuild.error) && (
-          <div className="p-2">
+          <div className="mb-2">
             <Alert>
               {errText(
                 deploy.error ?? cancel.error ?? rebuild.error,
@@ -704,12 +711,12 @@ export function BuildsTable({
         />
       </Panel>
       {shown?.runId && (
-        <Panel title={`Build log ${shown.sha.slice(0, 12)}`} flush>
+        <Panel title={`Build log ${shown.sha.slice(0, 12)}`}>
           <LogsView filter={{ task: shown.runId }} showSource={false} />
         </Panel>
       )}
       {shown?.checkRunId && (
-        <Panel title={`After-build checks ${shown.sha.slice(0, 12)}`} flush>
+        <Panel title={`After-build checks ${shown.sha.slice(0, 12)}`}>
           <LogsView filter={{ task: shown.checkRunId }} showSource={false} />
         </Panel>
       )}

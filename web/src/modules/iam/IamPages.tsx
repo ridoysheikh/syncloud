@@ -1,17 +1,17 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Bot, Check, Download, KeyRound, Plus, Shield, ShieldCheck, ShieldX, Trash2, UserPlus, UserRound, Users, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useProjects } from "@/lib/workloads";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { FormSection, FormSections, Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { LAZY_BATCH } from "@/ui/paging";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, IconButton, Input, StatusBadge, Toggle } from "@/ui/controls";
 import { ChipSelect, ChoiceCards, ChoiceField } from "@/ui/choice";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { Combobox, Select } from "@/ui/select";
 
@@ -100,7 +100,7 @@ function AttachedPolicies({ type, id }: { type: Attachment["principalType"]; id:
     onSuccess: refresh,
   });
   return (
-    <Panel title="Policies">
+    <FormSection title="Policies">
       <div className="flex flex-col gap-2">
         {mine.length === 0 && <span className="text-faint text-xs">No policies attached: nothing is allowed (except managing one's own keys and MFA).</span>}
         {mine.map((a) => (
@@ -136,7 +136,7 @@ function AttachedPolicies({ type, id }: { type: Attachment["principalType"]; id:
         </div>
         {(attach.error || detach.error) && <Alert>{errText(attach.error ?? detach.error, "Could not change policies")}</Alert>}
       </div>
-    </Panel>
+    </FormSection>
   );
 }
 
@@ -145,7 +145,7 @@ function AttachedPolicies({ type, id }: { type: Attachment["principalType"]; id:
 export function UsersPage() {
   const { data: users = [], isLoading, error } = useIamUsers();
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["IAM"]}
         title="Users"
@@ -158,7 +158,7 @@ export function UsersPage() {
         }
       />
       <Forbidden error={error} />
-      <Panel flush>
+      <Panel>
         <DataTable
           rows={users}
           rowKey={(u) => u.id}
@@ -183,7 +183,7 @@ export function UsersPage() {
                 </div>
               ),
             },
-            { header: "Groups", cell: (u) => <span className="text-muted">{u.groups.length ? u.groups.join(", ") : "—"}</span> },
+            { header: "Groups", cell: (u) => <span>{u.groups.length ? u.groups.join(", ") : "—"}</span> },
             { header: "Policies", className: "w-full", cell: (u) => <span className="font-mono text-xs">{u.policies.join(", ") || "—"}</span> },
             { header: "Last sign-in", cell: (u) => <span className="text-muted whitespace-nowrap">{u.kind === "service" ? "—" : when(u.lastLoginAt)}</span> },
           ]}
@@ -213,7 +213,7 @@ export function NewUserPage() {
         e.preventDefault();
         create.mutate();
       }}
-      className={cn("flex flex-col", gap)}
+      className={cn("flex flex-col", stack)}
     >
       <PageHeader
         crumbs={["IAM", "Users"]}
@@ -229,37 +229,39 @@ export function NewUserPage() {
           </>
         }
       />
-      <Panel title="Kind">
-        <div className="max-w-2xl">
-          <ChoiceCards
-            label="Kind"
-            value={kind}
-            onChange={setKind}
-            options={[
-              { value: "user", title: "Person", description: "Signs in to the dashboard with a password (and MFA); can also have keys and tokens.", icon: UserRound },
-              { value: "service", title: "Service account", description: "For CI and automation: access keys and tokens only, no console sign-in.", icon: Bot },
-            ]}
-          />
-        </div>
-      </Panel>
-      <Panel title="Details">
-        <div className="grid max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
-          {kind === "user" && (
-            <Field label="Email">
-              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+      <FormSections>
+        <FormSection title="Kind">
+          <div className="max-w-2xl">
+            <ChoiceCards
+              label="Kind"
+              value={kind}
+              onChange={setKind}
+              options={[
+                { value: "user", title: "Person", description: "Signs in to the dashboard with a password (and MFA); can also have keys and tokens.", icon: UserRound },
+                { value: "service", title: "Service account", description: "For CI and automation: access keys and tokens only, no console sign-in.", icon: Bot },
+              ]}
+            />
+          </div>
+        </FormSection>
+        <FormSection title="Details">
+          <div className="grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
+            {kind === "user" && (
+              <Field label="Email">
+                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+              </Field>
+            )}
+            <Field label={kind === "user" ? "Name" : "Name (letters, digits, - _ .)"}>
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === "user" ? "Ann Example" : "github-deployer"} required />
             </Field>
-          )}
-          <Field label={kind === "user" ? "Name" : "Name (letters, digits, - _ .)"}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === "user" ? "Ann Example" : "github-deployer"} required />
-          </Field>
-          {kind === "user" && (
-            <Field label="Initial password" hint="12 characters or more; they can change it">
-              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
-            </Field>
-          )}
-        </div>
-        <p className="text-muted mt-2 text-xs">New users can do nothing until a policy is attached to them or to one of their groups.</p>
-      </Panel>
+            {kind === "user" && (
+              <Field label="Initial password" hint="12 characters or more; they can change it">
+                <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
+              </Field>
+            )}
+          </div>
+          <p className="text-muted text-xs">New users can do nothing until a policy is attached to them or to one of their groups.</p>
+        </FormSection>
+      </FormSections>
       {create.error && <Alert>{errText(create.error, "Could not create the user")}</Alert>}
     </form>
   );
@@ -281,7 +283,7 @@ function UserKeys({ userId }: { userId: string }) {
   });
   const del = useMutation({ mutationFn: (id: string) => api("DELETE", `/iam/access-keys/${id}?userId=${userId}`), onSuccess: () => qc.invalidateQueries({ queryKey: key }) });
   return (
-    <Panel title={`Access keys (${keys.length}/2)`}>
+    <FormSection title={`Access keys (${keys.length}/2)`}>
       <div className="flex flex-col gap-1.5 text-xs">
         {keys.map((k) => (
           <div key={k.id} className="flex items-center gap-2">
@@ -309,7 +311,7 @@ function UserKeys({ userId }: { userId: string }) {
         )}
         {create.error && <Alert>{errText(create.error, "Could not create the key")}</Alert>}
       </div>
-    </Panel>
+    </FormSection>
   );
 }
 
@@ -338,7 +340,7 @@ export function UserPage() {
   });
   if (!u) return <PageHeader crumbs={["IAM", "Users"]} title={users ? "User not found" : "…"} />;
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["IAM", "Users"]}
         title={u.kind === "service" ? u.name : u.email}
@@ -350,47 +352,49 @@ export function UserPage() {
           )
         }
       />
-      <Panel title="Account">
-        <div className="flex max-w-3xl flex-col gap-2 text-xs">
-          <div className="flex flex-wrap gap-2">
-            <StatusBadge tone={u.disabled ? "bad" : "ok"}>{u.disabled ? "disabled" : "active"}</StatusBadge>
-            <StatusBadge tone={u.mfaEnabled ? "ok" : "neutral"}>{u.mfaEnabled ? "MFA on" : "no MFA"}</StatusBadge>
-            <span className="text-muted">{u.kind === "service" ? "Service account" : u.name}</span>
-            <span className="text-faint">created {when(u.createdAt)}</span>
-          </div>
-          {!u.isRoot && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Button onClick={() => update.mutate({ disabled: !u.disabled })}>{u.disabled ? "Enable" : "Disable"}</Button>
-              {u.mfaEnabled && <Button onClick={async () => (await confirmAction("Turn MFA off for this user (lost device)?")) && resetMfa.mutate()}>Reset MFA</Button>}
-              {u.kind === "user" && (
-                <>
-                  <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="new password" className="h-7 max-w-48" autoComplete="new-password" />
-                  <Button disabled={password.length < 12} onClick={() => update.mutate({ password }, { onSuccess: () => setPassword("") })}>
-                    Reset password
-                  </Button>
-                </>
-              )}
+      <FormSections>
+        <FormSection title="Account">
+          <div className="flex max-w-3xl flex-col gap-2 text-xs">
+            <div className="flex flex-wrap gap-2">
+              <StatusBadge tone={u.disabled ? "bad" : "ok"}>{u.disabled ? "disabled" : "active"}</StatusBadge>
+              <StatusBadge tone={u.mfaEnabled ? "ok" : "neutral"}>{u.mfaEnabled ? "MFA on" : "no MFA"}</StatusBadge>
+              <span>{u.kind === "service" ? "Service account" : u.name}</span>
+              <span className="text-faint">created {when(u.createdAt)}</span>
             </div>
-          )}
-          {(update.error || resetMfa.error || del.error) && <Alert>{errText(update.error ?? resetMfa.error ?? del.error, "Could not update")}</Alert>}
-        </div>
-      </Panel>
-      <Panel title="Groups">
-        <ChipSelect
-          label="Groups"
-          empty="No groups yet."
-          disabled={membership.isPending}
-          value={groups.filter((g) => g.members.includes(id)).map((g) => g.id)}
-          onChange={(next) => {
-            // One chip changes per click: add or remove that group.
-            const g = groups.find((x) => next.includes(x.id) !== x.members.includes(id));
-            if (g) membership.mutate({ g, add: next.includes(g.id) });
-          }}
-          options={groups.map((g) => ({ value: g.id, label: g.name }))}
-        />
-      </Panel>
-      <AttachedPolicies type="user" id={id} />
-      <UserKeys userId={id} />
+            {!u.isRoot && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button onClick={() => update.mutate({ disabled: !u.disabled })}>{u.disabled ? "Enable" : "Disable"}</Button>
+                {u.mfaEnabled && <Button onClick={async () => (await confirmAction("Turn MFA off for this user (lost device)?")) && resetMfa.mutate()}>Reset MFA</Button>}
+                {u.kind === "user" && (
+                  <>
+                    <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="new password" className="h-7 max-w-48" autoComplete="new-password" />
+                    <Button disabled={password.length < 12} onClick={() => update.mutate({ password }, { onSuccess: () => setPassword("") })}>
+                      Reset password
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+            {(update.error || resetMfa.error || del.error) && <Alert>{errText(update.error ?? resetMfa.error ?? del.error, "Could not update")}</Alert>}
+          </div>
+        </FormSection>
+        <FormSection title="Groups">
+          <ChipSelect
+            label="Groups"
+            empty="No groups yet."
+            disabled={membership.isPending}
+            value={groups.filter((g) => g.members.includes(id)).map((g) => g.id)}
+            onChange={(next) => {
+              // One chip changes per click: add or remove that group.
+              const g = groups.find((x) => next.includes(x.id) !== x.members.includes(id));
+              if (g) membership.mutate({ g, add: next.includes(g.id) });
+            }}
+            options={groups.map((g) => ({ value: g.id, label: g.name }))}
+          />
+        </FormSection>
+        <AttachedPolicies type="user" id={id} />
+        <UserKeys userId={id} />
+      </FormSections>
     </div>
   );
 }
@@ -400,7 +404,7 @@ export function UserPage() {
 export function GroupsPage() {
   const { data: groups = [], isLoading, error } = useIamGroups();
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["IAM"]}
         title="Groups"
@@ -413,7 +417,7 @@ export function GroupsPage() {
         }
       />
       <Forbidden error={error} />
-      <Panel flush>
+      <Panel>
         <DataTable
           rows={groups}
           rowKey={(g) => g.id}
@@ -427,9 +431,9 @@ export function GroupsPage() {
                 </Link>
               ),
             },
-            { header: "Members", cell: (g) => <span className="text-muted">{g.members.length}</span> },
+            { header: "Members", cell: (g) => g.members.length },
             { header: "Policies", className: "w-full", cell: (g) => <span className="font-mono text-xs">{g.policies.join(", ") || "—"}</span> },
-            { header: "Description", cell: (g) => <span className="text-faint">{g.description || "—"}</span> },
+            { header: "Description", cell: (g) => <span className="text-muted">{g.description || "—"}</span> },
           ]}
         />
       </Panel>
@@ -475,7 +479,7 @@ export function GroupPage() {
         e.preventDefault();
         save.mutate();
       }}
-      className={cn("flex flex-col", gap)}
+      className={cn("flex flex-col", stack)}
     >
       <PageHeader
         crumbs={["IAM", "Groups"]}
@@ -493,26 +497,28 @@ export function GroupPage() {
           </>
         }
       />
-      <Panel title="Group">
-        <div className="grid max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
-          <Field label="Name">
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="developers" autoFocus={isNew} />
-          </Field>
-          <Field label="Description">
-            <Input value={description} onChange={(e) => setDescription(e.target.value)} />
-          </Field>
-        </div>
-      </Panel>
-      <Panel title="Members">
-        <ChipSelect
-          label="Members"
-          empty="No users yet."
-          value={members}
-          onChange={setMembers}
-          options={users.map((u) => ({ value: u.id, label: u.kind === "service" ? u.name : u.email }))}
-        />
-      </Panel>
-      {!isNew && id && <AttachedPolicies type="group" id={id} />}
+      <FormSections>
+        <FormSection title="Group">
+          <div className="grid max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
+            <Field label="Name">
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="developers" autoFocus={isNew} />
+            </Field>
+            <Field label="Description">
+              <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+            </Field>
+          </div>
+        </FormSection>
+        <FormSection title="Members">
+          <ChipSelect
+            label="Members"
+            empty="No users yet."
+            value={members}
+            onChange={setMembers}
+            options={users.map((u) => ({ value: u.id, label: u.kind === "service" ? u.name : u.email }))}
+          />
+        </FormSection>
+        {!isNew && id && <AttachedPolicies type="group" id={id} />}
+      </FormSections>
       {save.isSuccess && !isNew && <Alert tone="info">Saved.</Alert>}
       {(save.error || del.error) && <Alert>{errText(save.error ?? del.error, "Could not save")}</Alert>}
     </form>
@@ -524,7 +530,7 @@ export function GroupPage() {
 export function RolesPage() {
   const { data: roles = [], isLoading, error } = useIamRoles();
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["IAM"]}
         title="Roles"
@@ -541,7 +547,7 @@ export function RolesPage() {
         12 hours), e.g. for CI pipelines or for temporary admin rights.
       </Alert>
       <Forbidden error={error} />
-      <Panel flush>
+      <Panel>
         <DataTable
           rows={roles}
           rowKey={(r) => r.id}
@@ -555,9 +561,9 @@ export function RolesPage() {
                 </Link>
               ),
             },
-            { header: "Trusts", cell: (r) => <span className="text-muted">{`${r.trust.users.length} users, ${r.trust.groups.length} groups`}</span> },
+            { header: "Trusts", cell: (r) => `${r.trust.users.length} users, ${r.trust.groups.length} groups` },
             { header: "MFA", cell: (r) => (r.trust.requireMfa ? <StatusBadge tone="ok">required</StatusBadge> : <span className="text-faint">—</span>) },
-            { header: "Max session", cell: (r) => <span className="text-muted">{Math.round(r.maxSessionSeconds / 60)} min</span> },
+            { header: "Max session", cell: (r) => `${Math.round(r.maxSessionSeconds / 60)} min` },
             { header: "Policies", className: "w-full", cell: (r) => <span className="font-mono text-xs">{r.policies.join(", ") || "—"}</span> },
           ]}
         />
@@ -612,7 +618,7 @@ export function RolePage() {
         e.preventDefault();
         save.mutate();
       }}
-      className={cn("flex flex-col", gap)}
+      className={cn("flex flex-col", stack)}
     >
       <PageHeader
         crumbs={["IAM", "Roles"]}
@@ -630,43 +636,45 @@ export function RolePage() {
           </>
         }
       />
-      <Panel title="Role">
-        <div className="grid max-w-3xl grid-cols-1 gap-2 sm:grid-cols-3">
-          <Field label="Name">
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="deployer" autoFocus={isNew} />
-          </Field>
-          <Field label="Description">
-            <Input value={description} onChange={(e) => setDescription(e.target.value)} />
-          </Field>
-          <Field label="Longest session" hint="minutes, 15 to 720">
-            <Input type="number" min={15} max={720} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} />
-          </Field>
-        </div>
-      </Panel>
-      <Panel title="Who may assume it">
-        <div className="flex flex-col gap-2 text-xs">
-          <ChoiceField label="Users">
-            <ChipSelect
-              label="Users"
-              empty="No users yet."
-              value={trustUsers}
-              onChange={setTrustUsers}
-              options={users.map((u) => ({ value: u.id, label: u.kind === "service" ? u.name : u.email }))}
-            />
-          </ChoiceField>
-          <ChoiceField label="Groups">
-            <ChipSelect
-              label="Groups"
-              empty="No groups yet."
-              value={trustGroups}
-              onChange={setTrustGroups}
-              options={groups.map((g) => ({ value: g.id, label: g.name }))}
-            />
-          </ChoiceField>
-          <Toggle checked={requireMfa} onChange={setRequireMfa} label="Only when signed in with MFA" />
-        </div>
-      </Panel>
-      {!isNew && id && <AttachedPolicies type="role" id={id} />}
+      <FormSections>
+        <FormSection title="Role">
+          <div className="grid max-w-3xl grid-cols-1 gap-2 sm:grid-cols-3">
+            <Field label="Name">
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="deployer" autoFocus={isNew} />
+            </Field>
+            <Field label="Description">
+              <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+            </Field>
+            <Field label="Longest session" hint="minutes, 15 to 720">
+              <Input type="number" min={15} max={720} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} />
+            </Field>
+          </div>
+        </FormSection>
+        <FormSection title="Who may assume it">
+          <div className="flex flex-col gap-3 text-xs">
+            <ChoiceField label="Users">
+              <ChipSelect
+                label="Users"
+                empty="No users yet."
+                value={trustUsers}
+                onChange={setTrustUsers}
+                options={users.map((u) => ({ value: u.id, label: u.kind === "service" ? u.name : u.email }))}
+              />
+            </ChoiceField>
+            <ChoiceField label="Groups">
+              <ChipSelect
+                label="Groups"
+                empty="No groups yet."
+                value={trustGroups}
+                onChange={setTrustGroups}
+                options={groups.map((g) => ({ value: g.id, label: g.name }))}
+              />
+            </ChoiceField>
+            <Toggle checked={requireMfa} onChange={setRequireMfa} label="Only when signed in with MFA" />
+          </div>
+        </FormSection>
+        {!isNew && id && <AttachedPolicies type="role" id={id} />}
+      </FormSections>
       {(save.error || del.error) && <Alert>{errText(save.error ?? del.error, "Could not save")}</Alert>}
     </form>
   );
@@ -677,7 +685,7 @@ export function RolePage() {
 export function PoliciesPage() {
   const { data: policies = [], isLoading, error } = useIamPolicies();
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["IAM"]}
         title="Policies"
@@ -690,7 +698,7 @@ export function PoliciesPage() {
         }
       />
       <Forbidden error={error} />
-      <Panel flush>
+      <Panel>
         <DataTable
           rows={policies}
           rowKey={(p) => p.id}
@@ -708,7 +716,7 @@ export function PoliciesPage() {
               header: "Kind",
               cell: (p) => <StatusBadge tone={p.managed ? "info" : "neutral"}>{p.managed ? (p.perProject ? "managed, per project" : "managed") : "custom"}</StatusBadge>,
             },
-            { header: "Attached", cell: (p) => <span className="text-muted">{p.attachedTo}</span> },
+            { header: "Attached", cell: (p) => p.attachedTo },
             { header: "Description", className: "w-full", cell: (p) => <span className="text-muted">{p.description || "—"}</span> },
           ]}
         />
@@ -784,7 +792,7 @@ export function PolicyPage() {
         e.preventDefault();
         save.mutate();
       }}
-      className={cn("flex flex-col", gap)}
+      className={cn("flex flex-col", stack)}
     >
       <PageHeader
         crumbs={["IAM", "Policies"]}
@@ -809,35 +817,37 @@ export function PolicyPage() {
           A managed policy: built in and read-only.{p?.perProject && " Attach it for a project (e.g. Developer:shop); PROJECT below stands for that project."}
         </Alert>
       )}
-      {!readOnly && (
-        <Panel title="Policy">
-          <div className="grid max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
-            <Field label="Name">
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="shop-readers" autoFocus={isNew} />
-            </Field>
-            <Field label="Description">
-              <Input value={description} onChange={(e) => setDescription(e.target.value)} />
-            </Field>
-          </div>
-        </Panel>
-      )}
-      <Panel title="Document">
-        <textarea
-          value={doc}
-          onChange={(e) => setDoc(e.target.value)}
-          readOnly={readOnly}
-          spellCheck={false}
-          rows={22}
-          className="bg-bg border-line-strong focus:border-line-accent w-full rounded-input border p-2 font-mono text-xs outline-none"
-        />
-        {parseError && <p className="text-bad mt-1 text-xs">{parseError}</p>}
-        <p className="text-muted mt-1.5 text-xs">
-          Actions are <span className="font-mono">service:OperationName</span> (wildcards allowed; see IAM › Policies actions or <span className="font-mono">synctl iam actions</span>).
-          Resources: <span className="font-mono">srn:syncloud:project/NAME/env/ENV/service/NAME</span>, <span className="font-mono">…/job/NAME</span>,{" "}
-          <span className="font-mono">srn:syncloud:registry/REPO</span>, <span className="font-mono">srn:syncloud:node/ID</span> or <span className="font-mono">*</span>. Conditions:{" "}
-          <span className="font-mono">syn:MFAPresent</span>, <span className="font-mono">syn:SourceIp</span>, <span className="font-mono">syn:CredentialType</span>. A Deny always wins.
-        </p>
-      </Panel>
+      <FormSections>
+        {!readOnly && (
+          <FormSection title="Policy">
+            <div className="grid max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
+              <Field label="Name">
+                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="shop-readers" autoFocus={isNew} />
+              </Field>
+              <Field label="Description">
+                <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+              </Field>
+            </div>
+          </FormSection>
+        )}
+        <FormSection title="Document">
+          <textarea
+            value={doc}
+            onChange={(e) => setDoc(e.target.value)}
+            readOnly={readOnly}
+            spellCheck={false}
+            rows={22}
+            className="bg-bg border-control focus:border-line-accent w-full rounded-input border p-2 font-mono text-xs outline-none"
+          />
+          {parseError && <p className="text-bad text-xs">{parseError}</p>}
+          <p className="text-muted text-xs">
+            Actions are <span className="font-mono">service:OperationName</span> (wildcards allowed; see IAM › Policies actions or <span className="font-mono">synctl iam actions</span>).
+            Resources: <span className="font-mono">srn:syncloud:project/NAME/env/ENV/service/NAME</span>, <span className="font-mono">…/job/NAME</span>,{" "}
+            <span className="font-mono">srn:syncloud:registry/REPO</span>, <span className="font-mono">srn:syncloud:node/ID</span> or <span className="font-mono">*</span>. Conditions:{" "}
+            <span className="font-mono">syn:MFAPresent</span>, <span className="font-mono">syn:SourceIp</span>, <span className="font-mono">syn:CredentialType</span>. A Deny always wins.
+          </p>
+        </FormSection>
+      </FormSections>
       {(save.error || del.error) && <Alert>{errText(save.error ?? del.error, "Could not save")}</Alert>}
     </form>
   );
@@ -897,7 +907,11 @@ function SimulatorPanel() {
           <span className="text-muted">{sim.data.reason}</span>
         </div>
       )}
-      {sim.error && <Alert>{errText(sim.error, "Simulation failed")}</Alert>}
+      {sim.error && (
+        <div className="mt-2">
+          <Alert>{errText(sim.error, "Simulation failed")}</Alert>
+        </div>
+      )}
     </Panel>
   );
 }
@@ -938,7 +952,7 @@ export function AuditPage() {
   exportQ.delete("limit");
   exportQ.delete("before");
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["IAM"]}
         title="Audit log"
@@ -950,30 +964,28 @@ export function AuditPage() {
           </a>
         }
       />
-      <Panel>
-        <div className="flex flex-wrap items-end gap-2">
-          <Field label="Who">
-            <Input value={actor} onChange={(e) => setActor(e.target.value)} placeholder="email" className="w-56" />
-          </Field>
-          <Field label="Action">
-            <Input value={action} onChange={(e) => setAction(e.target.value)} placeholder="service:*" className="w-56 font-mono" />
-          </Field>
-          <Field label="Search">
-            <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="resource, IP, detail" className="w-56" />
-          </Field>
-          <Field label="Since">
-            <Select value={since} onChange={setSince}>
-              <option value="1h">1 hour</option>
-              <option value="24h">24 hours</option>
-              <option value="168h">7 days</option>
-              <option value="720h">30 days</option>
-              <option value="87600h">all</option>
-            </Select>
-          </Field>
-        </div>
-      </Panel>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Who">
+          <Input value={actor} onChange={(e) => setActor(e.target.value)} placeholder="email" className="w-56" />
+        </Field>
+        <Field label="Action">
+          <Input value={action} onChange={(e) => setAction(e.target.value)} placeholder="service:*" className="w-56 font-mono" />
+        </Field>
+        <Field label="Search">
+          <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="resource, IP, detail" className="w-56" />
+        </Field>
+        <Field label="Since">
+          <Select value={since} onChange={setSince}>
+            <option value="1h">1 hour</option>
+            <option value="24h">24 hours</option>
+            <option value="168h">7 days</option>
+            <option value="720h">30 days</option>
+            <option value="87600h">all</option>
+          </Select>
+        </Field>
+      </div>
       <Forbidden error={error} />
-      <Panel flush>
+      <Panel>
         <DataTable
           key={q.toString()}
           rows={data ?? []}
@@ -994,7 +1006,7 @@ export function AuditPage() {
                 </span>
               ),
             },
-            { header: "Resource", className: "w-full", cell: (e) => <span className="text-muted font-mono text-xs break-all">{e.resource}</span> },
+            { header: "Resource", className: "w-full", cell: (e) => <span className="font-mono text-xs break-all">{e.resource}</span> },
             {
               header: "Detail",
               cell: (e) => (
@@ -1021,14 +1033,6 @@ interface MyPermissions {
   credentialType: string;
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Panel title={title}>
-      <div className="flex max-w-3xl flex-col gap-2 text-xs">{children}</div>
-    </Panel>
-  );
-}
-
 export function SecurityPage() {
   const qc = useQueryClient();
   const { data: me } = useQuery({ queryKey: ["iam", "me"], queryFn: () => api<MyPermissions>("GET", "/iam/me/permissions") });
@@ -1051,73 +1055,75 @@ export function SecurityPage() {
   const settings = useQuery({ queryKey: ["iam", "settings"], queryFn: () => api<{ requireMfa: boolean }>("GET", "/iam/settings"), retry: false });
   const setRequire = useMutation({ mutationFn: (v: boolean) => api("PUT", "/iam/settings", { requireMfa: v }), onSuccess: () => qc.invalidateQueries({ queryKey: ["iam"] }) });
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["IAM"]} title="My security" />
       {me?.requireMfa && !me.mfaEnabled && <Alert tone="warn">Multi-factor authentication is required: set it up below to use the rest of the dashboard.</Alert>}
-      <Section title="Multi-factor authentication">
-        {me?.mfaEnabled ? (
-          <>
-            <span>
-              <StatusBadge tone="ok">on</StatusBadge> Sign-ins ask for a code from your authenticator app.
-              {me.mfa ? " This session was signed in with MFA." : ""}
-            </span>
-            <div className="flex gap-1.5">
-              <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="current code" className="h-7 w-32" inputMode="numeric" />
-              <Button disabled={code.length !== 6} onClick={() => disable.mutate()}>
-                Turn off
-              </Button>
-            </div>
-          </>
-        ) : enroll ? (
-          <>
-            <span>Add this account to your authenticator app (Google Authenticator, 1Password, …), then enter the code it shows.</span>
-            <span>
-              Secret: <span className="bg-bg rounded-sm px-1 font-mono">{enroll.secret}</span>
-            </span>
-            <span className="text-muted font-mono break-all">{enroll.uri}</span>
-            <div className="flex gap-1.5">
-              <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" className="h-7 w-32" inputMode="numeric" autoFocus />
-              <Button variant="primary" disabled={code.length !== 6} onClick={() => enable.mutate()}>
-                <Check className="size-3.5" /> Turn on
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <span className="text-muted">Protect sign-ins with a time-based code (TOTP).</span>
-            <div>
-              <Button variant="primary" onClick={() => begin.mutate()}>
-                Set up
-              </Button>
-            </div>
-          </>
+      <FormSections className="text-xs">
+        <FormSection title="Multi-factor authentication">
+          {me?.mfaEnabled ? (
+            <>
+              <span>
+                <StatusBadge tone="ok">on</StatusBadge> Sign-ins ask for a code from your authenticator app.
+                {me.mfa ? " This session was signed in with MFA." : ""}
+              </span>
+              <div className="flex gap-1.5">
+                <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="current code" className="h-7 w-32" inputMode="numeric" />
+                <Button disabled={code.length !== 6} onClick={() => disable.mutate()}>
+                  Turn off
+                </Button>
+              </div>
+            </>
+          ) : enroll ? (
+            <>
+              <span>Add this account to your authenticator app (Google Authenticator, 1Password, …), then enter the code it shows.</span>
+              <span>
+                Secret: <span className="font-mono select-all">{enroll.secret}</span>
+              </span>
+              <span className="text-muted font-mono break-all">{enroll.uri}</span>
+              <div className="flex gap-1.5">
+                <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" className="h-7 w-32" inputMode="numeric" autoFocus />
+                <Button variant="primary" disabled={code.length !== 6} onClick={() => enable.mutate()}>
+                  <Check className="size-3.5" /> Turn on
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <span className="text-muted">Protect sign-ins with a time-based code (TOTP).</span>
+              <div>
+                <Button variant="primary" onClick={() => begin.mutate()}>
+                  Set up
+                </Button>
+              </div>
+            </>
+          )}
+          {(begin.error || enable.error || disable.error) && <Alert>{errText(begin.error ?? enable.error ?? disable.error, "Could not change MFA")}</Alert>}
+        </FormSection>
+        <FormSection title="Password">
+          <div className="flex flex-wrap gap-1.5">
+            <Input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="current password" className="h-7 w-48" autoComplete="current-password" />
+            <Input type="password" value={next} onChange={(e) => setNext(e.target.value)} placeholder="new password (12+)" className="h-7 w-48" autoComplete="new-password" />
+            <Button disabled={!current || next.length < 12 || pw.isPending} onClick={() => pw.mutate()}>
+              Change
+            </Button>
+          </div>
+          {pw.isSuccess && <span className="text-ok">Changed; your other sessions were signed out.</span>}
+          {pw.error && <Alert>{errText(pw.error, "Could not change the password")}</Alert>}
+        </FormSection>
+        {settings.data && (
+          <FormSection title="Account settings">
+            <Toggle
+              checked={settings.data.requireMfa}
+              disabled={setRequire.isPending}
+              onChange={(v) => setRequire.mutate(v)}
+              label="Require MFA for every person"
+              hint="Service accounts use access keys."
+            />
+            {setRequire.error && <Alert>{errText(setRequire.error, "Could not change the setting")}</Alert>}
+          </FormSection>
         )}
-        {(begin.error || enable.error || disable.error) && <Alert>{errText(begin.error ?? enable.error ?? disable.error, "Could not change MFA")}</Alert>}
-      </Section>
-      <Section title="Password">
-        <div className="flex flex-wrap gap-1.5">
-          <Input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="current password" className="h-7 w-48" autoComplete="current-password" />
-          <Input type="password" value={next} onChange={(e) => setNext(e.target.value)} placeholder="new password (12+)" className="h-7 w-48" autoComplete="new-password" />
-          <Button disabled={!current || next.length < 12 || pw.isPending} onClick={() => pw.mutate()}>
-            Change
-          </Button>
-        </div>
-        {pw.isSuccess && <span className="text-ok">Changed; your other sessions were signed out.</span>}
-        {pw.error && <Alert>{errText(pw.error, "Could not change the password")}</Alert>}
-      </Section>
-      {settings.data && (
-        <Section title="Account settings">
-          <Toggle
-            checked={settings.data.requireMfa}
-            disabled={setRequire.isPending}
-            onChange={(v) => setRequire.mutate(v)}
-            label="Require MFA for every person"
-            hint="Service accounts use access keys."
-          />
-          {setRequire.error && <Alert>{errText(setRequire.error, "Could not change the setting")}</Alert>}
-        </Section>
-      )}
-      <Panel title="What I can do" flush>
+      </FormSections>
+      <Panel title="What I can do">
         <DataTable
           rows={me?.statements ?? []}
           rowKey={(s) => s.policy + s.effect + s.action.join() + s.resource.join()}
@@ -1126,7 +1132,7 @@ export function SecurityPage() {
             { header: "Policy", cell: (s) => <span className="font-mono text-xs">{s.policy}</span> },
             { header: "Effect", cell: (s) => <StatusBadge tone={s.effect === "Allow" ? "ok" : "bad"}>{s.effect}</StatusBadge> },
             { header: "Actions", cell: (s) => <span className="font-mono text-xs">{s.action.join(", ")}</span> },
-            { header: "Resources", className: "w-full", cell: (s) => <span className="text-muted font-mono text-xs break-all">{s.resource.join(", ")}</span> },
+            { header: "Resources", className: "w-full", cell: (s) => <span className="font-mono text-xs break-all">{s.resource.join(", ")}</span> },
           ]}
         />
       </Panel>
@@ -1140,7 +1146,7 @@ export function DevicePage() {
   const [code, setCode] = useState(() => new URLSearchParams(window.location.search).get("code") ?? "");
   const approve = useMutation({ mutationFn: () => api("POST", "/auth/device/approve", { userCode: code }) });
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["IAM"]} title="Sign in synctl" />
       <Panel>
         {approve.isSuccess ? (

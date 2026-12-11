@@ -100,14 +100,14 @@ export function PrivilegesEditor({
       <div className="overflow-x-auto">
         <table className="border-collapse">
           <thead>
-            <tr className="border-line border-b">
-              <th className="text-muted h-7 pr-4 text-left font-medium">
+            <tr className="border-line-strong border-b">
+              <th className="text-faint h-7 pr-4 pl-1 text-left font-medium">
                 Grantee
               </th>
               {p.available.map((a) => (
                 <th
                   key={a}
-                  className="text-muted px-2 text-center font-medium whitespace-nowrap"
+                  className="text-faint px-2 text-center font-medium whitespace-nowrap"
                 >
                   {a}
                 </th>
@@ -120,7 +120,7 @@ export function PrivilegesEditor({
               const grants = p.grants.find((x) => x.grantee === g)?.privileges;
               return (
                 <tr key={g} className="border-line border-b last:border-b-0">
-                  <td className="h-8 pr-4 font-mono whitespace-nowrap">
+                  <td className="h-8 pr-4 pl-1 font-mono whitespace-nowrap">
                     {g}
                     {g === p.owner && (
                       <span className="text-faint ml-1 font-sans">owner</span>
@@ -141,7 +141,7 @@ export function PrivilegesEditor({
                             "inline-flex size-5 items-center justify-center rounded-sm border",
                             on
                               ? "bg-accent/10 border-line-accent text-accent"
-                              : "border-line-strong",
+                              : "border-control",
                             changed && "ring-warn/30 ring-1",
                             (locked || g === p.owner) && "opacity-60",
                           )}
@@ -203,7 +203,7 @@ export function PrivilegesEditor({
       </div>
       {apply.error && <Alert>{errText(apply.error)}</Alert>}
       {ran.length > 0 && <SqlBlock sql={ran.map((s) => s + ";").join("\n")} />}
-      <div className="border-line flex flex-col gap-2 border-t pt-3">
+      <div className="border-line mt-1 flex flex-col gap-2 border-t pt-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-muted">Check what a role can do here:</span>
           <Select
@@ -312,8 +312,8 @@ function SchemaBulk({
     .filter((r) => !r.protected)
     .map((r) => r.name);
   return (
-    <div className="border-line flex flex-col gap-2 border-t pt-3">
-      <h3 className="text-muted font-medium">Everything in this schema</h3>
+    <div className="border-line mt-1 flex flex-col gap-2 border-t pt-4">
+      <h3 className="text-muted font-semibold">Everything in this schema</h3>
       <div className="flex flex-wrap items-center gap-2">
         <Segmented
           label="Grant or revoke"
@@ -431,8 +431,8 @@ function DefaultsList({
       qc.invalidateQueries({ queryKey: ["pg", path, "privileges"] }),
   });
   return (
-    <div className="border-line flex flex-col gap-1.5 border-t pt-3">
-      <h3 className="text-muted font-medium">
+    <div className="border-line mt-1 flex flex-col gap-1.5 border-t pt-4">
+      <h3 className="text-muted font-semibold">
         Default privileges in this schema
       </h3>
       {(defaults ?? []).map((d, i) => (

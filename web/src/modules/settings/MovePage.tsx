@@ -7,7 +7,7 @@ import { Panel } from "@/ui/Panel";
 import { CopyBox } from "@/ui/CopyBox";
 import { confirmDialog } from "@/ui/dialogs";
 import { Alert, Button, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 
 const labels: Record<Move["state"], string> = {
   waiting: "waiting for the new server",
@@ -56,7 +56,7 @@ export function MovePage() {
     if (ok) cancel.mutate();
   };
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader title="Move to a new server" status={move && <StatusBadge tone={tones[move.state]}>{labels[move.state]}</StatusBadge>} />
       {error && <Alert>{error.message}</Alert>}
       {start.error && <Alert>{start.error.message}</Alert>}
@@ -70,7 +70,7 @@ export function MovePage() {
       )}
       {data && !open && move?.state !== "committed" && (
         <Panel title="Move the controller">
-          <p className="text-muted mb-2 text-xs">
+          <p className="text-muted mb-2 max-w-3xl text-xs">
             One command on the new server moves the cluster there without losing data. It first copies the databases while everything keeps running. Then
             services that use a database on this server stop for the switch; the rest keep running. Changes are paused until the new server has verified its
             copy, and you can cancel until then. Other servers stay where they are.
@@ -86,9 +86,9 @@ export function MovePage() {
             </Alert>
           )}
           {warnings.map((w) => (
-            <Alert key={w} tone="warn">
-              {w}
-            </Alert>
+            <div key={w} className="mt-2">
+              <Alert tone="warn">{w}</Alert>
+            </div>
           ))}
           <div className="mt-2">
             <Button variant="primary" onClick={() => start.mutate()} disabled={!!problems.length || start.isPending}>
@@ -124,7 +124,11 @@ export function MovePage() {
             )}
           </dl>
           {move.state === "copying" && <p className="text-muted mt-2 text-xs">Nothing has stopped here yet.</p>}
-          {move.newProblem && <Alert>The new server reports: {move.newProblem}</Alert>}
+          {move.newProblem && (
+            <div className="mt-2">
+              <Alert>The new server reports: {move.newProblem}</Alert>
+            </div>
+          )}
           {move.state === "waiting" && !started && <p className="text-muted mt-2 text-xs">Lost the token? Cancel and start again.</p>}
           <div className="mt-2">
             <Button onClick={askCancel} disabled={cancel.isPending}>

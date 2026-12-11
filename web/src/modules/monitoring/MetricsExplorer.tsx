@@ -8,7 +8,7 @@ import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button } from "@/ui/controls";
 import { HistoryChart } from "@/charts/HistoryChart";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { useLazyList } from "@/ui/paging";
 
 interface Series {
@@ -75,7 +75,7 @@ export function MetricsExplorerPage() {
   const series = useMemo(() => (res.data?.series ?? []).map((s) => ({ name: seriesName(s.labels), points: s.points })), [res.data]);
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Monitoring"]} title="Metrics" />
       <Panel title="Query">
         <div className="flex flex-col gap-2 text-xs">
@@ -87,7 +87,7 @@ export function MetricsExplorerPage() {
             }}
             rows={3}
             spellCheck={false}
-            className="bg-bg border-line-strong focus:border-line-accent w-full rounded-input border p-2 font-mono text-xs outline-none"
+            className="bg-bg border-control focus:border-line-accent w-full rounded-input border p-2 font-mono text-xs outline-none"
             placeholder="PromQL, e.g. sum by (service) (rate(traefik_service_requests_total[5m]))"
           />
           <div className="flex flex-wrap items-center gap-2">
@@ -95,7 +95,7 @@ export function MetricsExplorerPage() {
               <Play className="size-3.5" /> Run
             </Button>
             <span className="text-faint">Ctrl+Enter</span>
-            <div className="border-line ml-2 flex overflow-hidden rounded-sm border">
+            <div className="border-control ml-2 flex overflow-hidden rounded-input border">
               {(Object.keys(RANGES) as Range[]).map((r) => (
                 <button
                   key={r}
@@ -145,7 +145,7 @@ export function MetricsExplorerPage() {
         )}
       </Panel>
       {series.length > 0 && (
-        <Panel title="Series" flush>
+        <Panel title="Series">
           <DataTable
             rows={res.data!.series}
             rowKey={(s) => seriesName(s.labels)}

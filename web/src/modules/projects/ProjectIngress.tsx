@@ -98,7 +98,7 @@ export function ProjectIngressPanel({ project }: { project: string }) {
   const d = q.data;
   return (
     <Panel title="Nodes">
-      <div className="flex flex-col gap-2 text-xs">
+      <div className="flex flex-col gap-3 text-xs">
         <p className="text-muted">
           Which servers take this project's public traffic (HTTP, HTTPS and
           public TCP/UDP ports). By default it enters through the controller.
@@ -152,8 +152,8 @@ export function ProjectIngressPanel({ project }: { project: string }) {
           </Button>
         </div>
         {d && d.nodes.length > 0 && (
-          <div className="border-line flex flex-col gap-1 border-t pt-2">
-            <span className="text-muted font-medium">Now serving</span>
+          <div className="border-line flex flex-col gap-1.5 border-t pt-3">
+            <span className="text-muted font-semibold">Now serving</span>
             <div className="flex flex-wrap gap-1.5">
               {d.nodes.map((n) => (
                 <StatusBadge key={n.name} tone={stateTone[n.state] ?? "neutral"}>
@@ -195,7 +195,6 @@ export function ProjectIngressPanel({ project }: { project: string }) {
                 every minute). {d.move.moved.length} of{" "}
                 {d.move.moved.length + d.pending.length} domains moved.
               </span>
-              {cut.error && <Alert>{errText(cut.error)}</Alert>}
               <span>
                 <Button
                   disabled={cut.isPending}
@@ -217,6 +216,7 @@ export function ProjectIngressPanel({ project }: { project: string }) {
             </div>
           </Alert>
         )}
+        {cut.error && <Alert>{errText(cut.error)}</Alert>}
       </div>
     </Panel>
   );

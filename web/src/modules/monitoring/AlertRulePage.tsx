@@ -3,7 +3,6 @@ import {
   useMemo,
   useState,
   type FormEvent,
-  type ReactNode,
 } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
@@ -33,10 +32,10 @@ import {
 import { api, ApiError } from "@/lib/api";
 import { useProjects, useServices } from "@/lib/workloads";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { FormSection, FormSections } from "@/ui/Panel";
 import { Alert, Button, Field, Input, Toggle } from "@/ui/controls";
 import { ChipSelect, ChoiceCards, ChoiceField, Segmented } from "@/ui/choice";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import {
   describeRule,
   useAlertChannels,
@@ -198,14 +197,6 @@ const blank: AlertRule = {
   channels: [],
 };
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Panel title={title}>
-      <div className="flex max-w-3xl flex-col gap-2">{children}</div>
-    </Panel>
-  );
-}
-
 /** Create or edit an alert rule (§9), as a full page. */
 export function AlertRulePage() {
   const { id } = useParams({ strict: false }) as { id?: string };
@@ -271,13 +262,13 @@ export function AlertRulePage() {
 
   if (!isNew && rules.isSuccess && !existing) {
     return (
-      <div className={cn("flex flex-col", gap)}>
+      <div className={cn("flex flex-col", stack)}>
         <PageHeader crumbs={["Monitoring", "Alerts"]} title="Rule not found" />
       </div>
     );
   }
   return (
-    <form onSubmit={submit} className={cn("flex flex-col", gap)}>
+    <form onSubmit={submit} className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Monitoring", "Alerts"]}
         title={isNew ? "New alert rule" : r.name || "Alert rule"}
@@ -305,295 +296,299 @@ export function AlertRulePage() {
           </>
         }
       />
-      <Section title="What to watch">
-        <span className="text-muted text-xs">Services</span>
-        <ChoiceCards
-          label="Service checks"
-          value={r.type}
-          onChange={(v) => setR((x) => withType(x, v))}
-          columns={4}
-          options={types.map((t) => ({
-            value: t.id,
-            title: t.title,
-            description: t.text,
-            icon: typeIcons[t.id],
-          }))}
-        />
-        <span className="text-muted mt-1 text-xs">Platform</span>
-        <ChoiceCards
-          label="Platform checks"
-          value={r.type}
-          onChange={(v) => setR((x) => withType(x, v))}
-          columns={4}
-          options={platformTypes.map((t) => ({
-            value: t.id,
-            title: t.title,
-            description: t.text,
-            icon: typeIcons[t.id],
-          }))}
-        />
-      </Section>
+      <FormSections className="max-w-5xl">
+        <FormSection title="What to watch">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-muted text-xs font-semibold">Services</span>
+            <ChoiceCards
+              label="Service checks"
+              value={r.type}
+              onChange={(v) => setR((x) => withType(x, v))}
+              options={types.map((t) => ({
+                value: t.id,
+                title: t.title,
+                description: t.text,
+                icon: typeIcons[t.id],
+              }))}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-muted text-xs font-semibold">Platform</span>
+            <ChoiceCards
+              label="Platform checks"
+              value={r.type}
+              onChange={(v) => setR((x) => withType(x, v))}
+              options={platformTypes.map((t) => ({
+                value: t.id,
+                title: t.title,
+                description: t.text,
+                icon: typeIcons[t.id],
+              }))}
+            />
+          </div>
+        </FormSection>
 
-      {(scoped || r.type === "promql" || platform) && (
-        <Section title="Condition">
-          {scoped && (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <Field label="Project" hint="Empty: every project">
+        {(scoped || r.type === "promql" || platform) && (
+          <FormSection title="Condition">
+            {scoped && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Field label="Project" hint="Empty: every project">
+                  <Select
+                    value={r.project ?? ""}
+                    onChange={(v) =>
+                      setR((x) => ({
+                        ...x,
+                        project: v,
+                        environment: "",
+                        service: "",
+                      }))
+                    }
+                    className="w-full"
+                  >
+                    <option value="">any project</option>
+                    {projects.map((p) => (
+                      <option key={p.name}>{p.name}</option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Environment">
+                  <Select
+                    value={r.environment ?? ""}
+                    onChange={(v) => set("environment", v)}
+                    disabled={!r.project}
+                    className="w-full"
+                  >
+                    <option value="">any environment</option>
+                    {envs.map((e) => (
+                      <option key={e}>{e}</option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Service">
+                  <Select
+                    value={r.service ?? ""}
+                    onChange={(v) => set("service", v)}
+                    disabled={!serviceScoped}
+                    className="w-full"
+                  >
+                    <option value="">any service</option>
+                    {svcNames.map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </Select>
+                </Field>
+              </div>
+            )}
+            {r.type === "metric" && (
+              <Field label="Metric" hint={metricUnits[r.metric ?? ""]}>
                 <Select
-                  value={r.project ?? ""}
-                  onChange={(v) =>
-                    setR((x) => ({
-                      ...x,
-                      project: v,
-                      environment: "",
-                      service: "",
-                    }))
-                  }
+                  value={r.metric}
+                  onChange={(v) => set("metric", v)}
                   className="w-full"
                 >
-                  <option value="">any project</option>
-                  {projects.map((p) => (
-                    <option key={p.name}>{p.name}</option>
-                  ))}
+                  <option value="error_rate">5xx error rate</option>
+                  <option value="latency">p95 latency</option>
+                  <option value="rps">Request rate</option>
+                  <option value="cpu">CPU</option>
+                  <option value="memory">Memory</option>
                 </Select>
               </Field>
-              <Field label="Environment">
-                <Select
-                  value={r.environment ?? ""}
-                  onChange={(v) => set("environment", v)}
-                  disabled={!r.project}
-                  className="w-full"
-                >
-                  <option value="">any environment</option>
-                  {envs.map((e) => (
-                    <option key={e}>{e}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Service">
-                <Select
-                  value={r.service ?? ""}
-                  onChange={(v) => set("service", v)}
-                  disabled={!serviceScoped}
-                  className="w-full"
-                >
-                  <option value="">any service</option>
-                  {svcNames.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-          )}
-          {r.type === "metric" && (
-            <Field label="Metric" hint={metricUnits[r.metric ?? ""]}>
-              <Select
-                value={r.metric}
-                onChange={(v) => set("metric", v)}
-                className="w-full"
+            )}
+            {r.type === "promql" && (
+              <Field
+                label="Query"
+                hint="Each series it returns is an alert instance."
               >
-                <option value="error_rate">5xx error rate</option>
-                <option value="latency">p95 latency</option>
-                <option value="rps">Request rate</option>
-                <option value="cpu">CPU</option>
-                <option value="memory">Memory</option>
-              </Select>
-            </Field>
-          )}
-          {r.type === "promql" && (
-            <Field
-              label="Query"
-              hint="Each series it returns is an alert instance."
-            >
-              <Input
-                value={r.query ?? ""}
-                onChange={(e) => set("query", e.target.value)}
-                className="font-mono"
-                placeholder='sum(rate(traefik_service_requests_total{code=~"5.."}[5m]))'
-              />
-            </Field>
-          )}
-          {r.type === "log" && (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Field label="Containing" hint="Case-insensitive text">
                 <Input
-                  value={r.text ?? ""}
-                  onChange={(e) => set("text", e.target.value)}
+                  value={r.query ?? ""}
+                  onChange={(e) => set("query", e.target.value)}
                   className="font-mono"
-                  placeholder="timeout"
+                  placeholder='sum(rate(traefik_service_requests_total{code=~"5.."}[5m]))'
                 />
               </Field>
-              <Field label="Level">
+            )}
+            {r.type === "log" && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Containing" hint="Case-insensitive text">
+                  <Input
+                    value={r.text ?? ""}
+                    onChange={(e) => set("text", e.target.value)}
+                    className="font-mono"
+                    placeholder="timeout"
+                  />
+                </Field>
+                <Field label="Level">
+                  <Select
+                    value={r.level ?? ""}
+                    onChange={(v) => set("level", v)}
+                    className="w-full"
+                  >
+                    <option value="">any level</option>
+                    <option value="error">error</option>
+                    <option value="warn">warn</option>
+                    <option value="fatal">fatal</option>
+                  </Select>
+                </Field>
+              </div>
+            )}
+            {r.type === "node_overload" && (
+              <Field label="Resource">
                 <Select
-                  value={r.level ?? ""}
-                  onChange={(v) => set("level", v)}
+                  value={r.metric ?? "cpu"}
+                  onChange={(v) => set("metric", v)}
                   className="w-full"
                 >
-                  <option value="">any level</option>
-                  <option value="error">error</option>
-                  <option value="warn">warn</option>
-                  <option value="fatal">fatal</option>
+                  <option value="cpu">CPU (average over the window)</option>
+                  <option value="memory">Memory (the whole window)</option>
+                  <option value="disk">Disk (now)</option>
                 </Select>
               </Field>
-            </div>
-          )}
-          {r.type === "node_overload" && (
-            <Field label="Resource">
-              <Select
-                value={r.metric ?? "cpu"}
-                onChange={(v) => set("metric", v)}
-                className="w-full"
-              >
-                <option value="cpu">CPU (average over the window)</option>
-                <option value="memory">Memory (the whole window)</option>
-                <option value="disk">Disk (now)</option>
-              </Select>
-            </Field>
-          )}
-          {platform && (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <Field label={platform.label} hint={platform.hint}>
-                <Input
-                  type="number"
-                  step="any"
-                  min={1}
-                  value={r.threshold}
-                  onChange={(e) => set("threshold", Number(e.target.value))}
-                />
-              </Field>
-              {r.type === "node_overload" && r.metric !== "disk" && (
+            )}
+            {platform && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <Field label={platform.label} hint={platform.hint}>
+                  <Input
+                    type="number"
+                    step="any"
+                    min={1}
+                    value={r.threshold}
+                    onChange={(e) => set("threshold", Number(e.target.value))}
+                  />
+                </Field>
+                {r.type === "node_overload" && r.metric !== "disk" && (
+                  <Field label="Over" hint="minutes">
+                    <Input
+                      type="number"
+                      min={1}
+                      value={(r.windowSeconds ?? 300) / 60}
+                      onChange={(e) =>
+                        set("windowSeconds", Math.round(Number(e.target.value) * 60))
+                      }
+                    />
+                  </Field>
+                )}
+              </div>
+            )}
+            {thresholded && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <ChoiceField label={r.type === "log" ? "Lines" : "Is"}>
+                  <Segmented
+                    label={r.type === "log" ? "Lines" : "Is"}
+                    value={r.op === "<" ? "<" : ">"}
+                    onChange={(v) => set("op", v)}
+                    options={[
+                      { value: ">", label: "above", icon: ArrowUp },
+                      { value: "<", label: "below", icon: ArrowDown },
+                    ]}
+                  />
+                </ChoiceField>
+                <Field label="Threshold">
+                  <Input
+                    type="number"
+                    step="any"
+                    value={r.threshold}
+                    onChange={(e) => set("threshold", Number(e.target.value))}
+                  />
+                </Field>
                 <Field label="Over" hint="minutes">
                   <Input
                     type="number"
                     min={1}
                     value={(r.windowSeconds ?? 300) / 60}
                     onChange={(e) =>
-                      set("windowSeconds", Math.round(Number(e.target.value) * 60))
+                      set(
+                        "windowSeconds",
+                        Math.round(Number(e.target.value) * 60),
+                      )
                     }
                   />
                 </Field>
-              )}
-            </div>
-          )}
-          {thresholded && (
-            <div className="grid grid-cols-3 gap-2">
-              <ChoiceField label={r.type === "log" ? "Lines" : "Is"}>
-                <Segmented
-                  label={r.type === "log" ? "Lines" : "Is"}
-                  value={r.op === "<" ? "<" : ">"}
-                  onChange={(v) => set("op", v)}
-                  options={[
-                    { value: ">", label: "above", icon: ArrowUp },
-                    { value: "<", label: "below", icon: ArrowDown },
-                  ]}
-                />
-              </ChoiceField>
-              <Field label="Threshold">
-                <Input
-                  type="number"
-                  step="any"
-                  value={r.threshold}
-                  onChange={(e) => set("threshold", Number(e.target.value))}
-                />
-              </Field>
-              <Field label="Over" hint="minutes">
-                <Input
-                  type="number"
-                  min={1}
-                  value={(r.windowSeconds ?? 300) / 60}
-                  onChange={(e) =>
-                    set(
-                      "windowSeconds",
-                      Math.round(Number(e.target.value) * 60),
-                    )
-                  }
-                />
-              </Field>
-            </div>
-          )}
-        </Section>
-      )}
+              </div>
+            )}
+          </FormSection>
+        )}
 
-      <Section title="Notify">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <Field label="Name">
-            <Input
-              value={r.name}
-              onChange={(e) => set("name", e.target.value)}
-              placeholder="web 5xx"
-              autoFocus={isNew}
-            />
-          </Field>
-          <ChoiceField label="Severity">
-            <Segmented
-              label="Severity"
-              value={r.severity}
-              onChange={(v) => set("severity", v)}
-              options={[
-                { value: "info", label: "info", icon: Info },
-                { value: "warning", label: "warning", icon: TriangleAlert },
-                { value: "critical", label: "critical", icon: Siren },
-              ]}
+        <FormSection title="Notify">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field label="Name">
+              <Input
+                value={r.name}
+                onChange={(e) => set("name", e.target.value)}
+                placeholder="web 5xx"
+                autoFocus={isNew}
+              />
+            </Field>
+            <ChoiceField label="Severity">
+              <Segmented
+                label="Severity"
+                value={r.severity}
+                onChange={(v) => set("severity", v)}
+                options={[
+                  { value: "info", label: "info", icon: Info },
+                  { value: "warning", label: "warning", icon: TriangleAlert },
+                  { value: "critical", label: "critical", icon: Siren },
+                ]}
+              />
+            </ChoiceField>
+            {!eventTypes.includes(r.type) && (
+              <Field label="Fire after" hint="seconds the condition must hold">
+                <Input
+                  type="number"
+                  min={0}
+                  value={r.forSeconds}
+                  onChange={(e) => set("forSeconds", Number(e.target.value))}
+                />
+              </Field>
+            )}
+          </div>
+          {!eventTypes.includes(r.type) && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Field label="Remind every" hint="hours while it fires; 0 = never">
+                <Input
+                  type="number"
+                  min={0}
+                  max={168}
+                  value={r.repeatHours ?? 0}
+                  onChange={(e) => set("repeatHours", Number(e.target.value))}
+                />
+              </Field>
+            </div>
+          )}
+          <ChoiceField label="Channels">
+            <ChipSelect
+              label="Channels"
+              empty="No channels yet: alerts only appear in the history."
+              value={r.channels}
+              onChange={(v) => set("channels", v)}
+              options={channels.map((c) => ({
+                value: c.id,
+                label: (
+                  <>
+                    {c.name} <span className="text-faint">{c.type}</span>
+                  </>
+                ),
+              }))}
             />
           </ChoiceField>
-          {!eventTypes.includes(r.type) && (
-            <Field label="Fire after" hint="seconds the condition must hold">
-              <Input
-                type="number"
-                min={0}
-                value={r.forSeconds}
-                onChange={(e) => set("forSeconds", Number(e.target.value))}
-              />
-            </Field>
-          )}
-        </div>
-        {!eventTypes.includes(r.type) && (
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <Field label="Remind every" hint="hours while it fires; 0 = never">
-              <Input
-                type="number"
-                min={0}
-                max={168}
-                value={r.repeatHours ?? 0}
-                onChange={(e) => set("repeatHours", Number(e.target.value))}
-              />
-            </Field>
-          </div>
-        )}
-        <ChoiceField label="Channels">
-          <ChipSelect
-            label="Channels"
-            empty="No channels yet: alerts only appear in the history."
-            value={r.channels}
-            onChange={(v) => set("channels", v)}
-            options={channels.map((c) => ({
-              value: c.id,
-              label: (
-                <>
-                  {c.name} <span className="text-faint">{c.type}</span>
-                </>
-              ),
-            }))}
+          <Toggle
+            checked={r.enabled}
+            onChange={(v) => set("enabled", v)}
+            label="Enabled"
           />
-        </ChoiceField>
-        <Toggle
-          checked={r.enabled}
-          onChange={(v) => set("enabled", v)}
-          label="Enabled"
-        />
-        <p className="text-muted text-xs">
-          Fires for <span className="font-mono">{d.scope}</span> when {d.cond};
-          checked every 30 seconds
-          {r.type === "database_failover" ? ", once per event." : ", and notifies again when it resolves."}
-        </p>
-        {save.error && (
-          <Alert>
-            {save.error instanceof ApiError
-              ? save.error.message
-              : "Could not save the rule"}
-          </Alert>
-        )}
-      </Section>
+          <p className="text-muted text-xs">
+            Fires for <span className="font-mono">{d.scope}</span> when {d.cond};
+            checked every 30 seconds
+            {r.type === "database_failover" ? ", once per event." : ", and notifies again when it resolves."}
+          </p>
+          {save.error && (
+            <Alert>
+              {save.error instanceof ApiError
+                ? save.error.message
+                : "Could not save the rule"}
+            </Alert>
+          )}
+        </FormSection>
+      </FormSections>
     </form>
   );
 }

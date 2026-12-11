@@ -3,7 +3,7 @@ import { ApiError } from "@/lib/api";
 import type { Spec } from "@/lib/workloads";
 import { Alert, Button, Toggle, Field, Input } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
-import { cn, gap } from "@/ui/cn";
+import { FormSection, FormSections } from "@/ui/Panel";
 import { ImagePicker } from "@/modules/registry/ImagePicker";
 import {
   ResourceFields,
@@ -28,21 +28,6 @@ import { PortList } from "./ports/PortList";
 import { useServicePorts } from "./ports/useServicePorts";
 
 /* The whole task definition as a form: the graphical side of the Spec tab. */
-
-function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="border-line flex flex-col gap-2 rounded-md border p-2">
-      <h3 className="text-xs font-semibold">{title}</h3>
-      {children}
-    </section>
-  );
-}
 
 export function SpecForm({
   spec,
@@ -135,86 +120,96 @@ export function SpecForm({
   };
 
   return (
-    <div className={cn("flex flex-col", gap)}>
-      <Section title="Image">
-        <ImagePicker value={image} onChange={setImage} />
-      </Section>
-      <Section title="Command">
-        <CommandFields value={command} onChange={setCommand} />
-      </Section>
-      <Section title="Network and ports">
-        {ports.loading ? (
-          <p className="text-faint text-xs">Loading…</p>
-        ) : (
-          <PortList
-            value={ports.form}
-            onChange={ports.setForm}
-            project={project}
-            env={env}
-            service={service}
-            saved={{ path, dnsName, routes: ports.routes }}
-          />
-        )}
-      </Section>
-      <Section title="Resources per task">
-        <ResourceFields value={res} onChange={setRes} />
-      </Section>
-      <Section title="Variables">
-        <VarsEditor rows={vars} onChange={setVars} inherited={spec.sharedEnv} />
-      </Section>
-      <Section title="Placement and rollout">
-        <ChoiceField
-          label="Placement"
-          hint={
-            strategy === "spread"
-              ? "Tasks go on different nodes when they can."
-              : "Tasks fill one node before using the next."
-          }
+    <div className="flex min-w-0 flex-col gap-5">
+      <FormSections>
+        <FormSection title="Image" description="The container image every task runs.">
+          <ImagePicker value={image} onChange={setImage} />
+        </FormSection>
+        <FormSection title="Command" description="What the containers run when they start.">
+          <CommandFields value={command} onChange={setCommand} />
+        </FormSection>
+        <FormSection
+          title="Network and ports"
+          description="The ports it listens on, how each one is reached, and how its health is checked."
         >
-          <div>
-            <Segmented
-              label="Placement"
-              size="sm"
-              value={strategy}
-              onChange={setStrategy}
-              options={[
-                { value: "spread", label: "Spread" },
-                { value: "binpack", label: "Pack" },
-              ]}
+          {ports.loading ? (
+            <p className="text-faint text-xs">Loading…</p>
+          ) : (
+            <PortList
+              value={ports.form}
+              onChange={ports.setForm}
+              project={project}
+              env={env}
+              service={service}
+              saved={{ path, dnsName, routes: ports.routes }}
             />
-          </div>
-        </ChoiceField>
-        <Toggle
-          checked={rollout.circuitBreaker}
-          onChange={(v) => setRollout({ ...rollout, circuitBreaker: v })}
-          label="Circuit breaker"
-          hint="Stop a deployment whose new tasks keep failing."
-        />
-        <Toggle
-          checked={rollout.rollback}
-          disabled={!rollout.circuitBreaker}
-          onChange={(v) => setRollout({ ...rollout, rollback: v })}
-          label="Roll back automatically"
-        />
-        <Field label="Drain time (seconds)">
-          <Input
-            value={rollout.drain}
-            onChange={(e) => setRollout({ ...rollout, drain: e.target.value })}
-            inputMode="numeric"
-            className="w-28"
-          />
-        </Field>
-      </Section>
-      {problem && <Alert tone="warn">{problem}</Alert>}
-      {saveError && <Alert>{saveError}</Alert>}
-      <div>
-        <Button
-          variant="primary"
-          disabled={!!problem || pending}
-          onClick={() => void deploy()}
+          )}
+        </FormSection>
+        <FormSection title="Resources per task" description="The CPU and memory of each task.">
+          <ResourceFields value={res} onChange={setRes} />
+        </FormSection>
+        <FormSection title="Variables" description="The environment variables of its tasks.">
+          <VarsEditor rows={vars} onChange={setVars} inherited={spec.sharedEnv} />
+        </FormSection>
+        <FormSection
+          title="Placement and rollout"
+          description="Which nodes tasks go to, and how a new revision replaces the old one."
         >
-          {pending ? "Deploying…" : "Deploy as new revision"}
-        </Button>
+          <ChoiceField
+            label="Placement"
+            hint={
+              strategy === "spread"
+                ? "Tasks go on different nodes when they can."
+                : "Tasks fill one node before using the next."
+            }
+          >
+            <div>
+              <Segmented
+                label="Placement"
+                size="sm"
+                value={strategy}
+                onChange={setStrategy}
+                options={[
+                  { value: "spread", label: "Spread" },
+                  { value: "binpack", label: "Pack" },
+                ]}
+              />
+            </div>
+          </ChoiceField>
+          <Toggle
+            checked={rollout.circuitBreaker}
+            onChange={(v) => setRollout({ ...rollout, circuitBreaker: v })}
+            label="Circuit breaker"
+            hint="Stop a deployment whose new tasks keep failing."
+          />
+          <Toggle
+            checked={rollout.rollback}
+            disabled={!rollout.circuitBreaker}
+            onChange={(v) => setRollout({ ...rollout, rollback: v })}
+            label="Roll back automatically"
+          />
+          <Field label="Drain time (seconds)">
+            <Input
+              value={rollout.drain}
+              onChange={(e) => setRollout({ ...rollout, drain: e.target.value })}
+              inputMode="numeric"
+              className="w-28"
+            />
+          </Field>
+        </FormSection>
+      </FormSections>
+      <div className="border-line-strong flex flex-col gap-2 border-t pt-3">
+        {problem && <Alert tone="warn">{problem}</Alert>}
+        {saveError && <Alert>{saveError}</Alert>}
+        <div>
+          <Button
+            variant="primary"
+            disabled={!!problem || pending}
+            onClick={() => void deploy()}
+          >
+            {pending ? "Deploying…" : "Deploy as new revision"}
+          </Button>
+        </div>
       </div>
     </div>
   );

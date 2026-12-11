@@ -9,7 +9,7 @@ import { Panel } from "@/ui/Panel";
 import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
 import { confirmAction } from "@/ui/dialogs";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 
 type Security = SMTPView["security"];
 const defaultPort: Record<Security, number> = {
@@ -25,14 +25,16 @@ const errText = (e: unknown, def: string) =>
 export function EmailPage() {
   const smtp = useSMTP();
   return (
-    <div className={cn("flex flex-col", gap)}>
-      <PageHeader crumbs={["Settings"]} title="Email" />
-      <p className="text-muted text-xs">
-        Alert emails (Monitoring → Alerts) are sent through this server. Any
-        SMTP service works: your mail provider, Amazon SES, Postmark, Mailgun,
-        SendGrid or your own.
-      </p>
-      <div className={cn("grid grid-cols-1 xl:grid-cols-[1fr_22rem]", gap)}>
+    <div className={cn("flex flex-col", stack)}>
+      <div className="flex flex-col gap-1">
+        <PageHeader crumbs={["Settings"]} title="Email" />
+        <p className="text-muted text-xs">
+          Alert emails (Monitoring → Alerts) are sent through this server. Any
+          SMTP service works: your mail provider, Amazon SES, Postmark, Mailgun,
+          SendGrid or your own.
+        </p>
+      </div>
+      <div className={cn("grid grid-cols-1 items-start xl:grid-cols-[1fr_22rem]", stack)}>
         {smtp.data && <SMTPForm current={smtp.data} />}
         {smtp.data?.configured && <TestPanel />}
       </div>
@@ -85,9 +87,9 @@ function SMTPForm({ current }: { current: SMTPView }) {
     >
       <form
         onSubmit={submit}
-        className="flex max-w-2xl flex-col gap-2.5 text-xs"
+        className="flex max-w-2xl flex-col gap-3 text-xs"
       >
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_7rem]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_7rem]">
           <Field label="Host">
             <Input
               value={f.host}
@@ -128,7 +130,7 @@ function SMTPForm({ current }: { current: SMTPView }) {
             text.
           </Alert>
         )}
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="border-line grid grid-cols-1 items-start gap-3 border-t pt-3 sm:grid-cols-2">
           <Field label="Username" hint="Empty: no sign-in">
             <Input
               value={f.username}

@@ -75,7 +75,7 @@ const sizes = {
 
 /** The field look of a select trigger, shared with Input. */
 const trigger =
-  "bg-bg border-line-strong hover:border-line-accent/70 focus-visible:border-line-accent aria-expanded:border-line-accent rounded-input inline-flex min-w-0 items-center gap-1.5 border text-left outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+  "bg-bg border-control hover:border-line-accent focus-visible:border-line-accent aria-expanded:border-line-accent rounded-input inline-flex min-w-0 items-center gap-1.5 border text-left outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Lists longer than this get a search box (unless `search` says otherwise). */
 const SEARCH_FROM = 10;
@@ -456,7 +456,7 @@ export function Combobox({
         spellCheck={false}
         className={cn(
           !bare && [
-            "bg-bg border-line-strong placeholder:text-faint focus:border-line-accent rounded-input border px-2 text-sm outline-none",
+            "bg-bg border-control placeholder:text-faint focus:border-line-accent rounded-input border px-2 text-sm outline-none",
             // As Input: a width or height from the caller replaces the default.
             !/(^|\s)w-/.test(className ?? "") && "w-full",
             !/(^|\s)h-/.test(className ?? "") && "h-8",

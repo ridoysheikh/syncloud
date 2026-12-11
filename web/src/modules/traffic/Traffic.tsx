@@ -17,7 +17,7 @@ import { StatTile } from "@/ui/StatTile";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Input } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { RangePicker, refetchFor, type Range } from "@/ui/RangePicker";
 import { Select } from "@/ui/select";
 
@@ -147,8 +147,8 @@ export function TrafficPanel({
   const win = data ? `${data.windowSeconds / 60}m` : "5m";
 
   return (
-    <div className={cn("flex flex-col", gap)}>
-      <div className="flex items-center justify-between gap-2">
+    <div className={cn("flex flex-col", stack)}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-faint text-xs">
           From Traefik's metrics{data && ` · ${data.stepSeconds}s resolution`} ·
           numbers are the last {win}
@@ -228,7 +228,7 @@ export function TrafficPanel({
         </div>
       )}
       {scope !== "service" && data && data.routes.length > 0 && (
-        <Panel title={`Routes (last ${win})`} flush>
+        <Panel title={`Routes (last ${win})`}>
           <DataTable
             rows={data.routes}
             rowKey={(r) => `${r.project}/${r.environment}/${r.service}`}
@@ -371,9 +371,9 @@ export function TrafficMap() {
   }, [data]);
 
   return (
-    <Panel title="Traffic map" flush>
+    <Panel title="Traffic map">
       {error && (
-        <div className="p-2">
+        <div className="mb-2">
           <Alert tone="warn">
             {error instanceof ApiError
               ? error.message
@@ -386,8 +386,8 @@ export function TrafficMap() {
           Services with an HTTP port get a public address and appear here.
         </EmptyState>
       ) : (
-        <div className="p-2">
-          <div className="text-faint mb-1 flex gap-4 text-[11px]">
+        <div>
+          <div className="text-faint mb-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[11px]">
             <span>hostname</span>
             <span>→ service</span>
             <span>→ task (green healthy, amber unhealthy)</span>
@@ -489,7 +489,6 @@ export function RequestsTail({
 
   return (
     <Panel
-      flush
       title={
         <span className="flex items-center gap-2">
           Requests{" "}
@@ -544,7 +543,7 @@ export function RequestsTail({
           const el = e.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
-        className="h-[40vh] overflow-auto font-mono text-[11px] leading-[1.6]"
+        className="border-line-strong h-[40vh] overflow-auto rounded-md border font-mono text-[11px] leading-[1.6]"
       >
         {lines.length === 0 && !history.isLoading ? (
           <EmptyState icon={Waypoints} title="No requests">
@@ -605,7 +604,7 @@ export function RequestsTail({
 /** Network › Traffic: every route, the live map and the request tail (§5.7). */
 export function TrafficPage() {
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Network"]} title="Traffic" />
       <TrafficMap />
       <TrafficPanel path="/traffic" scope="all" />

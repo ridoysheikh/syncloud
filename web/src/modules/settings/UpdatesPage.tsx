@@ -7,7 +7,7 @@ import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
 import { NodeLink } from "@/entities/nodes";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 
 interface UpgradeState {
@@ -78,7 +78,7 @@ export function UpdatesPage() {
   const rollStatus = new Map(agents.data?.rollout?.nodes.map((n) => [n.nodeId, n]) ?? []);
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Settings"]} title="Updates" />
       <Panel
         title="Controller"
@@ -88,7 +88,7 @@ export function UpdatesPage() {
           </Button>
         }
       >
-        <div className="flex flex-col gap-2 text-xs">
+        <div className="flex flex-col gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
             <span>
               Running <span className="font-mono font-medium">{u?.current ?? "…"}</span>
@@ -111,7 +111,7 @@ export function UpdatesPage() {
               <ArrowUpCircle className="size-3.5" /> Upgrade
             </Button>
           </div>
-          <p className="text-muted">
+          <p className="text-muted max-w-3xl">
             The release is downloaded and verified, the database is snapshotted, and a guard restarts the controller with the new binary. If it is not healthy
             (database and system tasks) within 5 minutes, or stops being healthy in its first {st?.settleSeconds ?? 120} seconds, the previous binary and
             database are restored. Tasks keep running throughout; the dashboard is briefly unavailable.
@@ -134,7 +134,7 @@ export function UpdatesPage() {
               </span>
             </div>
             {st.message && st.phase !== "done" && <Alert tone={st.phase === "failed" ? "bad" : "warn"}>{st.message}</Alert>}
-            <div className="bg-bg border-line flex flex-col gap-0.5 rounded-sm border p-2 font-mono">
+            <div className="bg-bg border-line-strong flex flex-col gap-0.5 rounded-sm border p-2 font-mono">
               {st.steps.map((s, i) => (
                 <span key={i}>
                   <span className="text-faint">{new Date(s.at).toLocaleTimeString()}</span> {s.text}
@@ -152,7 +152,6 @@ export function UpdatesPage() {
             <ArrowUpCircle className="size-3.5" /> Upgrade {outdated.length || ""} agent{outdated.length === 1 ? "" : "s"}
           </Button>
         }
-        flush
       >
         <DataTable
           rows={agents.data?.nodes ?? []}
@@ -195,7 +194,7 @@ export function UpdatesPage() {
             },
           ]}
         />
-        <div className="text-muted flex flex-col gap-1 p-2 text-xs">
+        <div className="text-muted flex flex-col gap-1.5 pt-2 text-xs">
           <span>
             Agents are upgraded one node at a time to the controller's version: each receives the binary over its connection, restarts into it with its
             containers left running, and must reconnect before the next node starts. An agent that does not come back restores its previous binary.

@@ -14,7 +14,7 @@ export function RecoveryKeyPanel() {
   const setAt = data?.recoveryKeySetAt ?? null;
   return (
     <Panel title="Recovery key">
-      <div className="flex flex-col gap-2 text-xs">
+      <div className="flex max-w-3xl flex-col gap-2 text-xs">
         <p className="text-muted">
           Restoring a backup on any machine needs the recovery key. It is shown
           once, when it is made, and is not stored on this instance, so keep it

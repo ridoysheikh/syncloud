@@ -35,7 +35,7 @@ export function Pagination({
   const from = total === 0 ? 0 : page * pageSize + 1;
   const to = Math.min(total, (page + 1) * pageSize);
   return (
-    <div className="border-line text-muted flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-t px-2 py-1 text-xs md:px-3">
+    <div className="border-line text-muted flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-t px-1 py-1 text-xs">
       <label className="flex items-center gap-1.5">
         Rows
         <Select

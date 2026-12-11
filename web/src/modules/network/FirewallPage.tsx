@@ -9,7 +9,7 @@ import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, IconButton, Input, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { DropLogPanel } from "./SecurityGroups";
 import { BlocksPanel, SSHAccessPanel } from "./HostFirewall";
 import { NodePicker } from "@/entities/nodes";
@@ -64,7 +64,7 @@ export function FirewallPage() {
   });
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Network"]}
         title="Firewall"
@@ -81,7 +81,7 @@ export function FirewallPage() {
         between nodes and essential ICMP are always allowed; the controller also keeps HTTP, HTTPS and the agent gateway open. Nodes roll a
         change back by themselves if they lose the controller within 60 seconds.
       </Alert>
-      <Panel title="Host policies" flush>
+      <Panel title="Host policies">
         <DataTable
           rows={policies}
           rowKey={(p) => p.id}
@@ -160,7 +160,6 @@ function EffectiveRules({ nodes }: { nodes: { id: string; name: string }[] }) {
   return (
     <Panel
       title={`Effective rules${denied ? ` · ${denied.toLocaleString()} packets denied` : ""}`}
-      flush
       actions={
         <>
           <Select value={id} onChange={setNode} size="sm">
@@ -177,11 +176,9 @@ function EffectiveRules({ nodes }: { nodes: { id: string; name: string }[] }) {
       }
     >
       {error ? (
-        <div className="p-3">
-          <Alert tone="warn">{error instanceof ApiError ? error.message : "Unavailable"}</Alert>
-        </div>
+        <Alert tone="warn">{error instanceof ApiError ? error.message : "Unavailable"}</Alert>
       ) : raw ? (
-        <pre className="text-muted max-h-96 overflow-auto p-3 font-mono text-[11px] leading-relaxed">{data?.ruleset}</pre>
+        <pre className="bg-bg border-line text-muted max-h-96 overflow-auto rounded-sm border p-2 font-mono text-[11px] leading-relaxed">{data?.ruleset}</pre>
       ) : (
         <DataTable
           rows={data?.rules ?? []}
@@ -248,7 +245,7 @@ export function FirewallPolicyPage() {
   const all = targets.includes("*");
   if (!isNew && policies && !policy) {
     return (
-      <div className={cn("flex flex-col", gap)}>
+      <div className={cn("flex flex-col", stack)}>
         <PageHeader crumbs={["Network", "Firewall"]} title="Policy not found" />
       </div>
     );
@@ -259,7 +256,7 @@ export function FirewallPolicyPage() {
         e.preventDefault();
         save.mutate();
       }}
-      className={cn("flex flex-col", gap)}
+      className={cn("flex flex-col", stack)}
     >
       <PageHeader
         crumbs={["Network", "Firewall"]}
@@ -276,7 +273,7 @@ export function FirewallPolicyPage() {
         }
       />
       <Panel title="Policy">
-        <div className="flex max-w-4xl flex-col gap-2.5">
+        <div className="flex max-w-4xl flex-col gap-4">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Field label="Name">
               <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="office-ssh" className="font-mono" autoFocus={isNew} />
@@ -309,7 +306,10 @@ export function FirewallPolicyPage() {
       <Panel title="Allow inbound (on the nodes' public addresses)">
         <div className="flex flex-col gap-1.5">
           {rules.map((r, i) => (
-            <div key={i} className="grid grid-cols-1 items-center gap-1.5 md:grid-cols-[5.5rem_11rem_1fr_1fr_auto]">
+            <div
+              key={i}
+              className="border-line grid grid-cols-1 items-center gap-1.5 border-b pb-3 md:grid-cols-[5.5rem_11rem_1fr_1fr_auto] md:border-b-0 md:pb-0"
+            >
               <Select
                 value={r.protocol}
                 onChange={(v) => setRule(i, { protocol: v as Rule["protocol"], ports: "" })}
@@ -356,12 +356,12 @@ export function FirewallPolicyPage() {
               <Plus className="size-3.5" /> Add rule
             </Button>
           </div>
+          <p className="text-faint text-xs">
+            Everything else on public interfaces is denied. Nodes apply a change at once and roll it back by themselves if they lose the
+            controller within 60 seconds.
+          </p>
         </div>
       </Panel>
-      <p className="text-muted text-xs">
-        Everything else on public interfaces is denied. Nodes apply a change at once and roll it back by themselves if they lose the
-        controller within 60 seconds.
-      </p>
       {save.error && <Alert>{save.error instanceof ApiError ? save.error.message : "Could not save"}</Alert>}
     </form>
   );

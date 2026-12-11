@@ -102,7 +102,6 @@ export function UsageMatrix() {
   return (
     <Panel
       title="Usage by project (now)"
-      flush
       actions={
         <Segmented
           label="Group by"
@@ -120,7 +119,7 @@ export function UsageMatrix() {
         <DataTable
           rows={rows}
           rowKey={(r) => r.name}
-          empty={<p className="text-muted p-3 text-xs">No projects yet.</p>}
+          empty={<p className="text-muted py-2 pl-1 text-xs">No projects yet.</p>}
           columns={[
             {
               header: "Project",
@@ -142,7 +141,7 @@ export function UsageMatrix() {
         <DataTable
           rows={data.items}
           rowKey={(r) => r.id}
-          empty={<p className="text-muted p-3 text-xs">Nothing deployed yet.</p>}
+          empty={<p className="text-muted py-2 pl-1 text-xs">Nothing deployed yet.</p>}
           columns={[
             {
               header: "Name",

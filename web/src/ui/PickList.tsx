@@ -323,7 +323,7 @@ export function PickList({
         ref={anchor}
         role="group"
         aria-label={label}
-        className="border-line-strong bg-bg rounded-input flex min-h-8 flex-wrap items-center gap-1 border px-1 py-0.5"
+        className="border-control bg-bg rounded-input flex min-h-8 flex-wrap items-center gap-1 border px-1 py-0.5"
       >
         {value.length === 0 && <span className="text-faint px-1 text-xs">{empty}</span>}
         {value.map((v) => (
@@ -416,7 +416,7 @@ export function PickOne({
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "bg-bg border-line-strong hover:border-line-accent/70 aria-expanded:border-line-accent rounded-input inline-flex w-full min-w-0 items-center gap-1.5 border text-left outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+          "bg-bg border-control hover:border-line-accent aria-expanded:border-line-accent rounded-input inline-flex w-full min-w-0 items-center gap-1.5 border text-left outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-50",
           size === "md" ? "h-8 px-2 text-sm" : "h-7 px-1.5 text-xs",
           className,
         )}

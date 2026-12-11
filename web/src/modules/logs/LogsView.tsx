@@ -144,7 +144,6 @@ export function LogsView({ filter, showSource = true }: { filter: LogFilter; sho
 
   return (
     <Panel
-      flush
       title={
         <span className="flex items-center gap-2">
           Logs <span className="text-faint normal-case">{lines.length} lines</span>
@@ -174,7 +173,7 @@ export function LogsView({ filter, showSource = true }: { filter: LogFilter; sho
       }
     >
       {history.error && (
-        <div className="p-2">
+        <div className="mb-2">
           <Alert tone="warn">
             {history.error instanceof ApiError ? history.error.message : "Log history unavailable"}. Live lines still appear below.
           </Alert>
@@ -188,7 +187,7 @@ export function LogsView({ filter, showSource = true }: { filter: LogFilter; sho
           // Scrolled to the top: fetch older lines (once per page that had any).
           if (el.scrollTop < 24 && !olderBusy && !olderNote && !olderErr && lines.length > 0) void loadOlder();
         }}
-        className="h-[60vh] overflow-auto px-2 py-1 font-mono text-[11px] leading-[1.45]"
+        className="border-line-strong h-[60vh] overflow-auto rounded-md border px-2 py-1 font-mono text-[11px] leading-[1.45]"
       >
         {(lines.length > 0 || olderNote) && (
           <div className="text-faint flex flex-wrap items-center justify-center gap-2 py-1 font-sans text-xs">

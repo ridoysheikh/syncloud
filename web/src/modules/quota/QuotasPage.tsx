@@ -11,7 +11,7 @@ import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Meter } from "@/ui/Meter";
 import { Alert, Button, Field, Input } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { Select } from "@/ui/select";
 
 interface Limits {
@@ -57,7 +57,7 @@ const rows: { key: keyof Limits; usage: keyof QuotaView["usage"]; label: string;
 
 function UsageCell({ used, limit, unit }: { used: number; limit?: number; unit: string }) {
   const u = Math.round(used * 100) / 100;
-  if (!limit) return <span className="text-muted">{`${u}${unit ? " " + unit : ""}`}</span>;
+  if (!limit) return <span>{`${u}${unit ? " " + unit : ""}`}</span>;
   return <Meter value={(used / limit) * 100} label={`${u}/${limit}`} className="min-w-36" />;
 }
 
@@ -70,16 +70,20 @@ export function QuotasPage() {
   });
   const quotas = data ?? [];
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader crumbs={["Projects"]} title="Quotas & usage" />
       {error && <Alert tone="warn">{error instanceof ApiError ? error.message : "Unavailable"}</Alert>}
-      {quotas.flatMap((q) => q.warnings.map((w) => ({ q, w }))).map(({ q, w }) => (
-        <Alert key={q.project + q.environment + w} tone={w.includes("100%") || /\d{3,}%/.test(w) ? "bad" : "warn"}>
-          {q.project}
-          {q.environment ? `/${q.environment}` : ""}: {w}
-        </Alert>
-      ))}
-      <Panel title="Quotas" flush>
+      {quotas.some((q) => q.warnings.length > 0) && (
+        <div className="flex flex-col gap-1.5">
+          {quotas.flatMap((q) => q.warnings.map((w) => ({ q, w }))).map(({ q, w }) => (
+            <Alert key={q.project + q.environment + w} tone={w.includes("100%") || /\d{3,}%/.test(w) ? "bad" : "warn"}>
+              {q.project}
+              {q.environment ? `/${q.environment}` : ""}: {w}
+            </Alert>
+          ))}
+        </div>
+      )}
+      <Panel title="Quotas">
         <DataTable
           rows={quotas}
           rowKey={(q) => q.project + "/" + (q.environment ?? "")}
@@ -88,7 +92,7 @@ export function QuotasPage() {
             {
               header: "Scope",
               cell: (q) => (
-                <span className={cn("whitespace-nowrap", q.environment ? "text-muted pl-3" : "font-medium")}>{q.environment ? q.environment : q.project}</span>
+                <span className={cn("whitespace-nowrap", q.environment ? "pl-3" : "font-semibold")}>{q.environment ? q.environment : q.project}</span>
               ),
             },
             ...rows.map((r) => ({ header: r.label, cell: (q: QuotaView) => <UsageCell used={q.usage[r.usage]} limit={q.limits[r.key]} unit={r.unit} /> })),
@@ -169,7 +173,7 @@ function UsagePanel() {
       >
         {series.length ? (
           <>
-            <span className="text-muted text-xs">Reserved CPU per day (core-hours)</span>
+            <span className="text-muted text-xs font-semibold">Reserved CPU per day (core-hours)</span>
             <HistoryChart series={series} start={start} end={end} format={(v) => `${f(v)} h`} stack area />
           </>
         ) : (
@@ -178,7 +182,7 @@ function UsagePanel() {
           </EmptyState>
         )}
       </Panel>
-      <Panel title="Month totals" flush>
+      <Panel title="Month totals">
         <DataTable
           rows={totals}
           rowKey={(r) => r.project + r.environment}
@@ -234,7 +238,7 @@ export function QuotaPage() {
         e.preventDefault();
         save.mutate();
       }}
-      className={cn("flex flex-col", gap)}
+      className={cn("flex flex-col", stack)}
     >
       <PageHeader
         crumbs={["Projects", "Quotas & usage"]}
@@ -254,7 +258,7 @@ export function QuotaPage() {
         }
       />
       <Panel title="Limits (empty or 0 = unlimited)">
-        <div className="grid max-w-3xl grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid max-w-3xl grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {rows.map((r) => (
             <Field key={r.key} label={r.label} hint={view ? `now ${Math.round((view.usage[r.usage] ?? 0) * 100) / 100}${r.unit ? " " + r.unit : ""}` : undefined}>
               <Input
@@ -267,7 +271,7 @@ export function QuotaPage() {
             </Field>
           ))}
         </div>
-        <p className="text-muted mt-2 text-xs">
+        <p className="text-muted mt-3 max-w-3xl text-xs">
           CPU, memory and tasks count what services ask for (desired tasks × reservation), so deploying or scaling past a limit, by hand or by the autoscaler,
           is refused with a clear error. Builds over the limit wait in the queue. Log volume is metered and warned about, not enforced.
           {env ? " Environment limits apply on top of the project's." : ""}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useProjects, useServices } from "@/lib/workloads";
 import { PageHeader } from "@/ui/PageHeader";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { LogsView } from "./LogsView";
 import { Select } from "@/ui/select";
 
@@ -15,7 +15,7 @@ export function LogsPage() {
   const envs = projects.find((p) => p.name === project)?.environments ?? [];
   const svcs = services.filter((s) => s.project === project && (!env || s.environment === env));
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         title="Logs"
         actions={

@@ -5,7 +5,7 @@ import { Globe, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useProjects } from "@/lib/workloads";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { FormSection, FormSections, Panel } from "@/ui/Panel";
 import { Tabs } from "@/ui/Tabs";
 import { EmptyState } from "@/ui/EmptyState";
 import { CopyBox } from "@/ui/CopyBox";
@@ -13,7 +13,7 @@ import { Alert, Button, Field, StatusBadge, Toggle } from "@/ui/controls";
 import { ChipSelect, ChoiceCards } from "@/ui/choice";
 import { Select } from "@/ui/select";
 import { confirmAction } from "@/ui/dialogs";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { RecordsTab } from "./RecordsTab";
 import { ChallengeTab } from "./ChallengeTab";
 import { DomainSetup } from "./DomainSetup";
@@ -68,9 +68,9 @@ function AccessTab({ d }: { d: Domain }) {
         !chosen.every((p) => current.includes(p)) ||
         wildcards !== d.grants.every((g) => g.wildcards);
   return (
-    <div className={cn("grid grid-cols-1 lg:grid-cols-2", gap)}>
-      <Panel title="Who may use it">
-        <div className="flex flex-col gap-3">
+    <FormSections>
+      <FormSection title="Who may use it">
+        <div className="flex max-w-2xl flex-col gap-3">
           <ChoiceCards
             label="Who may use it"
             value={access}
@@ -138,93 +138,91 @@ function AccessTab({ d }: { d: Domain }) {
             git., agent., db.) are never available.
           </p>
         </div>
-      </Panel>
-      <div className="flex flex-col gap-2">
-        <Panel title="DNS provider">
-          <div className="flex flex-col gap-2">
-            <Field
-              label="Provider"
-              hint={
-                d.mode === "managed"
-                  ? "SynCloud writes this domain's records through it."
-                  : "No provider: records are shown for you to create."
-              }
+      </FormSection>
+      <FormSection title="DNS provider">
+        <div className="flex max-w-2xl flex-col gap-2">
+          <Field
+            label="Provider"
+            hint={
+              d.mode === "managed"
+                ? "SynCloud writes this domain's records through it."
+                : "No provider: records are shown for you to create."
+            }
+          >
+            <Select
+              value={d.providerId ?? ""}
+              onChange={(v) => patch.mutate({ provider: v })}
             >
-              <Select
-                value={d.providerId ?? ""}
-                onChange={(v) => patch.mutate({ provider: v })}
-              >
-                <option value="">None (manual)</option>
-                {providers.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
+              <option value="">None (manual)</option>
+              {providers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      </FormSection>
+      <FormSection title="Certificates">
+        <div className="flex max-w-2xl flex-col gap-3">
+          <Toggle
+            checked={d.wildcardPolicy === "on"}
+            onChange={(v) =>
+              patch.mutate({ wildcardPolicy: v ? "on" : "off" })
+            }
+            label={`Keep one wildcard certificate for ${d.name} and *.${d.name}`}
+            hint={
+              d.mode === "managed"
+                ? "Issued and renewed by itself with DNS-01."
+                : "Manual domain: its TXT record must be added at each renewal."
+            }
+          />
+          <Field label="Certificate authority for this domain">
+            <Select
+              value={d.authorityId ?? ""}
+              onChange={(v) => patch.mutate({ authority: v })}
+            >
+              <option value="">The cluster's default</option>
+              {(authorities?.items ?? [])
+                .filter((a) => a.kind === "acme")
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
                   </option>
                 ))}
-              </Select>
-            </Field>
-          </div>
-        </Panel>
-        <Panel title="Certificates">
-          <div className="flex flex-col gap-2">
-            <Toggle
-              checked={d.wildcardPolicy === "on"}
-              onChange={(v) =>
-                patch.mutate({ wildcardPolicy: v ? "on" : "off" })
-              }
-              label={`Keep one wildcard certificate for ${d.name} and *.${d.name}`}
-              hint={
-                d.mode === "managed"
-                  ? "Issued and renewed by itself with DNS-01."
-                  : "Manual domain: its TXT record must be added at each renewal."
-              }
-            />
-            <Field label="Certificate authority for this domain">
-              <Select
-                value={d.authorityId ?? ""}
-                onChange={(v) => patch.mutate({ authority: v })}
-              >
-                <option value="">The cluster's default</option>
-                {(authorities?.items ?? [])
-                  .filter((a) => a.kind === "acme")
-                  .map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-              </Select>
-            </Field>
-          </div>
-        </Panel>
-        <Panel title="Remove">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-muted text-xs">
-              Stops managing {d.name}. Nothing is deleted at the provider, and
-              services and certificates keep working.
-            </p>
-            <Button
-              variant="danger"
-              onClick={async () => {
-                const use = d.use.services + d.use.certificates;
-                if (
-                  !(await confirmAction(
-                    `Remove ${d.name}? ${use > 0 ? `${d.use.services} service domain(s) and ${d.use.certificates} certificate(s) use it; they keep working.` : "Nothing uses it."}`,
-                  ))
-                )
-                  return;
-                remove.mutate(use > 0);
-              }}
-            >
-              <Trash2 className="size-3.5" /> Remove domain
-            </Button>
-          </div>
-          {remove.error && (
-            <Alert>
-              {errText(remove.error, "Could not remove the domain")}
-            </Alert>
-          )}
-        </Panel>
-      </div>
-    </div>
+            </Select>
+          </Field>
+        </div>
+      </FormSection>
+      <FormSection title="Remove">
+        <div className="flex max-w-2xl items-center justify-between gap-2">
+          <p className="text-muted text-xs">
+            Stops managing {d.name}. Nothing is deleted at the provider, and
+            services and certificates keep working.
+          </p>
+          <Button
+            variant="danger"
+            onClick={async () => {
+              const use = d.use.services + d.use.certificates;
+              if (
+                !(await confirmAction(
+                  `Remove ${d.name}? ${use > 0 ? `${d.use.services} service domain(s) and ${d.use.certificates} certificate(s) use it; they keep working.` : "Nothing uses it."}`,
+                ))
+              )
+                return;
+              remove.mutate(use > 0);
+            }}
+          >
+            <Trash2 className="size-3.5" /> Remove domain
+          </Button>
+        </div>
+        {remove.error && (
+          <Alert>
+            {errText(remove.error, "Could not remove the domain")}
+          </Alert>
+        )}
+      </FormSection>
+    </FormSections>
   );
 }
 
@@ -244,7 +242,7 @@ export function DomainPage() {
     );
   }
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={[
           <Link key="d" to={"/domains" as string}>

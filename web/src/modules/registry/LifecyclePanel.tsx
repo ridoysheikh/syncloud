@@ -6,7 +6,7 @@ import { bytes, since } from "@/lib/nodes";
 import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { Alert, Button, IconButton, Input, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { Combobox, Select } from "@/ui/select";
 import { groupImages, isIdTag, shortRef, type Image } from "./images";
@@ -219,7 +219,7 @@ export function LifecyclePanel({ repo }: { repo: string }) {
   if (policy.isLoading) return null;
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <Panel
         title={
           (isDefault ? "Default policy" : "Lifecycle policy") +
@@ -257,7 +257,7 @@ export function LifecyclePanel({ repo }: { repo: string }) {
           </>
         }
       >
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2.5">
           {!policy.data && !isDefault && (
             <Alert tone={fallback.data ? "info" : "warn"}>
               {fallback.data
@@ -399,7 +399,6 @@ export function LifecyclePanel({ repo }: { repo: string }) {
               ? `, freeing about ${bytes(preview.data.freesBytes)}`
               : ""
           }`}
-          flush
         >
           <DataTable
             rows={preview.data.images}

@@ -83,7 +83,6 @@ export function UsagePanel() {
   return (
     <Panel
       title="Storage"
-      flush
       actions={
         <>
           {u && (
@@ -110,7 +109,7 @@ export function UsagePanel() {
         </>
       }
     >
-      <div className="flex flex-col gap-2 p-2 md:p-3">
+      <div className="flex flex-col gap-2">
         <div className="flex items-end justify-between gap-2">
           <div>
             <div className="font-mono text-xl tabular-nums">
@@ -162,7 +161,7 @@ export function UsagePanel() {
           ))}
         </div>
       </div>
-      <div className="border-line border-t p-2 md:px-3">
+      <div className="border-line mt-3 border-t py-2">
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}

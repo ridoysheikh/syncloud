@@ -7,7 +7,7 @@ import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Button, IconButton, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { CertStatus } from "./CertBits";
 import { CertTable } from "./CertTable";
 import {
@@ -214,10 +214,9 @@ export function DomainSetup({
     checks[checkKeys.findIndex(([h]) => h === host)]?.data;
 
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <Panel
         title="1. DNS records you need"
-        flush
         actions={
           onRecords && (
             <Button onClick={onRecords}>
@@ -230,7 +229,7 @@ export function DomainSetup({
           rows={needs}
           rowKey={(n) => `${n.type}/${n.name}/${n.value}`}
           empty={
-            <p className="text-muted p-2 text-xs">
+            <p className="text-muted py-3 text-xs">
               {names.isLoading ? "Loading…" : "The cluster's public IP is unknown."}
             </p>
           }
@@ -256,7 +255,7 @@ export function DomainSetup({
           ]}
         />
       </Panel>
-      <Panel title="2. Names in use" flush>
+      <Panel title="2. Names in use">
         <DataTable
           rows={items}
           rowKey={(n) => n.host + (n.path ?? "")}
@@ -303,7 +302,6 @@ export function DomainSetup({
       </Panel>
       <Panel
         title="3. SSL certificates"
-        flush
         actions={
           <div className="flex gap-1.5">
             <Link to={`/domains/certificates/import?domain=${d.name}` as string}>

@@ -50,7 +50,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
     <input
       {...props}
       className={cn(
-        "bg-bg border-line-strong placeholder:text-faint focus:border-line-accent rounded-input border px-2 text-sm outline-none",
+        "bg-bg border-control placeholder:text-faint focus:border-line-accent rounded-input border px-2 text-sm outline-none",
         width,
         height,
         className,
@@ -126,13 +126,13 @@ export function Toggle({
         onClick={() => onChange(!checked)}
         className={cn(
           "mt-0.5 inline-flex h-4 w-7 shrink-0 items-center rounded-full border p-px transition-colors",
-          checked ? "bg-btn-primary border-btn-primary-hover" : "bg-btn border-line-strong",
+          checked ? "bg-btn-primary border-line-accent" : "bg-btn border-control",
         )}
       >
         <span className={cn("size-3 rounded-full transition-transform", checked ? "translate-x-3 bg-white" : "bg-muted translate-x-0")} />
       </button>
       <span className="flex flex-col gap-0.5">
-        <span className="text-xs">{label}</span>
+        <span className="text-fg text-xs">{label}</span>
         {hint && <span className="text-faint text-xs">{hint}</span>}
       </span>
     </label>

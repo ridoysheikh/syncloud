@@ -8,7 +8,7 @@ import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { Select } from "@/ui/select";
 
 /* Project › Domains (Phase 15c): every way into the environment's services. */
@@ -87,7 +87,7 @@ export function ProjectDomains({
     if (target && host.trim()) add.mutate();
   };
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       {web.length > 0 && (
         <Panel title="Add a custom domain">
           <form onSubmit={submit} className="flex flex-wrap items-end gap-1.5">
@@ -145,7 +145,7 @@ export function ProjectDomains({
           </p>
         </Panel>
       )}
-      <Panel flush>
+      <Panel>
         <DataTable
           rows={q.data ?? []}
           rowKey={(a) => `${a.kind}:${a.address}:${a.service}:${a.port}`}

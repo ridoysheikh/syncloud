@@ -13,7 +13,7 @@ import {
   Input,
   Toggle,
 } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { CommandPanel } from "./CommandOverride";
 import { ImageUpdatesPanel } from "./ImageUpdates";
 import {
@@ -174,7 +174,7 @@ function ReleaseCommands({
         </>
       }
     >
-      <div className={cn("flex flex-col", gap)}>
+      <div className="flex flex-col gap-5">
         <ReleaseCommandLists
           pre={rows["pre-deploy"]}
           post={rows["post-deploy"]}
@@ -289,9 +289,9 @@ function BuildSettingsForm({
         </Button>
       }
     >
-      <div className={cn("flex flex-col", gap)}>
+      <div className="divide-line flex flex-col divide-y [&>*]:py-4 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
         <section className="flex flex-col gap-1.5">
-          <h3 className="text-xs font-medium">After-build checks</h3>
+          <h3 className="text-muted text-xs font-semibold">After-build checks</h3>
           <p className="text-faint text-xs">
             Shell commands run in order in the freshly built image, with the
             service's variables, before it is deployed: tests, linters, a smoke
@@ -338,7 +338,7 @@ function BuildSettingsForm({
           </div>
         </section>
         <section className="flex flex-col gap-1.5">
-          <h3 className="text-xs font-medium">Commands</h3>
+          <h3 className="text-muted text-xs font-semibold">Commands</h3>
           <p className="text-faint text-xs">
             Override what Nixpacks detects. Leave empty to keep the detected
             command. Builds from a Dockerfile ignore these.
@@ -367,7 +367,7 @@ function BuildSettingsForm({
           </div>
         </section>
         <section className="flex flex-col gap-1.5">
-          <h3 className="text-xs font-medium">Build variables</h3>
+          <h3 className="text-muted text-xs font-semibold">Build variables</h3>
           <p className="text-faint text-xs">
             Available while building only: Dockerfile build arguments (declare
             them with ARG) and Nixpacks environment. Values are stored encrypted
@@ -541,7 +541,7 @@ export function DeployTab({
   spec: Spec;
 }) {
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <ImageUpdatesPanel path={path} image={spec.image} />
       <CommandPanel
         key={JSON.stringify([spec.entrypoint, spec.command])}

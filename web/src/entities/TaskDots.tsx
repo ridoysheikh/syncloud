@@ -5,7 +5,7 @@ const fill: Record<"running" | "starting" | "missing" | "bad", string> = {
   running: "bg-ok border-ok",
   starting: "bg-info/40 border-info",
   bad: "bg-bad border-bad",
-  missing: "border-line-strong bg-transparent",
+  missing: "border-control bg-transparent",
 };
 
 /**

@@ -16,7 +16,7 @@ import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { StatTile } from "@/ui/StatTile";
 import { Button, Input, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import {
   type Certificate,
   type Domain,
@@ -102,7 +102,7 @@ export function DomainsPage() {
         (c.status === "valid" && c.daysLeft < 14)),
   ).length;
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Domains"]}
         title="Domains"
@@ -164,7 +164,6 @@ export function DomainsPage() {
       </div>
       <Panel
         title="Registered domains"
-        flush
         actions={
           <div className="relative">
             <Search className="text-faint pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />

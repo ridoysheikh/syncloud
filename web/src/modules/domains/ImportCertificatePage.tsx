@@ -13,7 +13,7 @@ import { Segmented } from "@/ui/choice";
 import { Select } from "@/ui/select";
 import { confirmAction } from "@/ui/dialogs";
 import { since } from "@/lib/nodes";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import { CertNames } from "./CertBits";
 import { NamesEditor, nameProblem } from "./NamesEditor";
 import { TextArea } from "./Wizard";
@@ -99,7 +99,7 @@ function Paste({ replace }: { replace: string }) {
   if (imp.data) return <Done r={imp.data} />;
   return (
     <Panel title="Certificate and private key">
-      <div className="flex flex-col gap-3">
+      <div className="flex max-w-3xl flex-col gap-4">
         <Field
           label="Certificate chain (PEM)"
           hint="Your certificate, then the provider's intermediate certificates. Any order is fine; a missing intermediate is fetched when the certificate says where."
@@ -291,10 +291,10 @@ function Csr({ first }: { first: string }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   });
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn("flex flex-col", stack)}>
       {done && <Done r={done} />}
       <Panel title="New request">
-        <div className="flex flex-col gap-3">
+        <div className="flex max-w-3xl flex-col gap-3">
           <p className="text-muted text-xs">
             Make a key and a certificate request (CSR) here, give the CSR to
             your provider, then upload what they sign. The private key never
@@ -332,7 +332,7 @@ function Csr({ first }: { first: string }) {
           </div>
         </div>
       </Panel>
-      <Panel title="Waiting for a signed certificate" flush>
+      <Panel title="Waiting for a signed certificate">
         {pending.length === 0 ? (
           <EmptyState icon={FileKey} title="No requests">
             {isLoading
@@ -342,7 +342,10 @@ function Csr({ first }: { first: string }) {
         ) : (
           <div className="divide-line divide-y">
             {pending.map((r) => (
-              <div key={r.id} className="flex flex-col gap-2 p-3">
+              <div
+                key={r.id}
+                className="flex max-w-3xl flex-col gap-2 py-4 first:pt-0 last:pb-0"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex items-center gap-2 text-xs">
                     <CertNames names={r.names} max={4} />
@@ -404,7 +407,7 @@ export function ImportCertificatePage() {
   const query = new URLSearchParams(window.location.search);
   const [tab, setTab] = useState<Tab>("Paste");
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Domains", "SSL certificates"]}
         title="Import a certificate"

@@ -6,7 +6,7 @@ import { PageHeader } from "@/ui/PageHeader";
 import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { Alert, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, stack } from "@/ui/cn";
 import type { BackupSettings } from "@/lib/backups";
 import { CarryPanel } from "./CarryPanel";
 
@@ -42,7 +42,7 @@ export function ProtectionPage() {
   const items = data?.items ?? [];
   const atRisk = items.filter((i) => i.state === "at-risk").length;
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         title="Disaster recovery"
         status={data && <StatusBadge tone={atRisk ? "bad" : "ok"}>{atRisk ? `${atRisk} at risk` : "all protected"}</StatusBadge>}

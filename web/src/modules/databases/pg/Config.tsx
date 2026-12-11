@@ -19,7 +19,7 @@ import {
   type PgSetting,
   type PgSlot,
 } from "@/lib/pg";
-import { Panel } from "@/ui/Panel";
+import { FormSection, FormSections, Panel } from "@/ui/Panel";
 import { StatTile } from "@/ui/StatTile";
 import { DataTable, type Column } from "@/ui/DataTable";
 import {
@@ -30,7 +30,7 @@ import {
   StatusBadge,
   Toggle,
 } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { ChoiceCards, ChoiceField, Segmented } from "@/ui/choice";
 import { CountSelect, SizeSelect } from "../NewDatabaseWizard";
 import { errText } from "./shared";
@@ -127,7 +127,6 @@ export function PgReplicationField({
         label="Replication mode"
         value={value.mode}
         onChange={(v) => set("mode", v)}
-        columns={3}
         options={[
           {
             value: "async",
@@ -272,60 +271,63 @@ export function PgParamsField({
         onChange={(e) => setFilter(e.target.value)}
         className="max-w-72"
       />
-      {groups.map(([group, ps]) => (
-        <details
-          key={group}
-          open={!!filter || ps.some((p) => value[p.name] !== undefined)}
-          className="border-line rounded-sm border"
-        >
-          <summary className="text-muted cursor-pointer px-2 py-1.5 select-none">
-            {group}{" "}
-            <span className="text-faint">
-              ({ps.filter((p) => value[p.name] !== undefined).length} set)
-            </span>
-          </summary>
-          <div className="divide-line flex flex-col divide-y">
-            {ps.map((p) => {
-              const l = liveOf.get(p.name);
-              return (
-                <div
-                  key={p.name}
-                  className="grid grid-cols-1 items-center gap-1 px-2 py-1.5 sm:grid-cols-[1fr_12rem]"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <code className="font-mono">{p.name}</code>
-                      {p.restart && <span className="text-faint">restart</span>}
-                      {l?.pendingRestart && (
-                        <StatusBadge tone="warn">restart pending</StatusBadge>
-                      )}
+      <div className="divide-line-strong border-line-strong divide-y border-y empty:hidden">
+        {groups.map(([group, ps]) => (
+          <details
+            key={group}
+            open={!!filter || ps.some((p) => value[p.name] !== undefined)}
+          >
+            <summary className="text-fg cursor-pointer py-2 pl-1 font-medium select-none">
+              {group}{" "}
+              <span className="text-faint font-normal">
+                ({ps.filter((p) => value[p.name] !== undefined).length} set)
+              </span>
+            </summary>
+            <div className="divide-line border-line flex flex-col divide-y border-t pb-1">
+              {ps.map((p) => {
+                const l = liveOf.get(p.name);
+                return (
+                  <div
+                    key={p.name}
+                    className="grid grid-cols-1 items-center gap-x-3 gap-y-1 py-1.5 pl-4 sm:grid-cols-[minmax(0,1fr)_12rem]"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <code className="font-mono">{p.name}</code>
+                        {p.restart && (
+                          <span className="text-faint">restart</span>
+                        )}
+                        {l?.pendingRestart && (
+                          <StatusBadge tone="warn">restart pending</StatusBadge>
+                        )}
+                      </div>
+                      <div className="text-faint">
+                        {p.description}
+                        {l && (
+                          <>
+                            {" "}
+                            Now <span className="font-mono">{l.value}</span>
+                            {l.platformDefault && !l.configured
+                              ? " (platform default)"
+                              : ""}
+                            .
+                          </>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-faint">
-                      {p.description}
-                      {l && (
-                        <>
-                          {" "}
-                          Now <span className="font-mono">{l.value}</span>
-                          {l.platformDefault && !l.configured
-                            ? " (platform default)"
-                            : ""}
-                          .
-                        </>
-                      )}
-                    </div>
+                    <ParamInput
+                      p={p}
+                      value={value[p.name] ?? ""}
+                      placeholder={l?.value ?? "default"}
+                      onChange={(v) => put(p.name, v)}
+                    />
                   </div>
-                  <ParamInput
-                    p={p}
-                    value={value[p.name] ?? ""}
-                    placeholder={l?.value ?? "default"}
-                    onChange={(v) => put(p.name, v)}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </details>
-      ))}
+                );
+              })}
+            </div>
+          </details>
+        ))}
+      </div>
     </div>
   );
 }
@@ -425,7 +427,7 @@ export function PgConfigTab({ d, path }: { d: Database; path: string }) {
   const pending = (live.data?.items ?? []).filter((s) => s.pendingRestart);
   const legacy = f.extensions === null;
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex max-w-5xl flex-col", gap)}>
       {pending.length > 0 && (
         <Alert tone="info">
           {pending.map((s) => s.name).join(", ")}{" "}
@@ -433,113 +435,107 @@ export function PgConfigTab({ d, path }: { d: Database; path: string }) {
           restart one at a time, replicas first, then the primary.
         </Alert>
       )}
-      <div className={cn("grid grid-cols-1 items-start xl:grid-cols-2", gap)}>
-        <Panel title="Add-ons">
-          <div className="flex flex-col gap-2 text-xs">
-            {legacy ? (
-              <>
-                <p className="text-muted">
-                  This database predates optional add-ons, so all of them are
-                  enabled.
-                </p>
-                <div>
-                  <Button
-                    onClick={() =>
-                      setF({ ...f, extensions: addons.map((a) => a.name) })
-                    }
-                  >
-                    Choose add-ons
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <PgAddonsField
-                addons={addons}
-                value={f.extensions ?? []}
-                onChange={(v) => setF({ ...f, extensions: v })}
-              />
-            )}
-            <p className="text-faint">
-              Enabling one with a library restarts the members one at a time.
-              Disabling one is refused while a database still has it installed.
-            </p>
-          </div>
-        </Panel>
-        <Panel title="Size and replication">
-          <div className="flex flex-col gap-3 text-xs">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <ChoiceField
-                label="Read replicas"
-                hint="Added replicas clone from the newest base backup when backups are on."
-              >
-                <CountSelect
-                  value={f.replicas}
-                  onChange={(v) =>
-                    setF({
-                      ...f,
-                      replicas: v,
-                      replication:
-                        v === 0
-                          ? { ...f.replication, mode: "async" }
-                          : {
-                              ...f.replication,
-                              syncReplicas: Math.min(
-                                f.replication.syncReplicas,
-                                v,
-                              ),
-                            },
-                    })
+      <FormSections className="text-xs">
+        <FormSection title="Add-ons">
+          {legacy ? (
+            <>
+              <p className="text-muted">
+                This database predates optional add-ons, so all of them are
+                enabled.
+              </p>
+              <div>
+                <Button
+                  onClick={() =>
+                    setF({ ...f, extensions: addons.map((a) => a.name) })
                   }
-                />
-              </ChoiceField>
-              <Field
-                label="Memory per member"
-                hint="Restarts the members one at a time."
-              >
-                <SizeSelect
-                  value={f.memory}
-                  onChange={(v) => setF({ ...f, memory: v })}
-                />
-              </Field>
-              <Field label="CPU (cores)">
-                <Input
-                  type="number"
-                  step="0.25"
-                  min={0.05}
-                  value={f.cpu}
-                  onChange={(e) => setF({ ...f, cpu: Number(e.target.value) })}
-                />
-              </Field>
-            </div>
-            <PgReplicationField
-              value={f.replication}
-              onChange={(v) => setF({ ...f, replication: v })}
-              replicas={f.replicas}
+                >
+                  Choose add-ons
+                </Button>
+              </div>
+            </>
+          ) : (
+            <PgAddonsField
+              addons={addons}
+              value={f.extensions ?? []}
+              onChange={(v) => setF({ ...f, extensions: v })}
             />
-            <Field
-              label="Max connections"
-              hint="0 derives it from memory (about one per 8 MiB). Changing it restarts the members one at a time."
+          )}
+          <p className="text-faint">
+            Enabling one with a library restarts the members one at a time.
+            Disabling one is refused while a database still has it installed.
+          </p>
+        </FormSection>
+        <FormSection title="Size and replication">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <ChoiceField
+              label="Read replicas"
+              hint="Added replicas clone from the newest base backup when backups are on."
             >
-              <Input
-                type="number"
-                min={0}
-                max={5000}
-                value={f.maxConnections}
-                onChange={(e) =>
-                  setF({ ...f, maxConnections: Number(e.target.value) })
+              <CountSelect
+                value={f.replicas}
+                onChange={(v) =>
+                  setF({
+                    ...f,
+                    replicas: v,
+                    replication:
+                      v === 0
+                        ? { ...f.replication, mode: "async" }
+                        : {
+                            ...f.replication,
+                            syncReplicas: Math.min(
+                              f.replication.syncReplicas,
+                              v,
+                            ),
+                          },
+                  })
                 }
-                className="max-w-40"
+              />
+            </ChoiceField>
+            <Field
+              label="Memory per member"
+              hint="Restarts the members one at a time."
+            >
+              <SizeSelect
+                value={f.memory}
+                onChange={(v) => setF({ ...f, memory: v })}
               />
             </Field>
-            <p className="text-faint">
-              Replication settings apply within seconds, without restarts. New
-              replicas join on other nodes.
-            </p>
+            <Field label="CPU (cores)">
+              <Input
+                type="number"
+                step="0.25"
+                min={0.05}
+                value={f.cpu}
+                onChange={(e) => setF({ ...f, cpu: Number(e.target.value) })}
+              />
+            </Field>
           </div>
-        </Panel>
-      </div>
-      <Panel title="Parameters">
-        <div className="flex flex-col gap-2 text-xs">
+          <PgReplicationField
+            value={f.replication}
+            onChange={(v) => setF({ ...f, replication: v })}
+            replicas={f.replicas}
+          />
+          <Field
+            label="Max connections"
+            hint="0 derives it from memory (about one per 8 MiB). Changing it restarts the members one at a time."
+          >
+            <Input
+              type="number"
+              min={0}
+              max={5000}
+              value={f.maxConnections}
+              onChange={(e) =>
+                setF({ ...f, maxConnections: Number(e.target.value) })
+              }
+              className="max-w-40"
+            />
+          </Field>
+          <p className="text-faint">
+            Replication settings apply within seconds, without restarts. New
+            replicas join on other nodes.
+          </p>
+        </FormSection>
+        <FormSection title="Parameters">
           <p className="text-muted">
             Leave a field empty for the platform's value (memory settings follow
             the member size). Settings marked restart are applied by restarting
@@ -553,10 +549,10 @@ export function PgConfigTab({ d, path }: { d: Database; path: string }) {
             addons={f.extensions}
             live={live.data?.items}
           />
-        </div>
-      </Panel>
+        </FormSection>
+      </FormSections>
       {save.error && <Alert>{errText(save.error)}</Alert>}
-      <div className="flex items-center gap-2">
+      <div className="border-line-strong flex items-center gap-2 border-t pt-3">
         <Button
           variant="primary"
           disabled={!dirty || save.isPending}
@@ -650,7 +646,7 @@ export function PgReplicationTab({ path }: { path: string }) {
   const maxLag = Math.max(0, ...(s?.replicas ?? []).map((x) => x.lagBytes));
   const mode = s?.settings.mode ?? "async";
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       {r.error && <Alert>{errText(r.error)}</Alert>}
       <div className={cn("grid grid-cols-2 md:grid-cols-4", gap)}>
         <StatTile
@@ -681,34 +677,32 @@ export function PgReplicationTab({ path }: { path: string }) {
           hint={s ? `at ${s.currentLsn}` : undefined}
         />
       </div>
-      <Panel title="Replicas (from the primary)" flush>
+      <Panel title="Replicas (from the primary)">
         <DataTable
           columns={replicas}
           rows={s?.replicas ?? []}
           rowKey={(x) => x.name + x.clientAddr}
           empty={
-            <p className="text-faint px-2 py-3 text-xs md:px-3">
+            <p className="text-faint py-3 pl-1 text-xs">
               No replica is connected.
             </p>
           }
         />
       </Panel>
-      <div className={cn("grid grid-cols-1 items-start xl:grid-cols-2", gap)}>
-        <Panel title="Members (Patroni)" flush>
+      <div className={cn("grid grid-cols-1 items-start xl:grid-cols-2", stack)}>
+        <Panel title="Members (Patroni)">
           <DataTable
             columns={members}
             rows={s?.members ?? []}
             rowKey={(x) => x.name}
           />
         </Panel>
-        <Panel title="Replication slots" flush>
+        <Panel title="Replication slots">
           <DataTable
             columns={slots}
             rows={s?.slots ?? []}
             rowKey={(x) => x.name}
-            empty={
-              <p className="text-faint px-2 py-3 text-xs md:px-3">No slots.</p>
-            }
+            empty={<p className="text-faint py-3 pl-1 text-xs">No slots.</p>}
           />
         </Panel>
       </div>

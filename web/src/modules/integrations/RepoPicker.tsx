@@ -131,7 +131,7 @@ export function RepoPicker({
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter repositories" className="pl-7" />
             </div>
             {repos.error && <Alert>{repos.error instanceof ApiError ? repos.error.message : "Could not list repositories"}</Alert>}
-            <div className="border-line max-h-56 overflow-y-auto rounded-sm border">
+            <div className="border-line-strong max-h-56 overflow-y-auto rounded-sm border">
               {repos.isLoading && <div className="text-muted p-2 text-xs">Loading repositories…</div>}
               {repos.data?.length === 0 && (
                 <div className="text-muted p-2 text-xs">

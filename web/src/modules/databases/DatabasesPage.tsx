@@ -20,13 +20,11 @@ import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, StatusBadge } from "@/ui/controls";
 import { Meter } from "@/ui/Meter";
 import { fmtRate, NetRates } from "@/entities/usage";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { ApiError } from "@/lib/api";
 
 export const fmtOps = (v: number) =>
-  v >= 1000
-    ? `${(v / 1000).toFixed(1)}k`
-    : v.toFixed(v > 0 && v < 10 ? 1 : 0);
+  v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(v > 0 && v < 10 ? 1 : 0);
 
 /** Table of databases, used by the Databases page and a project's tab. */
 export function DatabasesTable({
@@ -45,7 +43,10 @@ export function DatabasesTable({
         const open = d.public.enabled && d.public.available;
         return (
           <div className="flex flex-col py-0.5">
-            <Link to={dbUrl(d) as string} className="hover:text-accent font-medium">
+            <Link
+              to={dbUrl(d) as string}
+              className="hover:text-accent font-medium"
+            >
               {d.name}
             </Link>
             <span className="text-faint flex items-center gap-1 font-mono">
@@ -54,7 +55,9 @@ export function DatabasesTable({
                   <Globe className="text-accent size-3" />
                 </span>
               )}
-              {open ? `${d.public.host}:${d.public.port}` : `${d.host}:${d.port}`}
+              {open
+                ? `${d.public.host}:${d.public.port}`
+                : `${d.host}:${d.port}`}
             </span>
           </div>
         );
@@ -123,7 +126,10 @@ export function DatabasesTable({
     {
       header: "Network",
       cell: (d) => (
-        <NetRates rx={d.usage.netInBytesPerSec} tx={d.usage.netOutBytesPerSec} />
+        <NetRates
+          rx={d.usage.netInBytesPerSec}
+          tx={d.usage.netOutBytesPerSec}
+        />
       ),
     },
     {
@@ -162,7 +168,7 @@ export function DatabasesPage() {
   const total = (f: (u: Database["usage"]) => number) =>
     data.reduce((n, d) => n + f(d.usage), 0);
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Databases"]}
         title="Databases"
@@ -189,7 +195,9 @@ export function DatabasesPage() {
             : "Could not load databases"}
         </Alert>
       )}
-      <div className={cn("grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6", gap)}>
+      <div
+        className={cn("grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6", gap)}
+      >
         <StatTile
           label="Databases"
           value={data.length ? `${healthy}/${data.length}` : 0}
@@ -212,7 +220,11 @@ export function DatabasesPage() {
           unit="%"
           hint="100% = one core"
         />
-        <StatTile label="Connections" value={total((u) => u.clients)} hint="open now" />
+        <StatTile
+          label="Connections"
+          value={total((u) => u.clients)}
+          hint="open now"
+        />
         <StatTile
           label="Queries"
           value={fmtOps(total((u) => u.opsPerSec))}
@@ -224,7 +236,7 @@ export function DatabasesPage() {
           hint={`out ${fmtRate(total((u) => u.netOutBytesPerSec))}`}
         />
       </div>
-      <Panel title={`Databases (${data.length})`} flush>
+      <Panel title={`Databases (${data.length})`}>
         <DatabasesTable items={data} loading={isLoading} />
       </Panel>
     </div>

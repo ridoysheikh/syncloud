@@ -16,7 +16,7 @@ import { StatTile } from "@/ui/StatTile";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 import { ago, errText } from "./shared";
 import { confirmAction } from "@/ui/dialogs";
 import { Select } from "@/ui/select";
@@ -59,7 +59,7 @@ export function PgBackupsTab({ d, path }: { d: Database; path: string }) {
   if (!s) return <p className="text-faint text-xs">Loading…</p>;
   if (!s.configured || editing) {
     return (
-      <div className={cn("flex flex-col", gap)}>
+      <div className={cn("flex flex-col", stack)}>
         {s.restoredFrom && <RestoredFrom s={s.restoredFrom} />}
         <BackupSettings
           d={d}
@@ -71,7 +71,7 @@ export function PgBackupsTab({ d, path }: { d: Database; path: string }) {
     );
   }
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       {s.restoredFrom && <RestoredFrom s={s.restoredFrom} />}
       {s.error && <Alert>The archive cannot be read: {s.error}</Alert>}
       {failing && (
@@ -128,7 +128,6 @@ export function PgBackupsTab({ d, path }: { d: Database; path: string }) {
       </div>
       <Panel
         title="Base backups"
-        flush
         actions={
           <>
             <Button variant="ghost" onClick={() => setEditing(true)}>
@@ -149,11 +148,11 @@ export function PgBackupsTab({ d, path }: { d: Database; path: string }) {
         }
       >
         {now.error && (
-          <div className="p-2">
+          <div className="pb-2">
             <Alert>{errText(now.error)}</Alert>
           </div>
         )}
-        <div className="text-faint border-line border-b px-3 py-1.5 font-mono text-xs">
+        <div className="text-faint pb-1.5 pl-1 font-mono text-xs break-all">
           {s.location}
         </div>
         <DataTable
@@ -220,8 +219,8 @@ function RestoredFrom({
   return (
     <Alert tone="info">
       Restored from {s.external && "another server's archive "}
-      <span className="font-mono">{s.sourceName}</span>, base
-      backup <span className="font-mono">{s.backup}</span>, to{" "}
+      <span className="font-mono">{s.sourceName}</span>, base backup{" "}
+      <span className="font-mono">{s.backup}</span>, to{" "}
       {s.targetTime ? fmt(s.targetTime) : "the end of its archive"}.
     </Alert>
   );
@@ -231,7 +230,7 @@ function Runs({ runs, lastOk }: { runs: PgBackupRun[]; lastOk?: PgBackupRun }) {
   const tone = (r: PgBackupRun) =>
     r.state === "ok" ? "ok" : r.state === "running" ? "info" : "bad";
   return (
-    <Panel title="Runs" flush>
+    <Panel title="Runs">
       <DataTable
         rows={runs}
         rowKey={(r) => r.id}
@@ -262,7 +261,7 @@ function Runs({ runs, lastOk }: { runs: PgBackupRun[]; lastOk?: PgBackupRun }) {
         ]}
       />
       {lastOk === undefined && runs.length > 0 && (
-        <p className="text-faint px-3 py-2 text-xs">
+        <p className="text-faint py-2 pl-1 text-xs">
           No run has succeeded yet; the database's logs show WAL-G's output.
         </p>
       )}
@@ -313,7 +312,7 @@ function BackupSettings({
   return (
     <Panel title={current ? "Backup settings" : "Backups are off"}>
       <form
-        className="flex flex-col gap-3 text-xs"
+        className="flex max-w-4xl flex-col gap-3 text-xs"
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate({ ...f, prefix: f.prefix?.trim() || undefined });
@@ -338,9 +337,7 @@ function BackupSettings({
           <Field label="S3 endpoint">
             <Select
               value={f.endpoint}
-              onChange={(v) =>
-                setF({ ...f, endpoint: v, bucket: "" })
-              }
+              onChange={(v) => setF({ ...f, endpoint: v, bucket: "" })}
               className="w-full"
             >
               <option value="">choose…</option>
@@ -379,6 +376,8 @@ function BackupSettings({
               className="font-mono"
             />
           </Field>
+        </div>
+        <div className="border-line grid grid-cols-1 gap-3 border-t pt-3 sm:grid-cols-3">
           <Field label="Base backup every (hours)">
             <Input
               type="number"
@@ -411,7 +410,7 @@ function BackupSettings({
           </Field>
         </div>
         {save.error && <Alert>{errText(save.error)}</Alert>}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="border-line flex flex-wrap items-center gap-2 border-t pt-3">
           <Button
             type="submit"
             variant="primary"

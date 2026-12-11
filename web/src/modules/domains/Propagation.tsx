@@ -37,7 +37,7 @@ export function Propagation({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
-        <span className="text-muted text-xs">
+        <span className="text-muted text-xs font-semibold">
           {title ?? "Seen by resolvers"}
         </span>
         <button
@@ -49,7 +49,7 @@ export function Propagation({
           <RefreshCw className={cn("size-3", isFetching && "animate-spin")} />
         </button>
       </div>
-      <ul className="border-line divide-line divide-y rounded-sm border text-xs">
+      <ul className="border-line divide-line divide-y border-y text-xs">
         {(data?.answers ?? []).map((a) => {
           const have = values.filter((v) => a.values.includes(v)).length;
           const tone = a.error
@@ -62,7 +62,7 @@ export function Propagation({
           return (
             <li
               key={a.kind + a.server}
-              className="flex flex-wrap items-center gap-2 px-2 py-1"
+              className="flex flex-wrap items-center gap-2 py-1"
             >
               <span className="text-faint w-24">
                 {a.kind === "authoritative" ? "zone's own" : "public"}
@@ -90,7 +90,7 @@ export function Propagation({
             </li>
           );
         })}
-        {!data && <li className="text-faint px-2 py-1">Asking…</li>}
+        {!data && <li className="text-faint py-1">Asking…</li>}
       </ul>
     </div>
   );

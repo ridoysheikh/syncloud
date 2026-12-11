@@ -13,7 +13,7 @@ import { useAddressOptions, validateSource } from "./addresses";
 import { Alert, Button, Field, IconButton, Input, StatusBadge, Toggle } from "@/ui/controls";
 import { ChoiceCards, Segmented } from "@/ui/choice";
 import { confirmAction } from "@/ui/dialogs";
-import { cn, gap } from "@/ui/cn";
+import { cn, gap, stack } from "@/ui/cn";
 
 /* The locked-down host firewall (Phase 24): SSH access, the block list and
    each node's firewall view. */
@@ -184,72 +184,78 @@ export function SSHAccessPanel() {
   const invalid = portsBad || (restricted && v.sources.length === 0);
   return (
     <Panel title="SSH access">
-      <div className="flex flex-col gap-3 text-xs">
-        <p className="text-muted">
-          SSH is always open on port 22 and on every port <span className="font-mono">sshd</span> listens on, on every node, so you can get in when
-          something goes wrong. Here you decide who may connect and how often.
-        </p>
-        <ChoiceCards
-          label="Who may connect"
-          value={restricted ? "only" : "anywhere"}
-          onChange={(x) => setRestricted(x === "only")}
-          options={[
-            { value: "anywhere", title: "Anyone", description: "With the rate limit below in front.", icon: Globe },
-            { value: "only", title: "Only these addresses", description: "Your office, VPN or bastion. Everyone else is dropped.", icon: ListChecks },
-          ]}
-        />
-        {restricted && (
-          <Field label="Allowed sources">
-            <PickList label="Allowed SSH sources" value={v.sources} onChange={(sources) => setV({ ...v, sources })} options={sshKnown} validate={validateSource} customLabel="IP or CIDR" customPlaceholder="203.0.113.0/24" searchPlaceholder="Search known addresses…" empty="add at least one address" />
-          </Field>
-        )}
-        <div className={cn("grid grid-cols-1 sm:grid-cols-2", gap)}>
-          <div className="flex flex-col gap-2">
-            <Toggle
-              checked={v.rate > 0}
-              onChange={(on) => setV({ ...v, rate: on ? 10 : 0, burst: on ? 5 : 0, autoBan: on && v.autoBan })}
-              label="Rate limit new connections"
-              hint="Per source address; slows down password guessing."
-            />
-            {v.rate > 0 && (
-              <div className="flex flex-wrap items-end gap-1.5">
-                <Field label="Per minute">
-                  <Input type="number" min={1} max={10000} value={v.rate} onChange={(e) => setV({ ...v, rate: Number(e.target.value) })} className="w-24" />
-                </Field>
-                <Field label="Burst">
-                  <Input type="number" min={1} max={10000} value={v.burst} onChange={(e) => setV({ ...v, burst: Number(e.target.value) })} className="w-24" />
-                </Field>
-              </div>
-            )}
-          </div>
-          <div className="flex flex-col gap-2">
-            <Toggle
-              checked={v.autoBan}
-              disabled={v.rate === 0}
-              onChange={(autoBan) => setV({ ...v, autoBan })}
-              label="Auto-ban sources over the limit"
-              hint="Blocked on that node; listed under Blocked, where you can lift it."
-            />
-            {v.autoBan && (
-              <Field label="Ban for (minutes)">
-                <Input type="number" min={1} max={10080} value={v.banMinutes} onChange={(e) => setV({ ...v, banMinutes: Number(e.target.value) })} className="w-24" />
-              </Field>
-            )}
-          </div>
+      <div className="divide-line flex max-w-4xl flex-col divide-y text-xs [&>*]:py-4 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
+        <div className="flex flex-col gap-3">
+          <p className="text-muted">
+            SSH is always open on port 22 and on every port <span className="font-mono">sshd</span> listens on, on every node, so you can get in when
+            something goes wrong. Here you decide who may connect and how often.
+          </p>
+          <ChoiceCards
+            label="Who may connect"
+            value={restricted ? "only" : "anywhere"}
+            onChange={(x) => setRestricted(x === "only")}
+            options={[
+              { value: "anywhere", title: "Anyone", description: "With the rate limit below in front.", icon: Globe },
+              { value: "only", title: "Only these addresses", description: "Your office, VPN or bastion. Everyone else is dropped.", icon: ListChecks },
+            ]}
+          />
+          {restricted && (
+            <Field label="Allowed sources">
+              <PickList label="Allowed SSH sources" value={v.sources} onChange={(sources) => setV({ ...v, sources })} options={sshKnown} validate={validateSource} customLabel="IP or CIDR" customPlaceholder="203.0.113.0/24" searchPlaceholder="Search known addresses…" empty="add at least one address" />
+            </Field>
+          )}
         </div>
-        <Field label="Never rate limited" hint="Cluster nodes always are exempt.">
-          <PickList label="Exempt sources" value={v.exempt} onChange={(exempt) => setV({ ...v, exempt })} options={sshKnown} validate={validateSource} customLabel="IP or CIDR" customPlaceholder="203.0.113.0/24" searchPlaceholder="Search known addresses…" />
-        </Field>
-        <Field label="Extra SSH ports" hint="Besides 22 and the ports sshd is seen listening on.">
-          <Input value={ports} onChange={(e) => setPorts(e.target.value)} placeholder="2222" className="w-48 font-mono" />
-        </Field>
-        {portsBad && <Alert tone="warn">Ports must be numbers from 1 to 65535.</Alert>}
-        {save.error && <Alert>{errText(save.error)}</Alert>}
-        <div className="flex items-center gap-2">
-          <Button variant="primary" disabled={!dirty || invalid || save.isPending} onClick={() => save.mutate(next)}>
-            Save
-          </Button>
-          {save.isSuccess && !dirty && <span className="text-ok">Saved. Every node's firewall is updating.</span>}
+        <div className="flex flex-col gap-3">
+          <div className={cn("grid grid-cols-1 sm:grid-cols-2", gap)}>
+            <div className="flex flex-col gap-2">
+              <Toggle
+                checked={v.rate > 0}
+                onChange={(on) => setV({ ...v, rate: on ? 10 : 0, burst: on ? 5 : 0, autoBan: on && v.autoBan })}
+                label="Rate limit new connections"
+                hint="Per source address; slows down password guessing."
+              />
+              {v.rate > 0 && (
+                <div className="flex flex-wrap items-end gap-1.5">
+                  <Field label="Per minute">
+                    <Input type="number" min={1} max={10000} value={v.rate} onChange={(e) => setV({ ...v, rate: Number(e.target.value) })} className="w-24" />
+                  </Field>
+                  <Field label="Burst">
+                    <Input type="number" min={1} max={10000} value={v.burst} onChange={(e) => setV({ ...v, burst: Number(e.target.value) })} className="w-24" />
+                  </Field>
+                </div>
+              )}
+            </div>
+            <div className="flex flex-col gap-2">
+              <Toggle
+                checked={v.autoBan}
+                disabled={v.rate === 0}
+                onChange={(autoBan) => setV({ ...v, autoBan })}
+                label="Auto-ban sources over the limit"
+                hint="Blocked on that node; listed under Blocked, where you can lift it."
+              />
+              {v.autoBan && (
+                <Field label="Ban for (minutes)">
+                  <Input type="number" min={1} max={10080} value={v.banMinutes} onChange={(e) => setV({ ...v, banMinutes: Number(e.target.value) })} className="w-24" />
+                </Field>
+              )}
+            </div>
+          </div>
+          <Field label="Never rate limited" hint="Cluster nodes always are exempt.">
+            <PickList label="Exempt sources" value={v.exempt} onChange={(exempt) => setV({ ...v, exempt })} options={sshKnown} validate={validateSource} customLabel="IP or CIDR" customPlaceholder="203.0.113.0/24" searchPlaceholder="Search known addresses…" />
+          </Field>
+        </div>
+        <div className="flex flex-col gap-3">
+          <Field label="Extra SSH ports" hint="Besides 22 and the ports sshd is seen listening on.">
+            <Input value={ports} onChange={(e) => setPorts(e.target.value)} placeholder="2222" className="w-48 font-mono" />
+          </Field>
+          {portsBad && <Alert tone="warn">Ports must be numbers from 1 to 65535.</Alert>}
+          {save.error && <Alert>{errText(save.error)}</Alert>}
+          <div className="flex items-center gap-2">
+            <Button variant="primary" disabled={!dirty || invalid || save.isPending} onClick={() => save.mutate(next)}>
+              Save
+            </Button>
+            {save.isSuccess && !dirty && <span className="text-ok">Saved. Every node's firewall is updating.</span>}
+          </div>
         </div>
       </div>
     </Panel>
@@ -275,7 +281,6 @@ export function BlocksPanel({ node, title = "Blocked" }: { node?: string; title?
   return (
     <Panel
       title={title}
-      flush
       actions={
         <Button onClick={() => block("", node)}>
           <Ban className="size-3.5" /> Block an address
@@ -284,7 +289,7 @@ export function BlocksPanel({ node, title = "Blocked" }: { node?: string; title?
     >
       {dialog}
       {del.error && (
-        <div className="p-2">
+        <div className="mb-1.5">
           <Alert>{errText(del.error)}</Alert>
         </div>
       )}
@@ -397,7 +402,7 @@ export function NodeFirewallTab({ nodeId }: { nodeId: string }) {
   const exposed = f.listeners.filter((l) => l.verdict === "open");
   const guarded = f.guards.reduce((n, g) => n + g.dropped, 0);
   return (
-    <div className={cn("flex flex-col", gap)}>
+    <div className={cn("flex flex-col", stack)}>
       {dialog}
       <div className={cn("grid grid-cols-2 lg:grid-cols-4", gap)}>
         <StatTile label="Firewall" value={state} hint={st && st.driftCorrections > 0 ? `${st.driftCorrections} outside changes undone` : "default deny"} />
@@ -405,7 +410,7 @@ export function NodeFirewallTab({ nodeId }: { nodeId: string }) {
         <StatTile label="Rate limited" value={guarded.toLocaleString()} unit="packets" hint="over a per-source limit" />
         <StatTile label="Blocked sources" value={f.blocked.toLocaleString()} unit="packets" hint="dropped before anything else" />
       </div>
-      <Panel title="Open ports" flush>
+      <Panel title="Open ports">
         <DataTable
           rows={f.rules}
           rowKey={(r) => `${r.id}-${r.protocol}-${r.ports}-${r.sources.join(",")}`}
@@ -421,7 +426,7 @@ export function NodeFirewallTab({ nodeId }: { nodeId: string }) {
             { header: "Packets", cell: (r) => <span className="font-mono">{r.packets.toLocaleString()}</span> },
           ]}
         />
-        <p className="text-muted border-line border-t p-2 text-xs">
+        <p className="text-muted border-line border-t pt-1.5 text-xs">
           Everything else is dropped, including ports opened by other tools (ufw, Docker's <span className="font-mono">-p</span>): changes made outside
           SynCloud are undone.
           {f.sshPorts && f.sshPorts.length > 0 && <> SSH is on {f.sshPorts.join(", ")}.</>}
@@ -429,11 +434,10 @@ export function NodeFirewallTab({ nodeId }: { nodeId: string }) {
       </Panel>
       <Panel
         title="Listening"
-        flush
         actions={f.listenersAt && <span className="text-faint text-xs">checked {since(f.listenersAt)}</span>}
       >
         {exposed.length > 0 && (
-          <div className="p-2">
+          <div className="mb-1.5">
             <Alert tone="warn">
               Reachable by anyone: {exposed.map((l) => `${l.protocol}/${l.port}${l.process ? ` (${l.process})` : ""}`).join(", ")}.
             </Alert>
@@ -455,7 +459,7 @@ export function NodeFirewallTab({ nodeId }: { nodeId: string }) {
           ]}
         />
       </Panel>
-      <Panel title="Unauthorized attempts" flush>
+      <Panel title="Unauthorized attempts">
         <DataTable
           rows={f.drops}
           rowKey={(d) => `${d.at}-${d.src}-${d.port}-${d.direction}`}
