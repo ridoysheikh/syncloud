@@ -2,6 +2,24 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org): from 1.0, breaking changes come only in a new major version. Releases before 1.0 could break things in a minor version, and each entry says how to upgrade.
 
+## [1.4.0] - 2026-12-11
+
+### Upgrading
+
+- Only the dashboard changes, so upgrading the controller is enough. The agents have no changes.
+
+### Changed
+
+- **No more cards inside cards.** A page's sections are still cards, and what sits inside one is grouped by headings, dividers and spacing.
+- **Project Settings and a service's Spec** are each one card of titled groups, and so are the other long forms.
+- **Ports** are easier to tell apart: each has its own heading, with its settings under **The port**, **How it is reached** and **Its web address**. The health check is a group of its own.
+- **Three levels of text contrast** (WCAG), so values and headings stand out from labels, and labels from hints. Field borders and the keyboard focus outline are easier to see.
+- Form columns and choice cards now fit the room they have, not the width of the screen.
+
+### Fixed
+
+- On Overview, the Nodes card could touch the card above it.
+
 ## [1.3.1] - 2026-12-11
 
 ### Upgrading
