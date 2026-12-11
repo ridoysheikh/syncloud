@@ -23,6 +23,14 @@ type resourceUsage struct {
 	Errors5xx   float64 `json:"errors5xx"` // per second
 	P95Ms       float64 `json:"p95Ms"`
 	BytesOut    float64 `json:"bytesOut"` // per second
+	// What its containers transfer, per second.
+	NetIn     float64 `json:"netInBytesPerSec"`
+	NetOut    float64 `json:"netOutBytesPerSec"`
+	DiskRead  float64 `json:"diskReadBytesPerSec"`
+	DiskWrite float64 `json:"diskWriteBytesPerSec"`
+	// Databases: connections open now and queries (operations) per second.
+	Connections int64   `json:"connections"`
+	Queries     float64 `json:"queriesPerSec"`
 }
 
 // handleProjectUsage lists current usage per service and database, which
@@ -65,6 +73,10 @@ func (s *Server) handleProjectUsage(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		u := &resourceUsage{Kind: "database", ID: d.ID, Project: d.Project, Environment: d.Environment, Name: d.Name}
+		if s.databases != nil {
+			v := s.databases.View(ctx, d).Usage
+			u.Connections, u.Queries = v.Clients, v.OpsPerSec
+		}
 		members, err := s.store.DatabaseMembers(ctx, d.ID)
 		if err != nil {
 			s.internalError(w, "list database members", err)
@@ -82,6 +94,9 @@ func (s *Server) handleProjectUsage(w http.ResponseWriter, r *http.Request) {
 		if u := byID[m.GetServiceId()]; u != nil {
 			u.CPU += m.GetCpuPercent() / 100
 			u.MemoryBytes += m.GetMemoryBytes()
+			r := s.metrics.Rates(m.GetTaskId())
+			u.NetIn, u.NetOut = u.NetIn+r.NetIn, u.NetOut+r.NetOut
+			u.DiskRead, u.DiskWrite = u.DiskRead+r.DiskRead, u.DiskWrite+r.DiskWrite
 		}
 	}
 	traffic := false

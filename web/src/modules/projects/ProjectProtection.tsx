@@ -4,7 +4,6 @@ import { Link } from "@tanstack/react-router";
 import { Cable, Database, Fingerprint, Network, Plus, Shield, ShieldOff, Waypoints } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { Panel } from "@/ui/Panel";
-import { DataTable } from "@/ui/DataTable";
 import { StatTile } from "@/ui/StatTile";
 import { PickList } from "@/ui/PickList";
 import { useAddressOptions, validateSource } from "@/modules/network/addresses";
@@ -14,6 +13,8 @@ import { ChoiceCards, Segmented } from "@/ui/choice";
 import { Select } from "@/ui/select";
 import { confirmDialog } from "@/ui/dialogs";
 import { cn, gap } from "@/ui/cn";
+import { servicePath, useServices } from "@/lib/workloads";
+import { ServicePorts } from "@/modules/compute/ports/ServicePorts";
 import { ProjectIngressPanel } from "./ProjectIngress";
 
 /* Project › Load balancer (Phase 25): who serves the project's traffic, and
@@ -352,77 +353,57 @@ export function LoadBalancerTab({ project, environments }: { project: string; en
   return (
     <div className={cn("flex flex-col", gap)}>
       <ProjectIngressPanel project={project} />
-      <PublicPortsPanel project={project} environments={environments} />
+      <ServicesBehind project={project} />
       <ProtectionPanel project={project} environments={environments} />
     </div>
   );
 }
 
-interface PublicAddress {
-  kind: "generated" | "domain" | "public";
-  service: string;
-  environment: string;
-  port: string;
-  protocol: string;
-  address: string;
-  allow?: string[];
-}
-
-/** The project's public TCP/UDP ports on its load balancer (Phase 26). */
-function PublicPortsPanel({ project, environments }: { project: string; environments: string[] }) {
-  const q = useQuery({
-    queryKey: ["project-public-ports", project, environments],
-    queryFn: async () => {
-      const all = await Promise.all(
-        environments.map((env) =>
-          api<{ items: PublicAddress[] }>(
-            "GET",
-            `/projects/${encodeURIComponent(project)}/addresses?environment=${encodeURIComponent(env)}`,
-          ).then((r) => r.items.filter((a) => a.kind === "public")),
-        ),
-      );
-      return all.flat();
-    },
-  });
-  const rows = q.data ?? [];
+/** Every service behind the load balancer with its ports, editable here. */
+function ServicesBehind({ project }: { project: string }) {
+  const services = (useServices().data ?? []).filter((s) => s.project === project);
+  const [open, setOpen] = useState("");
   return (
-    <Panel title="Public ports" flush>
-      <DataTable
-        rows={rows}
-        rowKey={(a) => `${a.environment}/${a.service}/${a.port}`}
-        empty={
-          !q.isLoading && (
-            <p className="text-muted p-3 text-xs">
-              No public TCP/UDP ports. Websites and APIs need none: they share 80 and 443. Give a service its own port
-              on its Networking tab, or create it as Public TCP/UDP.
-            </p>
-          )
-        }
-        columns={[
-          { header: "Address", cell: (a) => <span className="font-mono">{a.address}</span> },
-          { header: "Protocol", cell: (a) => a.protocol.toUpperCase() },
-          {
-            header: "Service",
-            cell: (a) => (
-              <Link
-                to={`/projects/${project}/${a.environment}/services/${a.service}` as string}
-                className="hover:text-accent font-mono"
-              >
-                {a.environment}/{a.service}
-              </Link>
-            ),
-          },
-          { header: "Port", cell: (a) => <span className="font-mono">{a.port}</span> },
-          {
-            header: "Allowed clients",
-            cell: (a) => <span className="text-muted">{a.allow?.length ? a.allow.join(", ") : "anyone"}</span>,
-          },
-        ]}
-      />
-      <p className="text-faint border-line border-t px-2 py-1.5 text-xs md:px-3">
-        A port has one holder per load-balancer node. With its own load balancer, the project can use any free number
-        (25, 1883…) even when another project uses it on the shared one.
-      </p>
+    <Panel title="Services and their ports" flush>
+      {services.length === 0 && <p className="text-muted p-3 text-xs">No services in this project yet.</p>}
+      <div className="divide-line flex flex-col divide-y">
+        {services.map((s) => {
+          const id = `${s.environment}/${s.name}`;
+          const ports = s.spec.ports ?? [];
+          return (
+            <div key={s.id} className="flex flex-col gap-2 p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2 text-xs">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <Link to={`/projects/${project}/${s.environment}/services/${s.name}` as string} className="hover:text-accent font-mono font-medium">
+                    {id}
+                  </Link>
+                  <span className="text-muted">
+                    {ports.length === 0
+                      ? "no ports"
+                      : ports.map((p) => `${p.name ?? p.container} ${(p.protocol ?? "http").toUpperCase()} ${p.container}${p.end ? `-${p.end}` : ""}`).join(" · ")}
+                  </span>
+                  {s.endpoints.map((e) => (
+                    <span key={e} className="font-mono break-all">
+                      {e}
+                    </span>
+                  ))}
+                </div>
+                <Button onClick={() => setOpen(open === id ? "" : id)}>{open === id ? "Close" : "Edit ports"}</Button>
+              </div>
+              {open === id && (
+                <ServicePorts
+                  path={servicePath(s)}
+                  spec={s.spec}
+                  project={project}
+                  env={s.environment}
+                  service={s.name}
+                  dnsName={s.dnsName}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
     </Panel>
   );
 }

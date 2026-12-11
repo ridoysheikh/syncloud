@@ -72,7 +72,7 @@ func (s *Store) MetricNames(ctx context.Context) ([]string, error) {
 	}
 	resp, err := s.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("metrics storage unreachable: %w", err)
+		return nil, unreachable(err)
 	}
 	defer resp.Body.Close()
 	var body struct {

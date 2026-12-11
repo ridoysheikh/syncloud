@@ -89,8 +89,13 @@ type Port struct {
 	Name      string `json:"name"`
 	Container int    `json:"container"`
 	Protocol  string `json:"protocol"` // http (default), tcp, udp
-	// End makes this the range Container–End (host network only).
+	// End makes this the range Container–End (ports on the node's IP only).
 	End int `json:"end,omitempty"`
+	// NodeIP publishes this tcp or udp port on the node's own IP, under the
+	// same number, while the task stays on the private network: clients keep
+	// their real address and no load balancer is in the way. On the host
+	// network every port is already the node's, and this stays unset.
+	NodeIP bool `json:"nodeIP,omitempty"`
 }
 
 // Resources are what a task needs, how placement treats it, and optional
@@ -249,6 +254,9 @@ func (s *Spec) Normalize() error {
 			p.Name = fmt.Sprint(p.Container)
 			if i == 0 && p.Protocol == "http" {
 				p.Name = "http"
+			}
+			if seen[p.Name] { // one number over two protocols, like TURN's 3478
+				p.Name += "-" + p.Protocol
 			}
 		}
 		if p.Protocol != "http" && p.Protocol != "tcp" && p.Protocol != "udp" {

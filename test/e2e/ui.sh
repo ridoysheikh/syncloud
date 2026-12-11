@@ -26,14 +26,17 @@ make -s web >/dev/null
 [ -d "$UI/node_modules" ] || (cd "$UI" && npm ci --silent)
 
 setup_cluster
-# Traefik as the system task runs it, with the entrypoints of the ports the
-# journey uses: 2525 (chosen) and the first automatic ones.
+# Traefik as the system tasks run it: one for HTTP, and the port proxy with
+# the entrypoints of the ports the journey uses (2525 chosen, 20000).
 x "$E2E-ctl" docker load -q -i /opt/sc/traefik.tar >/dev/null
 TOK=$(x "$E2E-ctl" cat /data/traefik.token)
 x "$E2E-ctl" docker run -d --name traefik --network host traefik:v3.7.13 \
   --entrypoints.web.address=:8080 --entrypoints.websecure.address=:8443 \
-  --entrypoints.tcp-2525.address=:2525 --entrypoints.tcp-20000.address=:20000 \
   --providers.http.endpoint=http://127.0.0.1:7070/internal/traefik/config --providers.http.pollInterval=1s \
+  "--providers.http.headers.X-Syncloud-Token=$TOK" >/dev/null
+x "$E2E-ctl" docker run -d --name ports --network host traefik:v3.7.13 \
+  --entrypoints.tcp-2525.address=:2525 --entrypoints.tcp-20000.address=:20000 \
+  "--providers.http.endpoint=http://127.0.0.1:7070/internal/traefik/config?ports=1" --providers.http.pollInterval=1s \
   "--providers.http.headers.X-Syncloud-Token=$TOK" >/dev/null
 wait_mesh
 

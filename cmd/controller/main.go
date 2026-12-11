@@ -441,7 +441,7 @@ func serve(args []string) error {
 				t := ingressMgr.Ports(r.Project)
 				out = append(out, mesh.PublicPort{Port: fmt.Sprint(r.Port), Protocol: r.Protocol, Sources: r.Allow, Kind: "service", Ingress: &t})
 			}
-			// Host-network services are reached on the node that runs them.
+			// Ports on a node's IP are reached on the node that runs the task.
 			for nodeID, ps := range workloads.NodePorts(context.Background()) {
 				n, ok := registry.Get(nodeID)
 				if !ok {
@@ -685,6 +685,7 @@ func serve(args []string) error {
 	dbMgr.Standby = standby
 	dbMgr.Metrics = metricStore
 	dbMgr.Containers = metricStore.Latest
+	dbMgr.Rates = metricStore.Rates
 	dbMgr.BaseDomain = domains.Base
 	dbMgr.PublicPortRange = [2]int{dbLo, dbHi}
 	dbMgr.Ports = portTable
@@ -965,14 +966,14 @@ func serve(args []string) error {
 			scheme, port = "http", devPort(httpPort)
 		}
 		out := workload.ServiceEndpoints(sv, spec, base, scheme, port, routing)
-		if spec.Network == workload.NetworkHost {
+		if opens := spec.NodePorts(); len(opens) > 0 {
 			tasks, _ := st.ServiceTasks(context.Background(), sv.ID, 0)
 			for _, t := range tasks {
 				ip := nodeIP(t.NodeID)
 				if t.State != store.TaskRunning || ip == "" {
 					continue
 				}
-				for _, p := range spec.Ports {
+				for _, p := range opens {
 					out = append(out, p.Protocol+"://"+net.JoinHostPort(ip, p.Range()))
 				}
 			}
@@ -989,8 +990,12 @@ func serve(args []string) error {
 		}
 		for _, r := range routing {
 			for _, p := range spec.Ports {
-				if p.Name == r.PortName && r.PublicPort > 0 && p.Protocol != "http" {
-					out = append(out, p.Protocol+"://"+workload.PublicAddress(ingressMgr.Base(sv.Project, base), r.PublicPort))
+				if p.Name == r.PortName && r.PublicPort > 0 && !p.NodeIP && spec.Network != workload.NetworkHost {
+					u := p.Protocol
+					if p.Protocol == "http" && r.TLS == workload.TLSTerminate {
+						u = "https"
+					}
+					out = append(out, u+"://"+workload.PublicAddress(ingressMgr.Base(sv.Project, base), r.PublicPort))
 				}
 			}
 		}

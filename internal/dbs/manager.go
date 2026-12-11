@@ -20,6 +20,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/auth"
 	"github.com/ridoysheikh/syncloud/internal/events"
 	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
+	"github.com/ridoysheikh/syncloud/internal/metrics"
 	"github.com/ridoysheikh/syncloud/internal/nodes"
 	"github.com/ridoysheikh/syncloud/internal/ports"
 	"github.com/ridoysheikh/syncloud/internal/secgroup"
@@ -117,6 +118,9 @@ type Manager struct {
 	Metrics Recorder
 	// Containers is a task's current container usage (nil = unknown).
 	Containers func(taskID string) (*agentv1.TaskMetrics, bool)
+	// Rates is a task's current network and disk throughput (nil = unknown).
+	Rates func(taskID string) metrics.Rates
+	stats map[string]*statsConn // PostgreSQL statistics, probe loop only
 	// S3 resolves a registered S3 endpoint (by name or ID) for WAL-G.
 	S3 func(ctx context.Context, endpoint string) (S3Access, error)
 
@@ -162,12 +166,13 @@ type Live struct {
 	// Sentinels: the replicas and other sentinels it knows (failover needs
 	// every replica known and a majority of sentinels).
 	KnownReplicas, KnownPeers int
+	PG                        *PGStats `json:"-"` // a PostgreSQL leader's
 }
 
 func New(st *store.Store, gw *agentgw.Gateway, wl *workload.Manager, reg *nodes.Registry, box *secrets.Box, bus *events.Bus, log *slog.Logger) *Manager {
 	return &Manager{st: st, gw: gw, wl: wl, nodes: reg, box: box, bus: bus, log: log, now: time.Now,
 		queue: make(chan string, 256), queued: map[string]bool{}, live: map[string]*Live{}, auto: map[string]*autoState{}, etcdUsers: map[string]bool{},
-		missing: map[string]bool{}, suspect: map[string]time.Time{}, rolling: map[string]bool{}, protectErr: map[string]string{}}
+		missing: map[string]bool{}, stats: map[string]*statsConn{}, suspect: map[string]time.Time{}, rolling: map[string]bool{}, protectErr: map[string]string{}}
 }
 
 // Hooks follow member containers on the agent stream.
@@ -629,6 +634,15 @@ func (m *Manager) probeAll(ctx context.Context) {
 		return
 	}
 	m.reconcileEtcd(ctx)
+	live := map[string]bool{}
+	for _, d := range dbs {
+		live[d.ID] = true
+	}
+	for id := range m.stats {
+		if !live[id] {
+			m.closeStats(id)
+		}
+	}
 	for _, d := range dbs {
 		m.probe(ctx, d)
 		m.reconcile(ctx, d.ID)

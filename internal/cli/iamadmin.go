@@ -1084,6 +1084,10 @@ func (a *app) usageCmd() *cobra.Command {
 					CPU         float64 `json:"cpu"`
 					MemoryBytes uint64  `json:"memoryBytes"`
 					RPS         float64 `json:"rps"`
+					NetIn       float64 `json:"netInBytesPerSec"`
+					NetOut      float64 `json:"netOutBytesPerSec"`
+					Connections int64   `json:"connections"`
+					Queries     float64 `json:"queriesPerSec"`
 				} `json:"items"`
 			}
 			if err := c.Do(ctx(cmd), "GET", "/api/v1/usage/projects", nil, &out); err != nil {
@@ -1092,9 +1096,10 @@ func (a *app) usageCmd() *cobra.Command {
 			rows := [][]string{}
 			for _, u := range out.Items {
 				rows = append(rows, []string{u.Project + "/" + u.Environment + "/" + u.Name, u.Kind, fmt.Sprintf("%d/%d", u.Tasks, u.Desired),
-					fmt.Sprintf("%.2f", u.CPU), fmt.Sprintf("%d", u.MemoryBytes>>20), fmt.Sprintf("%.1f", u.RPS)})
+					fmt.Sprintf("%.2f", u.CPU), fmt.Sprintf("%d", u.MemoryBytes>>20), fmt.Sprintf("%.1f", u.RPS),
+					fmt.Sprintf("%.1f", u.NetIn/1024), fmt.Sprintf("%.1f", u.NetOut/1024), fmt.Sprintf("%d", u.Connections), fmt.Sprintf("%.1f", u.Queries)})
 			}
-			return a.printer().table(out.Items, []string{"SCOPE", "KIND", "TASKS", "CPU", "MEMORY MIB", "REQ/S"}, rows)
+			return a.printer().table(out.Items, []string{"SCOPE", "KIND", "TASKS", "CPU", "MEMORY MIB", "REQ/S", "IN KIB/S", "OUT KIB/S", "DB CONN", "DB QUERIES/S"}, rows)
 		},
 	})
 	return cmd

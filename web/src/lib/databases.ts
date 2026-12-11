@@ -201,11 +201,20 @@ export interface Database {
   usage: {
     usedMemoryBytes: number;
     maxMemoryBytes: number;
+    /** Every member's container together; 100 = one core. */
+    cpuPercent: number;
     keys: number;
+    /** Operations (Valkey) or client queries (PostgreSQL). */
     opsPerSec: number;
+    txPerSec: number;
     clients: number;
+    activeClients: number;
+    maxClients: number;
     hitRate: number;
+    sizeBytes: number;
     uptimeSeconds: number;
+    netInBytesPerSec: number;
+    netOutBytesPerSec: number;
   };
   autoscale: { memoryPercent: number; readCpu: number; blocked?: string };
   createdAt: string;

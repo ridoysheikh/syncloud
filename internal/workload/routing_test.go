@@ -72,7 +72,6 @@ func TestRoutingAndDomains(t *testing.T) {
 		{"http": {Label: str("registry")}},            // reserved
 		{"http": {Label: str("api-production-shop")}}, // another service's address
 		{"http": {Label: str("-x")}},                  // invalid
-		{"http": {Public: &on}},                       // http is not public
 		{"game": {Label: str("x")}},                   // labels are for http
 		{"nope": {Public: &on}},                       // no such port
 	} {

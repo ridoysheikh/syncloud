@@ -38,6 +38,18 @@ api "$DB/pg/execute" -d '{"sql":"CREATE TABLE t (id int); INSERT INTO t VALUES (
 [ "$(q "SELECT count(*) FROM t")" = "[['2']]" ] || fail "rows: $(q "SELECT count(*) FROM t")"
 echo "  ✓ etcd (no discovery DNS, alias e0.etcd.syncloud.internal) and PostgreSQL $(q "SHOW server_version" | cut -c4-7) up; writes work"
 
+echo "== what the database uses is reported"
+URL=$(api "$DB/credentials" | py 'print(d["url"].rsplit("@",1)[0] + "@127.0.0.1:5432/" + d["url"].rsplit("/",1)[1])')
+MEMBER=$(x $E2E-ctl docker ps --format '{{.Names}}' --filter name=-db-notes- | head -1)
+# One connection that stays open, and a query every half second.
+x -d $E2E-ctl docker exec "$MEMBER" psql "$URL" -c 'SELECT pg_sleep(600)'
+x -d $E2E-ctl docker exec "$MEMBER" sh -c "for i in \$(seq 1200); do psql '$URL' -qAt -c 'SELECT count(*) FROM t'; sleep 0.5; done"
+usage() { api "$DB" | py 'u=d["usage"]; print(u)'; }
+used() { api "$DB" | py 'u=d["usage"]; sys.exit(0 if u["usedMemoryBytes"]>0 and u["clients"]>=1 and u["opsPerSec"]>0 and u["maxClients"]>0 and u["sizeBytes"]>0 and u["netOutBytesPerSec"]>0 else 1)'; }
+wait_for "memory, connections, queries, size and network in use" 'used'
+api $P/usage/projects | py 'u=[i for i in d["items"] if i["name"]=="notes"][0]; assert u["connections"]>=1 and u["queriesPerSec"]>0 and u["memoryBytes"]>0, u'
+echo "  ✓ $(usage)"
+
 echo "== a changed etcd spec rolls out to the running member"
 x $E2E-ctl docker tag "$PG_IMAGE" syncloud/pg-test:dev
 x $E2E-ctl pkill -f "syncloud-controller --dev"

@@ -41,8 +41,47 @@ type Store struct {
 }
 
 type latestSample struct {
-	m  *agentv1.TaskMetrics
-	at time.Time
+	m     *agentv1.TaskMetrics
+	at    time.Time
+	rates Rates
+}
+
+// Rates is what a container transfers per second, in bytes, between its two
+// newest samples.
+type Rates struct {
+	NetIn, NetOut, DiskRead, DiskWrite float64
+}
+
+// Rates is a task's current network and disk throughput; zero until it has
+// two samples.
+func (s *Store) Rates(taskID string) Rates {
+	if s == nil {
+		return Rates{}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l, ok := s.latest[taskID]
+	if !ok || time.Since(l.at) > latestFor {
+		return Rates{}
+	}
+	return l.rates
+}
+
+func ratesBetween(prev, cur *agentv1.TaskMetrics) Rates {
+	dt := float64(cur.GetAtUnixMs()-prev.GetAtUnixMs()) / 1000
+	if dt <= 0 {
+		return Rates{}
+	}
+	per := func(a, b uint64) float64 {
+		if b < a { // the container restarted
+			return 0
+		}
+		return float64(b-a) / dt
+	}
+	return Rates{
+		NetIn: per(prev.GetNetRxBytes(), cur.GetNetRxBytes()), NetOut: per(prev.GetNetTxBytes(), cur.GetNetTxBytes()),
+		DiskRead: per(prev.GetBlockReadBytes(), cur.GetBlockReadBytes()), DiskWrite: per(prev.GetBlockWriteBytes(), cur.GetBlockWriteBytes()),
+	}
 }
 
 // latestFor is how long a task's last sample counts as current.
@@ -86,7 +125,11 @@ func (s *Store) keep(ms []*agentv1.TaskMetrics) {
 		s.latest = map[string]latestSample{}
 	}
 	for _, m := range ms {
-		s.latest[m.GetTaskId()] = latestSample{m, now}
+		next := latestSample{m: m, at: now}
+		if l, ok := s.latest[m.GetTaskId()]; ok && now.Sub(l.at) <= latestFor {
+			next.rates = ratesBetween(l.m, m)
+		}
+		s.latest[m.GetTaskId()] = next
 	}
 	for id, l := range s.latest {
 		if now.Sub(l.at) > latestFor {
@@ -213,6 +256,16 @@ func write(b *bytes.Buffer, x sample) {
 	}
 }
 
+// unreachable reports a failed request to the metrics database without its
+// URL, which carries the whole query.
+func unreachable(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		err = ue.Err
+	}
+	return fmt.Errorf("metrics storage unreachable: %w", err)
+}
+
 // Series is one line on a chart.
 type Series struct {
 	Key    string       `json:"key"`    // task ID or service name
@@ -308,7 +361,7 @@ func (s *Store) queryRangeRaw(ctx context.Context, q string, start, end time.Tim
 	}
 	resp, err := s.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("metrics storage unreachable: %w", err)
+		return nil, unreachable(err)
 	}
 	defer resp.Body.Close()
 	var body struct {

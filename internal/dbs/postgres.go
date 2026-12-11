@@ -271,6 +271,13 @@ func (m *Manager) probePostgres(ctx context.Context, d store.Database, st State,
 	leaderSystem := ""
 	var foreign *store.DatabaseMember // a primary of another database system
 	status := map[string]patroniStatus{}
+	// The last statistics, which the new probe's rates start from.
+	previous := map[string]*PGStats{}
+	for _, mb := range members {
+		if l := m.liveOf(mb.ID); l != nil {
+			previous[mb.ID] = l.PG
+		}
+	}
 	for _, mb := range members {
 		if mb.Kind != KindData || mb.IP == "" || mb.State != store.TaskRunning {
 			continue
@@ -356,6 +363,9 @@ func (m *Manager) probePostgres(ctx context.Context, d store.Database, st State,
 		m.publish(ctx, d.ID)
 	}
 	if leader >= 0 && st.Bootstrapped {
+		m.recordPostgres(ctx, d, sec, members, leader, leaderIP, previous)
+	}
+	if leader >= 0 && st.Bootstrapped {
 		spec, _ := parseSpec(d.Spec)
 		spec.ForEngine(d.Engine)
 		if err := m.syncPgConfig(ctx, d, spec, &st, sec, leaderIP); err != nil {
@@ -363,6 +373,38 @@ func (m *Manager) probePostgres(ctx context.Context, d store.Database, st State,
 			return
 		}
 		m.restartPending(d, sec, members, status, leader)
+	}
+}
+
+// recordPostgres reads the leader's statistics into its live state and the
+// metrics history, with each replica's lag.
+func (m *Manager) recordPostgres(ctx context.Context, d store.Database, sec Secrets, members []store.DatabaseMember, leader int, leaderIP string, previous map[string]*PGStats) {
+	var lines strings.Builder
+	for _, mb := range members {
+		l := m.liveOf(mb.ID)
+		if mb.Kind != KindData || l == nil {
+			continue
+		}
+		if mb.Ordinal != leader {
+			if l.Error == "" {
+				fmt.Fprintf(&lines, "syncloud_db_replication_lag_bytes{%s} %d\n", labelsFor(d, mb.ID, members), l.LagBytes)
+			}
+			continue
+		}
+		s, err := m.pgStats(ctx, d, leaderIP, sec, previous[mb.ID])
+		if err != nil {
+			m.log.Debug("database statistics", "database", d.Name, "err", err)
+			continue
+		}
+		cp := *l
+		cp.PG = s
+		m.setLive(mb.ID, &cp)
+		writePGSamples(&lines, d, mb, s)
+	}
+	if m.Metrics != nil && lines.Len() > 0 {
+		if err := m.Metrics.Import(ctx, lines.String()); err != nil {
+			m.log.Debug("database metrics", "err", err)
+		}
 	}
 }
 

@@ -189,3 +189,20 @@ func TestStripDynamicAndCounters(t *testing.T) {
 		t.Errorf("drops = %v", drops)
 	}
 }
+
+// Ports a task publishes on its node's IP are DNATed by Docker to the
+// container: they must pass before the forward seal and security groups.
+func TestRenderPublishedPorts(t *testing.T) {
+	cfg := &agentv1.NetworkConfig{ContainerSubnet: "10.91.2.0/24", MeshCidr: "10.90.0.0/16", ContainerCidr: "10.91.0.0/16", ServiceCidr: "10.92.0.0/16"}
+	out, err := RenderWith(cfg, &agentv1.Firewall{SealForward: true}, nil, &Security{Policy: &agentv1.SecurityPolicy{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	forward := out[strings.Index(out, "chain forward"):]
+	allow := `ip daddr 10.91.0.0/16 iifname != { "sc-wg", "sc-br" } iifname != "br-*" ct status dnat ct original ip daddr != 10.92.0.0/16 accept`
+	allow = strings.NewReplacer("sc-wg", Interface, "sc-br", Bridge).Replace(allow)
+	at, seal, sg := strings.Index(forward, allow), strings.Index(forward, "jump sealed"), strings.Index(forward, "jump sg_in")
+	if at < 0 || at > seal || at > sg {
+		t.Fatalf("published ports are not accepted first (%d, seal %d, sg %d):\n%s", at, seal, sg, forward)
+	}
+}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ApiError } from "@/lib/api";
 import type { Spec } from "@/lib/workloads";
 import { Alert, Button, Toggle, Field, Input } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
@@ -22,7 +23,9 @@ import {
   commandForm,
   commandSpec,
 } from "./CommandOverride";
-import { PortsFields, portsForm, portsProblem, portsSpec } from "./PortsFields";
+import { withPorts } from "./ports/model";
+import { PortList } from "./ports/PortList";
+import { useServicePorts } from "./ports/useServicePorts";
 
 /* The whole task definition as a form: the graphical side of the Spec tab. */
 
@@ -45,15 +48,27 @@ export function SpecForm({
   spec,
   pending,
   onDeploy,
+  path,
+  project,
+  env,
+  service,
+  dnsName,
 }: {
   /** The editable spec (without platform-set fields except sharedEnv). */
   spec: Spec;
   pending: boolean;
-  onDeploy: (s: Spec) => void;
+  /** Resolves once the new definition is saved. */
+  onDeploy: (s: Spec) => Promise<unknown>;
+  path: string;
+  project: string;
+  env: string;
+  service: string;
+  dnsName: string;
 }) {
   const [image, setImage] = useState(spec.image);
   const [command, setCommand] = useState(() => commandForm(spec));
-  const [net, setNet] = useState(() => portsForm(spec));
+  const ports = useServicePorts(path, spec);
+  const [saveError, setSaveError] = useState("");
   const [res, setRes] = useState(() => resourceForm(spec.resources));
   const [vars, setVars] = useState(() => toRows(spec.env));
   const [strategy, setStrategy] = useState(
@@ -68,14 +83,14 @@ export function SpecForm({
   const problem =
     (!image.trim() ? "Choose an image." : "") ||
     commandError(command) ||
-    portsProblem(net) ||
+    ports.problem ||
     resourceError(res) ||
     varsError(vars) ||
     (!(Number(rollout.drain) >= 0 && Number(rollout.drain) <= 300)
       ? "Drain time is 0–300 seconds."
       : "");
 
-  const deploy = () => {
+  const deploy = async () => {
     const {
       entrypoint: _e,
       command: _c,
@@ -90,13 +105,14 @@ export function SpecForm({
       memoryLimit: _ml,
       ...resources
     } = spec.resources;
-    onDeploy({
+    const finish = ports.after();
+    setSaveError("");
+    const next = withPorts({
       ...rest,
       image: image.trim(),
       // The digest belongs to the old image: a new one is resolved again.
       ...(image.trim() === spec.image && imageDigest ? { imageDigest } : {}),
       ...commandSpec(command),
-      ...portsSpec(net),
       resources: { ...resources, ...resourceSpec(res) },
       env: toVars(vars),
       placement: { ...spec.placement, strategy },
@@ -105,7 +121,17 @@ export function SpecForm({
         rollback: rollout.rollback,
         drainSeconds: Number(rollout.drain),
       },
-    });
+    }, ports.form);
+    try {
+      await onDeploy(next);
+    } catch {
+      return; // the editor shows why
+    }
+    try {
+      await finish(); // the addresses of the ports
+    } catch (e) {
+      setSaveError(e instanceof ApiError ? e.message : "The addresses could not be saved");
+    }
   };
 
   return (
@@ -117,7 +143,18 @@ export function SpecForm({
         <CommandFields value={command} onChange={setCommand} />
       </Section>
       <Section title="Network and ports">
-        <PortsFields value={net} onChange={setNet} />
+        {ports.loading ? (
+          <p className="text-faint text-xs">Loading…</p>
+        ) : (
+          <PortList
+            value={ports.form}
+            onChange={ports.setForm}
+            project={project}
+            env={env}
+            service={service}
+            saved={{ path, dnsName, routes: ports.routes }}
+          />
+        )}
       </Section>
       <Section title="Resources per task">
         <ResourceFields value={res} onChange={setRes} />
@@ -169,11 +206,12 @@ export function SpecForm({
         </Field>
       </Section>
       {problem && <Alert tone="warn">{problem}</Alert>}
+      {saveError && <Alert>{saveError}</Alert>}
       <div>
         <Button
           variant="primary"
           disabled={!!problem || pending}
-          onClick={deploy}
+          onClick={() => void deploy()}
         >
           {pending ? "Deploying…" : "Deploy as new revision"}
         </Button>

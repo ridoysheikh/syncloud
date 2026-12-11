@@ -184,6 +184,9 @@ func RenderWith(cfg *agentv1.NetworkConfig, fw *agentv1.Firewall, svcs []*agentv
 	}
 	fmt.Fprintf(&b, `	chain forward {
 		type filter hook forward priority filter - 10; policy accept;
+		# Ports a task publishes on its node's own IP: Docker DNATs them to
+		# the container, from outside only (VIPs are not such a destination).
+		ip daddr %[1]s iifname != { "%[2]s", "%[3]s" } iifname != "br-*" ct status dnat ct original ip daddr != %[6]s accept
 %[9]s		# Container IPs are only reachable from the mesh and the local bridge.
 		ip daddr %[1]s iifname != { "%[2]s", "%[3]s" } ct state new drop
 		# A VIP still addressed here has no running backend: fail fast.

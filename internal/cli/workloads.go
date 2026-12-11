@@ -559,15 +559,11 @@ func (a *app) servicesCmd() *cobra.Command {
 			}
 			spec := client.ServiceSpec{Image: image, Env: map[string]string{}}
 			for _, p := range ports {
-				proto := "http"
-				if num, pr, ok := strings.Cut(p, "/"); ok {
-					p, proto = num, pr
-				}
-				n, err := strconv.Atoi(p)
+				port, err := parseServicePort(p)
 				if err != nil {
-					return fmt.Errorf("--port %q: want a number like 8080 or 5432/tcp", p)
+					return err
 				}
-				spec.Ports = append(spec.Ports, client.ServicePort{Container: n, Protocol: proto})
+				spec.Ports = append(spec.Ports, port)
 			}
 			for _, kv := range envs {
 				k, v, ok := strings.Cut(kv, "=")
@@ -607,7 +603,7 @@ func (a *app) servicesCmd() *cobra.Command {
 	}
 	run.Flags().StringVar(&image, "image", "", "container image")
 	run.Flags().IntVar(&replicas, "replicas", 1, "desired task count")
-	run.Flags().StringArrayVar(&ports, "port", nil, "container port; 8080 (http) or 5432/tcp (repeatable)")
+	run.Flags().StringArrayVar(&ports, "port", nil, "container port: 8080 (http), 5432/tcp, or on the node's IP 3478/udp@node, 49160-49200/udp@node (repeatable)")
 	run.Flags().StringArrayVar(&envs, "env-var", nil, "environment variable KEY=value (repeatable)")
 	run.Flags().Float64Var(&cpu, "cpu", 0, "CPU cores per task, shared unless --reserve-cpu (default 0.1)")
 	run.Flags().IntVar(&mem, "memory", 0, "memory per task in MiB, shared unless --reserve-memory (default 128)")
@@ -630,17 +626,16 @@ func (a *app) servicesCmd() *cobra.Command {
 				defer f.Close()
 				r = f
 			}
-			var doc struct {
-				Name string `json:"name"`
-				client.ServiceSpec
-			}
+			var doc map[string]any
 			if err := json.NewDecoder(r).Decode(&doc); err != nil {
 				return fmt.Errorf("parse service: %w", err)
 			}
-			if doc.Name == "" {
+			name, _ := doc["name"].(string)
+			if name == "" {
 				return errors.New(`the file needs a "name"`)
 			}
-			v, err := c.ApplyService(ctx(cmd), s.project, s.env, doc.Name, doc.ServiceSpec)
+			delete(doc, "name")
+			v, err := c.ApplyService(ctx(cmd), s.project, s.env, name, doc)
 			if err != nil {
 				return err
 			}
@@ -654,14 +649,12 @@ func (a *app) servicesCmd() *cobra.Command {
 	printRouting := func(rs []client.PortRoute) error {
 		rows := make([][]string, 0, len(rs))
 		for _, r := range rs {
-			reach := "-"
-			switch {
-			case r.Protocol == "http" && r.Host != "":
-				reach = r.Host
-			case r.Protocol == "http":
-				reach = "generated address off"
-			case r.Public:
-				reach = r.Address
+			var at []string
+			if r.Protocol == "http" && r.Host != "" {
+				at = append(at, r.Host)
+			}
+			if r.Public {
+				addr := r.Address
 				var notes []string
 				if r.PortMode == "chosen" {
 					notes = append(notes, "chosen")
@@ -676,9 +669,19 @@ func (a *app) servicesCmd() *cobra.Command {
 					notes = append(notes, "from "+strings.Join(r.Allow, ", "))
 				}
 				if len(notes) > 0 {
-					reach += " (" + strings.Join(notes, "; ") + ")"
+					addr += " (" + strings.Join(notes, "; ") + ")"
 				}
-			default:
+				at = append(at, addr)
+			}
+			reach := strings.Join(at, ", ")
+			switch {
+			case r.NodeIP && len(r.Addresses) > 0:
+				reach = strings.Join(r.Addresses, ", ")
+			case r.NodeIP:
+				reach = "node IP (no running task)"
+			case reach == "" && r.Protocol == "http":
+				reach = "generated address off"
+			case reach == "":
 				reach = "private"
 			}
 			rows = append(rows, []string{r.Port, fmt.Sprint(r.Container), r.Protocol, reach})
@@ -690,7 +693,7 @@ func (a *app) servicesCmd() *cobra.Command {
 	var exAllow []string
 	var exPort int
 	expose := &cobra.Command{
-		Use: "expose SERVICE PORT", Short: "Set how a port is reached: --public/--private and --public-port (tcp, udp), --label or --no-generated (http)", Args: cobra.ExactArgs(2),
+		Use: "expose SERVICE PORT", Short: "Set how a port is reached: --public/--private and --public-port (on the load balancer's IP), --label or --no-generated (http URL)", Args: cobra.ExactArgs(2),
 		Example: `  synctl services expose mail smtp --public-port 25 --proxy-protocol on
   synctl services expose mail smtps --public-port 465 --tls terminate --proxy-protocol on
   synctl services expose game play --public            # an automatic port (20000-20999)
@@ -744,12 +747,12 @@ func (a *app) servicesCmd() *cobra.Command {
 			return printRouting(rs)
 		}),
 	}
-	expose.Flags().BoolVar(&exPublic, "public", false, "tcp/udp: open a public port on the project's load balancer")
-	expose.Flags().BoolVar(&exPrivate, "private", false, "tcp/udp: close its public port")
-	expose.Flags().IntVar(&exPort, "public-port", 0, "tcp/udp: the public port to use, e.g. 25 (not reserved or taken on the project's load balancer); 0 for an automatic one")
+	expose.Flags().BoolVar(&exPublic, "public", false, "open a port for it on the project's load balancer (http is forwarded as TCP)")
+	expose.Flags().BoolVar(&exPrivate, "private", false, "close its load balancer port")
+	expose.Flags().IntVar(&exPort, "public-port", 0, "the load balancer port to use, e.g. 25 (not reserved or taken on the project's load balancer); 0 for an automatic one")
 	expose.Flags().StringVar(&exProxy, "proxy-protocol", "", "tcp: on sends the client's address first (PROXY protocol v2; the app must support it), off stops")
 	expose.Flags().StringVar(&exTLS, "tls", "", "tcp: terminate (TLS at the load balancer, plain TCP to the app) or none (raw bytes)")
-	expose.Flags().StringSliceVar(&exAllow, "allow", nil, "tcp/udp: only these client addresses or CIDRs")
+	expose.Flags().StringSliceVar(&exAllow, "allow", nil, "load balancer port: only these client addresses or CIDRs")
 	expose.Flags().StringVar(&exLabel, "label", "", "http: serve LABEL.<base domain> instead of the generated name (empty: the generated name)")
 	expose.Flags().BoolVar(&exNoGenerated, "no-generated", false, "http: stop serving the generated address (custom domains only)")
 	expose.Flags().BoolVar(&exGenerated, "generated", false, "http: serve the generated address again")
@@ -1198,4 +1201,27 @@ func printCheck(a *app, chk client.DomainCheck) {
 		now = strings.Join(chk.Addresses, ", ")
 	}
 	fmt.Fprintf(a.out, "Create this DNS record: %s\n(%s resolves to %s now)\n", orDash(chk.Record), chk.Host, now)
+}
+
+// parseServicePort reads a --port value: NUMBER[-END][/PROTOCOL][@node].
+func parseServicePort(v string) (client.ServicePort, error) {
+	var p client.ServicePort
+	rest, node := strings.CutSuffix(v, "@node")
+	p.NodeIP, p.Protocol = node, "http"
+	if node {
+		p.Protocol = "tcp"
+	}
+	if num, proto, ok := strings.Cut(rest, "/"); ok {
+		rest, p.Protocol = num, proto
+	}
+	first, last, ranged := strings.Cut(rest, "-")
+	n, err := strconv.Atoi(first)
+	if err == nil && ranged {
+		p.End, err = strconv.Atoi(last)
+	}
+	if err != nil {
+		return p, fmt.Errorf("--port %q: want a number like 8080, 5432/tcp, 3478/udp@node or 49160-49200/udp@node", v)
+	}
+	p.Container = n
+	return p, nil
 }

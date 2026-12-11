@@ -23,6 +23,13 @@ synctl metrics query 'sum by (service) (rate(traefik_service_requests_total[5m])
 
 The metrics explorer can read every project's series, so it needs `metrics:ExploreMetrics`. Per-service charts are visible to project members.
 
+## What uses how much
+
+- **Databases** lists each database's memory, CPU, open connections, queries per second, network traffic and data size. A database's **Overview** and **Metrics** tabs show the same, with history.
+- A project's page shows the environment's CPU, memory, requests, network, disk, database connections and queries. **Overview** and **Projects** compare projects, and `synctl usage live` prints it.
+
+For PostgreSQL, connections and queries are the clients' own: SynCloud's connections and statements aren't counted. Network traffic is all members together, replication and backups included.
+
 ## Health and incidents
 
 A service is **healthy** when all its tasks run and pass their health checks. The controller also probes each task over the private network and routes around unreachable ones. When a service turns degraded or down, an **incident** opens under **Health → Incidents**, and closes when the service recovers.

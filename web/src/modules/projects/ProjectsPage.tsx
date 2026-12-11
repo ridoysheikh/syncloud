@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FolderKanban, Plus } from "lucide-react";
@@ -17,6 +17,8 @@ import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
 import { cn, gap, pad } from "@/ui/cn";
 import { TaskDots } from "@/entities/TaskDots";
 import { UsageMatrix } from "@/entities/UsageMatrix";
+import { NetRates, sumFigures, useUsage, type Figures } from "@/entities/usage";
+import { formatBytes } from "./MetricsPanel";
 import { useLazyList } from "@/ui/paging";
 
 const nameRE = /^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/;
@@ -27,6 +29,7 @@ export function ProjectsPage() {
   const { data: services = [] } = useServices();
   const newTo: string = "/projects/new";
   const lazy = useLazyList(projects);
+  const { data: usage } = useUsage();
   return (
     <div className={cn("flex flex-col", gap)}>
       <PageHeader
@@ -61,6 +64,10 @@ export function ProjectsPage() {
                 key={p.id}
                 project={p}
                 services={services.filter((s) => s.project === p.name)}
+                usage={
+                  usage &&
+                  sumFigures(usage.items.filter((u) => u.project === p.name))
+                }
               />
             ))}
           </div>
@@ -75,9 +82,11 @@ export function ProjectsPage() {
 function ProjectCard({
   project: p,
   services,
+  usage,
 }: {
   project: Project;
   services: Service[];
+  usage?: Figures;
 }) {
   const to: string = `/projects/${p.name}`;
   const states = services.map(serviceState);
@@ -139,7 +148,36 @@ function ProjectCard({
           />
         )}
       </div>
+      {usage && (
+        <dl className="border-line grid grid-cols-2 gap-x-3 gap-y-0.5 border-t pt-2 text-xs">
+          <CardFigure label="CPU" value={`${usage.cpu.toFixed(2)} cores`} />
+          <CardFigure label="Memory" value={formatBytes(usage.memoryBytes)} />
+          <CardFigure label="Requests/s" value={usage.rps.toFixed(1)} />
+          <CardFigure label="DB connections" value={usage.connections} />
+          <CardFigure label="DB queries/s" value={usage.queriesPerSec.toFixed(1)} />
+          <div className="col-span-2">
+            <CardFigure
+              label="Network"
+              value={
+                <NetRates
+                  rx={usage.netInBytesPerSec}
+                  tx={usage.netOutBytesPerSec}
+                />
+              }
+            />
+          </div>
+        </dl>
+      )}
     </Link>
+  );
+}
+
+function CardFigure({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex justify-between gap-2">
+      <dt className="text-muted">{label}</dt>
+      <dd className="font-mono tabular-nums">{value}</dd>
+    </div>
   );
 }
 

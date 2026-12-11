@@ -14,6 +14,7 @@ import {
 } from "@/lib/databases";
 import { HistoryChart, type HistorySeries } from "@/charts/HistoryChart";
 import { formatBytes } from "@/modules/projects/MetricsPanel";
+import { fmtRate } from "@/entities/usage";
 import { LogsView } from "@/modules/logs/LogsView";
 import { PageHeader } from "@/ui/PageHeader";
 import { Panel } from "@/ui/Panel";
@@ -273,7 +274,7 @@ function Overview({ d, path }: { d: Database; path: string }) {
   return (
     <>
       <div
-        className={cn("grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6", gap)}
+        className={cn("grid grid-cols-2 sm:grid-cols-4", gap)}
       >
         <StatTile
           label="Memory"
@@ -284,7 +285,11 @@ function Overview({ d, path }: { d: Database; path: string }) {
         />
         <StatTile label="Keys" value={u.keys.toLocaleString()} />
         <StatTile label="Operations" value={fmtOps(u.opsPerSec)} unit="/s" />
-        <StatTile label="Clients" value={u.clients} />
+        <StatTile
+          label="Connections"
+          value={u.clients}
+          hint={u.maxClients ? `of ${u.maxClients}` : undefined}
+        />
         <StatTile
           label="Hit rate"
           value={u.hitRate < 0 ? "—" : u.hitRate.toFixed(1)}
@@ -295,6 +300,17 @@ function Overview({ d, path }: { d: Database; path: string }) {
           label="Replicas"
           value={d.state.replicas}
           hint={`${d.spec.replicas.min}–${d.spec.replicas.max} · up ${formatUptime(u.uptimeSeconds)}`}
+        />
+        <StatTile
+          label="CPU"
+          value={u.cpuPercent.toFixed(1)}
+          unit="%"
+          hint="all members"
+        />
+        <StatTile
+          label="Network in"
+          value={fmtRate(u.netInBytesPerSec)}
+          hint={`out ${fmtRate(u.netOutBytesPerSec)}`}
         />
       </div>
       <Connection d={d} path={path} />
@@ -308,11 +324,34 @@ function PgOverview({ d, path }: { d: Database; path: string }) {
   const data = d.members.filter((m) => m.kind === "data");
   const leader = data.find((m) => m.role === "primary");
   const maxLag = Math.max(0, ...data.map((m) => m.lagBytes));
+  const u = d.usage;
   return (
     <>
       <div
-        className={cn("grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6", gap)}
+        className={cn("grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5", gap)}
       >
+        <StatTile
+          label="Connections"
+          value={u.clients}
+          hint={`${u.activeClients} active · of ${u.maxClients || "—"}`}
+          tone={u.maxClients && u.clients > 0.9 * u.maxClients ? "warn" : undefined}
+        />
+        <StatTile
+          label="Queries"
+          value={fmtOps(u.opsPerSec)}
+          unit="/s"
+          hint={`${fmtOps(u.txPerSec)} transactions/s`}
+        />
+        <StatTile
+          label="Network in"
+          value={fmtRate(u.netInBytesPerSec)}
+          hint={`out ${fmtRate(u.netOutBytesPerSec)}`}
+        />
+        <StatTile
+          label="Data on disk"
+          value={bytes(u.sizeBytes)}
+          hint={u.hitRate < 0 ? "no block reads lately" : `${u.hitRate.toFixed(1)}% from cache`}
+        />
         <StatTile
           label="Leader memory"
           value={leader?.usedMemoryBytes ? bytes(leader.usedMemoryBytes) : "—"}
@@ -870,7 +909,6 @@ interface History {
 }
 
 const fmtPct = (v: number) => `${+v.toFixed(v < 10 ? 1 : 0)}%`;
-const fmtRate = (v: number) => `${formatBytes(v)}/s`;
 
 function Metrics({ path, pg }: { path: string; pg: boolean }) {
   const [range, setRange] = useState<Range>("1h");
@@ -931,6 +969,19 @@ function Metrics({ path, pg }: { path: string; pg: boolean }) {
               formatBytes,
             )}
           {pg && chart("CPU (% of one core)", lines("containerCpu"), fmtPct)}
+          {pg && (
+            <>
+              {chart("Connections", lines("clients"), (v) => `${Math.round(v)}`, {
+                integer: true,
+              })}
+              {chart("Queries per second", lines("ops"), (v) => fmtOps(v))}
+              {chart("Transactions per second", lines("tx"), (v) => fmtOps(v))}
+              {chart("Network", lines("network"), fmtRate)}
+              {chart("Data on disk", lines("size"), formatBytes)}
+              {chart("Read from cache", lines("cacheHit"), fmtPct, { max: 100 })}
+              {chart("Replication lag", lines("lag"), formatBytes)}
+            </>
+          )}
           {!pg && (
             <>
               {chart("Operations per second", lines("ops"), (v) => fmtOps(v))}

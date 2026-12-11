@@ -46,7 +46,16 @@ async function toNetwork(page, name) {
   await next(page).click();
   await page.getByPlaceholder("api").fill(name);
   await next(page).click();
-  await page.getByText("Public TCP/UDP").first().waitFor();
+  await page.getByRole("button", { name: "Add port" }).waitFor();
+}
+
+/** The n-th row of the port list: its "Reached by" choice. */
+const reachedBy = (page, n, how) => page.getByRole("radiogroup", { name: "Reached by" }).nth(n).getByRole("radio", { name: how });
+
+/** Makes the first row a TCP port, which opens on the load balancer's IP. */
+async function asTCP(page) {
+  await page.getByLabel("Type").first().click();
+  await page.getByRole("option", { name: "TCP", exact: true }).click();
 }
 
 /** Deploy step: busybox runs this line. */
@@ -90,9 +99,9 @@ await step(you, "a project is created from the dashboard", async () => {
 
 await step(you, "a web service is created with the wizard: shared resources ask for no amount", async () => {
   await toNetwork(you, "site");
-  // Public HTTP is the first card and the default: a port 8080 row, no public port.
+  // The default row: HTTP on port 8080, reached by URL, no load balancer port.
   await you.getByLabel("Container port").first().fill("8080");
-  await you.getByRole("radio", { name: "HTTP", exact: true }).last().click();
+  await you.getByRole("radio", { name: "HTTP request" }).click();
   await shot(you, "wizard-network-http");
   await next(you).click(); // Resources
   await you.getByText("Resources per task").waitFor();
@@ -121,7 +130,7 @@ if (LAB) {
 
 await step(you, "a public TCP service takes the port its clients expect", async () => {
   await toNetwork(you, "echo");
-  await you.getByText("Public TCP/UDP").first().click();
+  await asTCP(you);
   await you.getByLabel("Container port").first().fill("8081");
   await you.getByRole("radio", { name: "Choose" }).first().click();
   await you.getByLabel("Number").fill(String(TCP_PORT));
@@ -150,9 +159,54 @@ await step(you, "the Networking tab shows the chosen port as a person would read
   await you.goto(`${BASE}/projects/shop/production/services/echo`);
   await you.getByRole("tab", { name: "Networking" }).or(you.getByText("Networking", { exact: true })).first().click();
   await you.getByText(`:${TCP_PORT}`).first().waitFor();
-  await you.getByText("(chosen)").first().waitFor();
+  if (!(await you.getByRole("radio", { name: "Choose" }).first().isChecked())) throw new Error("the chosen port is not shown as chosen");
   await shot(you, "networking");
 });
+
+await step(you, "one service has a web address and a port on the server's own IP", async () => {
+  await toNetwork(you, "turn");
+  await you.getByRole("button", { name: "Add port" }).click();
+  await reachedBy(you, 1, "Server IP").click();
+  await you.getByLabel("Container port").nth(1).fill("3478");
+  await shot(you, "wizard-network-mixed");
+  await next(you).click(); // Resources
+  await next(you).click(); // Variables
+  await next(you).click(); // Deploy
+  await shellCommand(you, "mkdir -p /www && echo hello-from-the-server-ip > /www/index.html && httpd -p 3478 -h /www && exec httpd -f -p 8080 -h /www");
+  await next(you).click(); // Review
+  await you.getByText("tcp://<server IP>:3478").first().waitFor();
+  await you.getByRole("button", { name: /Create and deploy/ }).click();
+  await you.waitForURL(/services\/turn$/);
+});
+
+if (LAB) {
+  const answers = (node, url, host) =>
+    lab(node, "curl", "-s", "-m", "3", ...(host ? ["-H", `Host: ${host}`] : []), url).includes("hello-from-the-server-ip");
+
+  await step(you, "both ports answer: the URL through the load balancer, the other on the server's IP", async () => {
+    await serviceRunning(you, "turn");
+    await you.getByRole("tab", { name: "Networking" }).click();
+    const address = await you.getByText(/^tcp:\/\/[0-9.]+:3478$/).first().innerText();
+    const url = address.replace("tcp://", "http://") + "/";
+    // From both nodes, so that one of them comes from outside the task's node.
+    for (const node of ["ctl", "w1"]) await until(`${url} from ${node}`, () => answers(node, url));
+    await until("the URL", () => answers("ctl", "http://127.0.0.1:8080/", "turn-production-shop.localhost"));
+    await shot(you, "networking-server-ip");
+  });
+
+  await step(you, "the HTTP port also gets a port on the load balancer's IP, from the same list", async () => {
+    await reachedBy(you, 0, "Load balancer IP").click();
+    await you.getByRole("radio", { name: "Choose" }).first().click();
+    await you.getByLabel("Number").fill("20000");
+    await you.getByRole("switch", { name: "Also serve it at a URL" }).click();
+    await you.getByText("Free on the project's load balancer.").first().waitFor();
+    await you.getByRole("button", { name: "Save", exact: true }).click();
+    await until("the IP port", () => answers("ctl", "http://127.0.0.1:20000/"));
+    await until("the URL still", () => answers("ctl", "http://127.0.0.1:8080/", "turn-production-shop.localhost"));
+    await you.getByText("localhost:20000").first().waitFor();
+    await shot(you, "networking-both");
+  });
+}
 
 await step(you, "Network → Ports lists the port with its owner", async () => {
   await you.goto(`${BASE}/network/ports`);
@@ -166,7 +220,7 @@ await step(you, "Network → Ports lists the port with its owner", async () => {
 
 await step(you, "a second service asking for the same port is stopped before it is made", async () => {
   await toNetwork(you, "dup");
-  await you.getByText("Public TCP/UDP").first().click();
+  await asTCP(you);
   await you.getByLabel("Container port").first().fill("9000");
   await you.getByRole("radio", { name: "Choose" }).first().click();
   await you.getByLabel("Number").fill(String(TCP_PORT));
@@ -196,7 +250,7 @@ if (annOk) {
     await signIn(teammate, "ann@example.com", "ann-password-123");
     await teammate.waitForURL((u) => !u.pathname.startsWith("/login"));
     await toNetwork(teammate, "dup");
-    await teammate.getByText("Public TCP/UDP").first().click();
+    await asTCP(teammate);
     await teammate.getByLabel("Container port").first().fill("9000");
     await teammate.getByRole("radio", { name: "Choose" }).first().click();
     await teammate.getByLabel("Number").fill(String(TCP_PORT));

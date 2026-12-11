@@ -328,7 +328,7 @@ export function ServicePage() {
             <RequestsTail filter={{ project, environment: env, service: name }} />
           </div>
         )}
-        {tab === "networking" && <NetworkingTab path={path} spec={svc.spec} endpoints={svc.endpoints} />}
+        {tab === "networking" && <NetworkingTab path={path} spec={svc.spec} project={project} env={env} service={name} dnsName={svc.dnsName} />}
         {tab === "autoscaling" && (
           <AutoscalingPanel
             path={path}
@@ -383,7 +383,7 @@ export function ServicePage() {
             />
           </div>
         )}
-        {tab === "spec" && <SpecEditor path={path} spec={svc.spec} />}
+        {tab === "spec" && <SpecEditor path={path} spec={svc.spec} project={project} env={env} service={name} dnsName={svc.dnsName} />}
       </ErrorBoundary>
     </div>
   );
@@ -543,7 +543,7 @@ function SpecDiff({ from, to }: { from: Spec; to: Spec }) {
   );
 }
 
-function SpecEditor({ path, spec }: { path: string; spec: Spec }) {
+function SpecEditor({ path, spec, ...names }: { path: string; spec: Spec; project: string; env: string; service: string; dnsName: string }) {
   const qc = useQueryClient();
   const json = () => {
     const { sharedEnv: _, s3: _s3, redeployedAt: _r, ...own } = spec as Spec & { s3?: unknown }; // set by the platform, not editable
@@ -593,7 +593,9 @@ function SpecEditor({ path, spec }: { path: string; spec: Spec }) {
             key={JSON.stringify(spec)}
             spec={spec}
             pending={apply.isPending}
-            onDeploy={(s) => apply.mutate(s)}
+            onDeploy={(s) => apply.mutateAsync(s)}
+            path={path}
+            {...names}
           />
         ) : (
           <>

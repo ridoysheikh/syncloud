@@ -38,6 +38,10 @@ type PortRoute struct {
 	// TCP only: PROXY protocol to the app, TLS at the load balancer.
 	ProxyProtocol bool   `json:"proxyProtocol,omitempty"`
 	TLS           string `json:"tls,omitempty"` // "" (raw) | terminate
+	// NodeIP: the port is opened on the nodes running the service, and
+	// Addresses are where its running tasks are reached.
+	NodeIP    bool     `json:"nodeIP,omitempty"`
+	Addresses []string `json:"addresses,omitempty"`
 }
 
 // RoutingInput changes one port's routing; nil fields keep their value.
@@ -133,6 +137,18 @@ func (m *Manager) Routing(ctx context.Context, serviceID, base string) ([]PortRo
 		return nil, err
 	}
 	rs := routingByPort(rows)
+	var nodeIPs []string // of the nodes running the service
+	if len(spec.NodePorts()) > 0 && m.NodeIP != nil {
+		tasks, err := m.st.ServiceTasks(ctx, sv.ID, 0)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range tasks {
+			if ip := m.NodeIP(t.NodeID); t.State == store.TaskRunning && ip != "" && !slices.Contains(nodeIPs, ip) {
+				nodeIPs = append(nodeIPs, ip)
+			}
+		}
+	}
 	out := []PortRoute{}
 	first := true
 	for _, p := range spec.Ports {
@@ -141,15 +157,23 @@ func (m *Manager) Routing(ctx context.Context, serviceID, base string) ([]PortRo
 		if pr.Allow == nil {
 			pr.Allow = []string{}
 		}
-		if p.Protocol == "http" {
-			pr.Generated, pr.Label = r.Generated, r.Label
-			pr.Host = generatedHost(sv, p, first, base, r)
-			first = false
-		} else if r.PublicPort > 0 {
-			pr.Public, pr.PublicPort, pr.Address = true, r.PublicPort, PublicAddress(projectBase(sv.Project, base), r.PublicPort)
-			pr.PortMode, pr.ProxyProtocol, pr.TLS = r.PortMode, r.ProxyProtocol, r.TLS
-			if pr.PortMode == "" {
-				pr.PortMode = store.PortAuto
+		if p.NodeIP || spec.Network == NetworkHost {
+			pr.NodeIP, pr.Allow = true, []string{}
+			for _, ip := range nodeIPs {
+				pr.Addresses = append(pr.Addresses, p.Protocol+"://"+net.JoinHostPort(ip, p.Range()))
+			}
+		} else {
+			if p.Protocol == "http" {
+				pr.Generated, pr.Label = r.Generated, r.Label
+				pr.Host = generatedHost(sv, p, first, base, r)
+				first = false
+			}
+			if r.PublicPort > 0 {
+				pr.Public, pr.PublicPort, pr.Address = true, r.PublicPort, PublicAddress(projectBase(sv.Project, base), r.PublicPort)
+				pr.PortMode, pr.ProxyProtocol, pr.TLS = r.PortMode, r.ProxyProtocol, r.TLS
+				if pr.PortMode == "" {
+					pr.PortMode = store.PortAuto
+				}
 			}
 		}
 		out = append(out, pr)
@@ -184,8 +208,12 @@ func (m *Manager) SetRouting(ctx context.Context, serviceID string, in map[strin
 		return nil, ErrInvalid{errors.New("a host-network service is reached on its nodes' IPs; it has no load balancer ports")}
 	}
 	for name := range in {
-		if _, ok := byName[name]; !ok {
+		p, ok := byName[name]
+		if !ok {
 			return nil, ErrInvalid{fmt.Errorf("the service has no port %q", name)}
+		}
+		if p.NodeIP {
+			return nil, ErrInvalid{fmt.Errorf("port %s is on the node's IP: it has no load balancer port or address", name)}
 		}
 	}
 	led := m.ledger()
@@ -209,9 +237,9 @@ func (m *Manager) SetRouting(ctx context.Context, serviceID string, in map[strin
 	// share one.
 	mine := map[string]map[int]string{"tcp": {}, "udp": {}}
 	for _, p := range spec.Ports {
-		if r := portRouting(rs, p.Name); p.Protocol != "http" && r.PublicPort > 0 {
+		if r := portRouting(rs, p.Name); !p.NodeIP && r.PublicPort > 0 {
 			if _, asked := in[p.Name]; !asked {
-				mine[p.Protocol][r.PublicPort] = p.Name
+				mine[transport(p.Protocol)][r.PublicPort] = p.Name
 			}
 		}
 	}
@@ -220,13 +248,8 @@ func (m *Manager) SetRouting(ctx context.Context, serviceID string, in map[strin
 		r.ServiceID = sv.ID
 		x, ok := in[p.Name]
 		if ok {
+			// Its URL: the generated address and its label.
 			if p.Protocol == "http" {
-				if (x.Public != nil && *x.Public) || x.PublicPort != nil {
-					return nil, ErrInvalid{fmt.Errorf("port %s is HTTP: it is reached through its addresses and domains; only tcp and udp ports get a public port", p.Name)}
-				}
-				if (x.ProxyProtocol != nil && *x.ProxyProtocol) || (x.TLS != nil && *x.TLS != "" && *x.TLS != "none") {
-					return nil, ErrInvalid{fmt.Errorf("port %s is HTTP: PROXY protocol and TLS are for tcp ports", p.Name)}
-				}
 				if x.Generated != nil {
 					r.Generated = *x.Generated
 				}
@@ -239,119 +262,120 @@ func (m *Manager) SetRouting(ctx context.Context, serviceID string, in map[strin
 					}
 					r.Label = label
 				}
-			} else {
-				if x.Generated != nil || (x.Label != nil && *x.Label != "") {
-					return nil, ErrInvalid{fmt.Errorf("port %s is %s: addresses and labels are for http ports", p.Name, p.Protocol)}
+			} else if x.Generated != nil || (x.Label != nil && *x.Label != "") {
+				return nil, ErrInvalid{fmt.Errorf("port %s is %s: addresses and labels are for http ports", p.Name, p.Protocol)}
+			}
+			// Its port on the load balancer's IP: an http port is forwarded
+			// there as plain TCP.
+			proto := transport(p.Protocol)
+			oldPort := r.PublicPort
+			public := r.PublicPort > 0
+			if x.Public != nil {
+				public = *x.Public
+			}
+			if x.PublicPort != nil {
+				if x.Public != nil && !*x.Public && *x.PublicPort > 0 {
+					return nil, ErrInvalid{fmt.Errorf("port %s: a public port was given but public is false", p.Name)}
 				}
-				oldPort := r.PublicPort
-				public := r.PublicPort > 0
-				if x.Public != nil {
-					public = *x.Public
+				if *x.PublicPort > 0 || x.Public == nil {
+					public = true
 				}
-				if x.PublicPort != nil {
-					if x.Public != nil && !*x.Public && *x.PublicPort > 0 {
-						return nil, ErrInvalid{fmt.Errorf("port %s: a public port was given but public is false", p.Name)}
-					}
-					if *x.PublicPort > 0 || x.Public == nil {
-						public = true
-					}
+			}
+			switch {
+			case !public:
+				r.PublicPort, r.PortMode, r.Allow, r.ProxyProtocol, r.TLS = 0, "", nil, false, ""
+			case x.PublicPort != nil && *x.PublicPort > 0 && *x.PublicPort != r.PublicPort:
+				want := *x.PublicPort
+				if want > 65535 {
+					return nil, ErrInvalid{fmt.Errorf("port %s: %d is not a port (1–65535)", p.Name, want)}
 				}
-				switch {
-				case !public:
-					r.PublicPort, r.PortMode, r.Allow, r.ProxyProtocol, r.TLS = 0, "", nil, false, ""
-				case x.PublicPort != nil && *x.PublicPort > 0 && *x.PublicPort != r.PublicPort:
-					want := *x.PublicPort
-					if want > 65535 {
-						return nil, ErrInvalid{fmt.Errorf("port %s: %d is not a port (1–65535)", p.Name, want)}
-					}
-					if other, ok := mine[p.Protocol][want]; ok {
-						return nil, ErrInvalid{fmt.Errorf("%s %d is already this service's port %s", p.Protocol, want, other)}
-					}
-					states, err := led.Check(ctx, owner, p.Protocol, want, false)
-					if err != nil {
-						return nil, err
-					}
-					if err := ports.Free(states, p.Protocol, want, m.describeOwner(ctx, sv)); err != nil {
-						return nil, ErrInvalid{err}
-					}
-					r.PublicPort, r.PortMode = want, store.PortChosen
-				case x.PublicPort != nil && *x.PublicPort > 0:
-					// The number it already has: nothing to claim.
-				case r.PublicPort == 0 || (x.PublicPort != nil && *x.PublicPort == 0 && r.PortMode == store.PortChosen):
-					// Automatic ports stay unique across the cluster, as they
-					// always were: only a chosen number may repeat on another
-					// load balancer.
-					skip := map[int]bool{}
-					for _, set := range mine {
-						for n := range set {
-							skip[n] = true
-						}
-					}
-					for n := range clusterPorts {
+				if other, ok := mine[proto][want]; ok {
+					return nil, ErrInvalid{fmt.Errorf("%s %d is already this service's port %s", proto, want, other)}
+				}
+				states, err := led.Check(ctx, owner, proto, want, false)
+				if err != nil {
+					return nil, err
+				}
+				if err := ports.Free(states, proto, want, m.describeOwner(ctx, sv)); err != nil {
+					return nil, ErrInvalid{err}
+				}
+				r.PublicPort, r.PortMode = want, store.PortChosen
+			case x.PublicPort != nil && *x.PublicPort > 0:
+				// The number it already has: nothing to claim.
+			case r.PublicPort == 0 || (x.PublicPort != nil && *x.PublicPort == 0 && r.PortMode == store.PortChosen):
+				// Automatic ports stay unique across the cluster, as they
+				// always were: only a chosen number may repeat on another
+				// load balancer.
+				skip := map[int]bool{}
+				for _, set := range mine {
+					for n := range set {
 						skip[n] = true
 					}
-					port, err := led.Pick(ctx, owner, p.Protocol, lo, hi, skip)
-					if err != nil {
-						return nil, err
-					}
-					if port == 0 {
-						return nil, ErrInvalid{fmt.Errorf("no free public port in %d–%d", lo, hi)}
-					}
-					r.PublicPort, r.PortMode = port, store.PortAuto
 				}
-				if r.PublicPort > 0 && r.PortMode == "" {
-					r.PortMode = store.PortAuto
+				for n := range clusterPorts {
+					skip[n] = true
 				}
-				if r.PublicPort != oldPort {
-					changedPublic = true
+				port, err := led.Pick(ctx, owner, proto, lo, hi, skip)
+				if err != nil {
+					return nil, err
 				}
-				if x.Allow != nil {
-					allow, err := cidrs(x.Allow)
-					if err != nil {
-						return nil, err
-					}
-					if !slices.Equal(allow, r.Allow) && r.PublicPort > 0 {
-						changedPublic = true // the firewall's sources change
-					}
-					r.Allow = allow
+				if port == 0 {
+					return nil, ErrInvalid{fmt.Errorf("no free public port in %d–%d", lo, hi)}
 				}
-				if x.ProxyProtocol != nil {
-					if *x.ProxyProtocol && p.Protocol != "tcp" {
-						return nil, ErrInvalid{fmt.Errorf("port %s is %s: PROXY protocol is for tcp ports", p.Name, p.Protocol)}
-					}
-					if *x.ProxyProtocol && r.PublicPort == 0 {
-						return nil, ErrInvalid{fmt.Errorf("port %s: PROXY protocol needs a public port", p.Name)}
-					}
-					r.ProxyProtocol = *x.ProxyProtocol
+				r.PublicPort, r.PortMode = port, store.PortAuto
+			}
+			if r.PublicPort > 0 && r.PortMode == "" {
+				r.PortMode = store.PortAuto
+			}
+			if r.PublicPort != oldPort {
+				changedPublic = true
+			}
+			if x.Allow != nil {
+				allow, err := cidrs(x.Allow)
+				if err != nil {
+					return nil, err
 				}
-				if x.TLS != nil {
-					mode := strings.TrimSpace(*x.TLS)
-					switch mode {
-					case "", "none":
-						mode = ""
-					case TLSTerminate:
-						if p.Protocol != "tcp" {
-							return nil, ErrInvalid{fmt.Errorf("port %s is %s: TLS at the load balancer is for tcp ports", p.Name, p.Protocol)}
-						}
-						if base == "" && r.TLS != TLSTerminate {
-							// Without one there is no certificate, and Traefik
-							// would leave the port out.
-							return nil, ErrInvalid{fmt.Errorf("port %s: TLS at the load balancer needs the platform's base domain (Settings → Domain) for its certificate", p.Name)}
-						}
-					default:
-						return nil, ErrInvalid{fmt.Errorf("tls %q: want none or terminate", mode)}
-					}
-					if mode != "" && r.PublicPort == 0 {
-						return nil, ErrInvalid{fmt.Errorf("port %s: TLS at the load balancer needs a public port", p.Name)}
-					}
-					if mode != r.TLS {
-						changedPublic = true // certificates for the address
-					}
-					r.TLS = mode
+				if !slices.Equal(allow, r.Allow) && r.PublicPort > 0 {
+					changedPublic = true // the firewall's sources change
 				}
-				if r.PublicPort > 0 {
-					mine[p.Protocol][r.PublicPort] = p.Name
+				r.Allow = allow
+			}
+			if x.ProxyProtocol != nil {
+				if *x.ProxyProtocol && proto != "tcp" {
+					return nil, ErrInvalid{fmt.Errorf("port %s is %s: PROXY protocol is for tcp ports", p.Name, p.Protocol)}
 				}
+				if *x.ProxyProtocol && r.PublicPort == 0 {
+					return nil, ErrInvalid{fmt.Errorf("port %s: PROXY protocol needs a public port", p.Name)}
+				}
+				r.ProxyProtocol = *x.ProxyProtocol
+			}
+			if x.TLS != nil {
+				mode := strings.TrimSpace(*x.TLS)
+				switch mode {
+				case "", "none":
+					mode = ""
+				case TLSTerminate:
+					if proto != "tcp" {
+						return nil, ErrInvalid{fmt.Errorf("port %s is %s: TLS at the load balancer is for tcp ports", p.Name, p.Protocol)}
+					}
+					if base == "" && r.TLS != TLSTerminate {
+						// Without one there is no certificate, and Traefik
+						// would leave the port out.
+						return nil, ErrInvalid{fmt.Errorf("port %s: TLS at the load balancer needs the platform's base domain (Settings → Domain) for its certificate", p.Name)}
+					}
+				default:
+					return nil, ErrInvalid{fmt.Errorf("tls %q: want none or terminate", mode)}
+				}
+				if mode != "" && r.PublicPort == 0 {
+					return nil, ErrInvalid{fmt.Errorf("port %s: TLS at the load balancer needs a public port", p.Name)}
+				}
+				if mode != r.TLS {
+					changedPublic = true // certificates for the address
+				}
+				r.TLS = mode
+			}
+			if r.PublicPort > 0 {
+				mine[proto][r.PublicPort] = p.Name
 			}
 		}
 		if r.Generated && r.Label == "" && r.PublicPort == 0 && len(r.Allow) == 0 {
@@ -361,8 +385,8 @@ func (m *Manager) SetRouting(ctx context.Context, serviceID string, in map[strin
 	}
 	var wants []ports.Want
 	for _, r := range next {
-		if p, ok := byName[r.PortName]; ok && r.PublicPort > 0 && p.Protocol != "http" {
-			wants = append(wants, ports.Want{PortName: r.PortName, Protocol: p.Protocol, Port: r.PublicPort, Mode: r.PortMode})
+		if p, ok := byName[r.PortName]; ok && r.PublicPort > 0 && !p.NodeIP {
+			wants = append(wants, ports.Want{PortName: r.PortName, Protocol: transport(p.Protocol), Port: r.PublicPort, Mode: r.PortMode})
 		}
 	}
 	switch err := m.st.SetRouting(ctx, sv.ID, next, led.Claims(owner, wants)); {
@@ -381,6 +405,47 @@ func (m *Manager) SetRouting(ctx context.Context, serviceID string, in map[strin
 		m.OnPublicPorts()
 	}
 	return m.Routing(ctx, sv.ID, base)
+}
+
+// transport is what carries a port's protocol: http travels over TCP.
+func transport(protocol string) string {
+	if protocol == "udp" {
+		return "udp"
+	}
+	return "tcp"
+}
+
+// loadBalanced are the ports that can have a public port: tcp and udp ports
+// that are not opened on the node.
+func loadBalanced(s Spec) map[string]string {
+	out := map[string]string{}
+	for _, p := range s.Ports {
+		if !p.NodeIP && s.Network != NetworkHost {
+			out[p.Name] = transport(p.Protocol)
+		}
+	}
+	return out
+}
+
+// releaseMoved lets go of public ports whose service port left the load
+// balancer in a new revision (removed, or moved to the node's IP), so the
+// numbers are free again and the entrypoints and firewalls follow.
+func (m *Manager) releaseMoved(ctx context.Context, serviceID string, old, next Spec) {
+	rows, err := m.st.ListRouting(ctx, serviceID)
+	if err != nil {
+		m.log.Error("public ports", "service", serviceID, "err", err)
+		return
+	}
+	was, is := loadBalanced(old), loadBalanced(next)
+	if !slices.ContainsFunc(rows, func(r store.PortRouting) bool { return r.PublicPort > 0 && was[r.PortName] != is[r.PortName] }) {
+		return
+	}
+	if err := m.ledger().Sync(ctx); err != nil {
+		m.log.Error("public ports", "err", err)
+	}
+	if m.OnPublicPorts != nil {
+		m.OnPublicPorts()
+	}
 }
 
 // ledger is the port table (one of its own when none was set).
@@ -436,13 +501,13 @@ func (m *Manager) PortWants(ctx context.Context) map[ports.Owner][]ports.Want {
 			continue
 		}
 		for _, p := range spec.Ports {
-			if p.Name == r.PortName && p.Protocol != "http" {
+			if p.Name == r.PortName && !p.NodeIP && spec.Network != NetworkHost {
 				o := m.portOwner(sv)
 				mode := r.PortMode
 				if mode == "" {
 					mode = store.PortAuto
 				}
-				out[o] = append(out[o], ports.Want{PortName: p.Name, Protocol: p.Protocol, Port: r.PublicPort, Mode: mode})
+				out[o] = append(out[o], ports.Want{PortName: p.Name, Protocol: transport(p.Protocol), Port: r.PublicPort, Mode: mode})
 			}
 		}
 	}
@@ -573,17 +638,18 @@ func (m *Manager) PublicRoutes(ctx context.Context) []PublicRoute {
 				port = &spec.Ports[i]
 			}
 		}
-		if port == nil || port.Protocol == "http" || spec.Network == NetworkHost {
-			continue // gone, http, or reached on the node itself
+		if port == nil || port.NodeIP || spec.Network == NetworkHost {
+			continue // gone, or reached on the node itself
 		}
-		pr := PublicRoute{Name: fmt.Sprintf("pub-%s-%d", port.Protocol, r.PublicPort), Protocol: port.Protocol, Port: r.PublicPort,
+		proto := transport(port.Protocol)
+		pr := PublicRoute{Name: fmt.Sprintf("pub-%s-%d", proto, r.PublicPort), Protocol: proto, Port: r.PublicPort,
 			Allow: r.Allow, ServiceID: sv.ID, Project: sv.Project}
-		if port.Protocol == "tcp" {
+		if proto == "tcp" {
 			pr.ProxyProtocol, pr.TLS = r.ProxyProtocol, r.TLS
 		}
 		// The same number on another load balancer: the first holder keeps
 		// the plain name, so existing routers never change.
-		if h, ok := first[fmt.Sprintf("%s/%d", port.Protocol, r.PublicPort)]; ok && h != sv.ID {
+		if h, ok := first[fmt.Sprintf("%s/%d", proto, r.PublicPort)]; ok && h != sv.ID {
 			pr.Name += "-" + strings.TrimPrefix(sv.ID, "svc_")
 		}
 		for _, t := range tasks {

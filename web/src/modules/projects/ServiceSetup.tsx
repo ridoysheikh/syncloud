@@ -1,496 +1,60 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Cog, Globe, Layers, Network, Plug, Plus, Shuffle, Trash2 } from "lucide-react";
+import { Layers, Shuffle } from "lucide-react";
 import { api } from "@/lib/api";
-import { Field, IconButton, Input, Toggle, Button } from "@/ui/controls";
-import { ChoiceCards, ChoiceField, Segmented } from "@/ui/choice";
+import { Field, Input, Toggle } from "@/ui/controls";
+import { ChoiceCards } from "@/ui/choice";
 import { Select } from "@/ui/select";
-import { PortCheckHint, presets, usePortCheck, usePortsProblem } from "@/modules/compute/publicPorts";
+import { usePortsProblem } from "@/modules/compute/publicPorts";
+import { newPortsForm, portsProblem, portsSpec, publicOf, routingChanges, transport, type PortsForm } from "@/modules/compute/ports/model";
+import { PortList } from "@/modules/compute/ports/PortList";
 import { useBaseDomain } from "@/modules/databases/Network";
-import { DomainPicker } from "@/modules/domains/DomainPicker";
 import { NodeLimitEditor } from "./NodeLimits";
 import { ResourceFields, resourceError, resourceSummary, type ResourceForm } from "./Resources";
 
 /* The new-service wizard's Network, Resources and Review parts (Phase 27):
-   ports as rows (HTTP, public TCP/UDP, internal), the health check,
-   resources with autoscaling and placement. */
+   the port list, resources with autoscaling and placement. */
 
-const nameRE = /^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/;
-const validPort = (v: string) => Number(v) >= 1 && Number(v) <= 65535;
 const digits = (v: string) => v.replace(/\D/g, "");
 
 // ── network ──────────────────────────────────────────────────────────────────
 
-/** How a port is reached: HTTP through Traefik, a public TCP/UDP port,
-    privately, or on the node's own IP. */
-export type PortKind = "http" | "public" | "internal" | "node";
+export type NetworkForm = PortsForm;
 
-export interface PortRow {
-  name: string;
-  kind: PortKind;
-  /** TCP or UDP (public and internal rows; HTTP rows are HTTP). */
-  protocol: "tcp" | "udp";
-  container: string;
-  /** Node IP rows: the last port of a range ("" = one port). */
-  end: string;
-  /** Public rows: the container's number, a chosen one, or an automatic one. */
-  publicMode: "same" | "chosen" | "auto";
-  publicPort: string;
-  tls: boolean;
-  proxyProtocol: boolean;
-}
+export const networkForm = newPortsForm;
 
-export type Exposure = "public" | "tcpudp" | "node" | "internal" | "none";
+export const networkSpec = portsSpec;
 
-export interface HealthForm {
-  type: "none" | "http" | "tcp" | "cmd";
-  path: string;
-  command: string;
-}
+/** The routing the new service's rows ask for (empty: the defaults). */
+export const networkRouting = (n: NetworkForm) => routingChanges(n);
 
-export interface NetworkForm {
-  exposure: Exposure;
-  ports: PortRow[];
-  health: HealthForm;
-  /** An optional domain for the first HTTP port, added right after creation (Phase 28). */
-  domain?: string;
-}
+/** The domains typed on HTTP rows, added once the service exists. */
+export const networkDomains = (n: NetworkForm) =>
+  n.host ? [] : n.rows.filter((r) => r.protocol === "http" && r.domain && (r.reach === "url" || (r.reach === "lbip" && r.alsoUrl)));
 
-const row = (p: Partial<PortRow>): PortRow => ({
-  name: "http",
-  kind: "http",
-  protocol: "tcp",
-  container: "8080",
-  end: "",
-  publicMode: "same",
-  publicPort: "",
-  tls: false,
-  proxyProtocol: false,
-  ...p,
-});
-
-/** The rows a network card starts with. */
-const startRows: Record<Exposure, () => PortRow[]> = {
-  public: () => [row({})],
-  tcpudp: () => [row({ name: "tcp", kind: "public", container: "" })],
-  node: () => [row({ name: "stun", kind: "node", protocol: "udp", container: "3478" })],
-  internal: () => [row({ name: "tcp", kind: "internal" })],
-  none: () => [],
-};
-
-/** A health check that fits the first port: a TCP connect, or none. */
-const startHealth = (rows: PortRow[]): HealthForm => ({
-  type: rows[0] && !(rows[0].kind !== "http" && rows[0].protocol === "udp") ? "tcp" : "none",
-  path: "/",
-  command: "",
-});
-
-export const networkForm = (exposure: Exposure = "public"): NetworkForm => {
-  const ports = startRows[exposure]();
-  return { exposure, ports, health: startHealth(ports) };
-};
-
-/** Starting points for servers that clients reach by IP. */
-const nodePresets: { id: string; label: string; hint: string; ports: Partial<PortRow>[] }[] = [
-  {
-    id: "turn",
-    label: "TURN / STUN server (coturn)",
-    hint: "3478 over UDP and TCP, TLS on 5349, and the relay range 49160–49200 (set the same range in the server). The app gets its public address in SYNCLOUD_NODE_IP.",
-    ports: [
-      { name: "stun", protocol: "udp", container: "3478" },
-      { name: "stun-tcp", protocol: "tcp", container: "3478" },
-      { name: "turns", protocol: "tcp", container: "5349" },
-      { name: "relay", protocol: "udp", container: "49160", end: "49200" },
-    ],
-  },
-  {
-    id: "sip",
-    label: "SIP / media server",
-    hint: "SIP 5060 and an RTP range.",
-    ports: [
-      { name: "sip", protocol: "udp", container: "5060" },
-      { name: "rtp", protocol: "udp", container: "10000", end: "10200" },
-    ],
-  },
-];
-
-/** The public port a row asks for (0: an automatic one). */
-export const publicOf = (r: PortRow) =>
-  r.publicMode === "auto" ? 0 : Number(r.publicMode === "same" ? r.container : r.publicPort);
-
-export function networkError(n: NetworkForm): string {
-  if (n.exposure === "none") return "";
-  if (n.ports.length === 0) return "Add a port, or choose Worker";
-  if (n.ports.some((r) => !nameRE.test(r.name))) return "Port names: lowercase letters, digits and dashes";
-  if (new Set(n.ports.map((r) => r.name)).size !== n.ports.length) return "Each port needs its own name";
-  if (n.ports.some((r) => !validPort(r.container))) return "Container ports are 1–65535";
-  if (n.ports.some((r) => r.kind === "node" && r.end && (!validPort(r.end) || Number(r.end) <= Number(r.container))))
-    return "A range ends above its first port";
-  const pub = n.ports.filter((r) => r.kind === "public");
-  if (pub.some((r) => r.publicMode === "chosen" && !validPort(r.publicPort))) return "Public ports are 1–65535";
-  const nums = pub.filter((r) => r.publicMode !== "auto").map((r) => `${r.protocol}/${publicOf(r)}`);
-  if (new Set(nums).size !== nums.length) return "Two ports ask for the same public port";
-  if (n.health.type === "http" && !n.health.path.startsWith("/")) return "The health check path starts with /";
-  if (n.health.type === "cmd" && !n.health.command.trim()) return "Give the health check command";
-  return "";
-}
-
-/** The spec's ports and health check. */
-export function networkSpec(n: NetworkForm) {
-  const ports = n.ports.map((r) => ({
-    name: r.name,
-    container: Number(r.container),
-    protocol: r.kind === "http" ? ("http" as const) : r.protocol,
-    ...(r.kind === "node" && r.end ? { end: Number(r.end) } : {}),
-  }));
-  const first = n.ports[0];
-  const h = n.health;
-  const health =
-    !first || h.type === "none"
-      ? undefined
-      : h.type === "cmd"
-        ? { type: "cmd" as const, command: ["sh", "-c", h.command.trim()] }
-        : { type: h.type, port: first.name, ...(h.type === "http" ? { path: h.path } : {}) };
-  return { ports, health, ...(n.exposure === "node" ? { network: "host" as const } : {}) };
-}
-
-/** The routing that opens the public rows (empty: none). */
-export function networkRouting(n: NetworkForm): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const r of n.ports) {
-    if (r.kind !== "public") continue;
-    const num = publicOf(r);
-    out[r.name] = {
-      public: true,
-      ...(num ? { publicPort: num } : {}),
-      ...(r.protocol === "tcp" ? { proxyProtocol: r.proxyProtocol, tls: r.tls ? "terminate" : "none" } : {}),
-    };
-  }
-  return out;
-}
-
-/** The Network step's problem: the form's own, else a public port that is taken or reserved. */
+/** The Network step's problem: the form's own, else a load balancer port that is taken or reserved. */
 export function useNetworkProblem(n: NetworkForm, project: string): string {
   const portProblem = usePortsProblem(
     project,
-    n.ports.filter((r) => r.kind === "public").map((r) => ({ name: r.name, protocol: r.protocol, port: publicOf(r) })),
+    (n.host ? [] : n.rows.filter((r) => r.reach === "lbip")).map((r) => ({ name: r.name, protocol: transport(r.protocol), port: publicOf(r) })),
   );
-  return networkError(n) || portProblem;
+  return portsProblem(n) || portProblem;
 }
 
 export function NetworkStep({
-  value: n,
+  value,
   onChange,
   project,
+  env,
+  name,
 }: {
   value: NetworkForm;
   onChange: (n: NetworkForm) => void;
   project: string;
+  env: string;
+  name: string;
 }) {
-  const setRows = (ports: PortRow[]) => onChange({ ...n, ports });
-  const update = (i: number, p: Partial<PortRow>) => setRows(n.ports.map((r, j) => (j === i ? { ...r, ...p } : r)));
-  const [preset, setPreset] = useState("");
-  const choose = (exposure: Exposure) => {
-    setPreset("");
-    onChange(networkForm(exposure));
-  };
-  const usePreset = (id: string) => {
-    setPreset(id);
-    if (n.exposure === "node") {
-      const np = nodePresets.find((x) => x.id === id);
-      if (!np) return;
-      const ports = np.ports.map((p) => row({ ...p, kind: "node" }));
-      onChange({ ...n, ports, health: startHealth(ports) });
-      return;
-    }
-    const ps = presets.find((x) => x.id === id);
-    if (!ps) return;
-    const ports = ps.ports.map((p) =>
-      row({ name: p.name, kind: "public", protocol: p.protocol, container: String(p.port), tls: !!p.tls, proxyProtocol: !!p.proxyProtocol }),
-    );
-    onChange({ ...n, ports, health: startHealth(ports) });
-  };
-  const addRow = () => {
-    const kind: PortKind =
-      n.exposure === "public" ? "http" : n.exposure === "tcpudp" ? "public" : n.exposure === "node" ? "node" : "internal";
-    let i = n.ports.length + 1;
-    while (n.ports.some((r) => r.name === `port${i}`)) i++;
-    setRows([...n.ports, row({ name: `port${i}`, kind, container: "" })]);
-  };
-  return (
-    <div className="flex flex-col gap-3">
-      <ChoiceField label="Network">
-        <ChoiceCards
-          label="Network"
-          value={n.exposure}
-          onChange={choose}
-          columns={3}
-          options={[
-            {
-              value: "public",
-              title: "Public HTTP",
-              description: "Websites and APIs: a public HTTPS address through the load balancer on 80/443, no port of its own.",
-              icon: Globe,
-            },
-            {
-              value: "tcpudp",
-              title: "Public TCP/UDP",
-              description: "Clients reach the app on its own port: mail, MQTT, game servers.",
-              icon: Plug,
-            },
-            {
-              value: "node",
-              title: "Node IP",
-              description: "Clients connect straight to the server's IP with their real address: TURN, SIP, media, port ranges.",
-              icon: Shuffle,
-            },
-            {
-              value: "internal",
-              title: "Internal only",
-              description: "Reachable by the project's services over the private network.",
-              icon: Network,
-            },
-            { value: "none", title: "Worker", description: "No port: background jobs, queues, consumers.", icon: Cog },
-          ]}
-        />
-      </ChoiceField>
-      {(n.exposure === "tcpudp" || n.exposure === "node") && (
-        <Field
-          label="Preset (optional)"
-          hint={
-            (n.exposure === "node" ? nodePresets : presets).find((x) => x.id === preset)?.hint ??
-            "Fills in the usual ports of a common server; change them as needed."
-          }
-        >
-          <Select
-            value={preset}
-            onChange={usePreset}
-            placeholder="None"
-            options={(n.exposure === "node" ? nodePresets : presets).map((x) => ({ value: x.id, label: x.label }))}
-            className="w-full sm:w-72"
-          />
-        </Field>
-      )}
-      {n.exposure !== "none" && (
-        <div className="flex flex-col gap-2">
-          {n.ports.map((r, i) => (
-            <PortRowEditor
-              key={i}
-              r={r}
-              project={project}
-              onChange={(p) => update(i, p)}
-              onRemove={n.ports.length > 1 ? () => setRows(n.ports.filter((_, j) => j !== i)) : undefined}
-            />
-          ))}
-          <div>
-            <Button onClick={addRow}>
-              <Plus className="size-3.5" /> Add port
-            </Button>
-          </div>
-          <p className="text-faint text-xs">
-            {n.exposure === "node"
-              ? "The server's firewall opens these ports on the node running the task. One task per node can hold a port, so each extra task needs another node."
-              : ""}
-          </p>
-          <p className="text-faint text-xs" hidden={n.exposure === "node"}>
-            A service can mix kinds: an HTTP admin page next to an MQTT port, for example. Labels, custom domains and
-            allowed clients are set on the service's Networking tab once it exists.
-          </p>
-        </div>
-      )}
-      {n.exposure === "public" && n.ports.some((p) => p.kind === "http") && (
-        <div className="flex flex-col gap-1.5">
-          <span className="text-muted text-xs">Domain (optional)</span>
-          <DomainPicker project={project} value={n.domain ?? ""} onChange={(domain) => domain !== (n.domain ?? "") && onChange({ ...n, domain })} />
-          <span className="text-faint text-xs">
-            The service also gets its generated address. Choose from your registered domains, or type a hostname; more domains, paths and redirects are set on the service's Networking tab.
-          </span>
-        </div>
-      )}
-      {n.ports.length > 0 && <HealthEditor value={n.health} first={n.ports[0]!} onChange={(health) => onChange({ ...n, health })} />}
-    </div>
-  );
-}
-
-function PortRowEditor({
-  r,
-  project,
-  onChange,
-  onRemove,
-}: {
-  r: PortRow;
-  project: string;
-  onChange: (p: Partial<PortRow>) => void;
-  onRemove?: () => void;
-}) {
-  const num = publicOf(r);
-  const check = usePortCheck(project, r.protocol, r.kind === "public" ? num : 0);
-  const base = useBaseDomain();
-  return (
-    <div className="border-line flex flex-col gap-2 rounded-md border p-2">
-      <div className="flex flex-wrap items-end gap-1.5">
-        <Field label="Name">
-          <Input
-            value={r.name}
-            onChange={(e) => onChange({ name: e.target.value.toLowerCase() })}
-            className="w-28 font-mono"
-            spellCheck={false}
-          />
-        </Field>
-        {r.kind !== "node" && (
-        <ChoiceField label="Reached">
-          <Segmented
-            label="Reached"
-            value={r.kind}
-            onChange={(kind) => onChange(kind === "public" ? { kind } : { kind, tls: false, proxyProtocol: false })}
-            options={[
-              { value: "http", label: "HTTP" },
-              { value: "public", label: "Public port" },
-              { value: "internal", label: "Internal" },
-            ]}
-          />
-        </ChoiceField>
-        )}
-        {r.kind !== "http" && (
-          <ChoiceField label="Protocol">
-            <Segmented
-              label="Protocol"
-              value={r.protocol}
-              onChange={(v) => onChange(v === "udp" ? { protocol: v, tls: false, proxyProtocol: false } : { protocol: v })}
-              options={[
-                { value: "tcp", label: "TCP" },
-                { value: "udp", label: "UDP" },
-              ]}
-            />
-          </ChoiceField>
-        )}
-        <Field label={r.kind === "node" ? "Port" : "Container port"}>
-          <Input
-            value={r.container}
-            onChange={(e) => onChange({ container: digits(e.target.value) })}
-            inputMode="numeric"
-            placeholder="8080"
-            className="w-24 font-mono"
-          />
-        </Field>
-        {r.kind === "node" && (
-          <Field label="Up to (range)">
-            <Input
-              value={r.end}
-              onChange={(e) => onChange({ end: digits(e.target.value) })}
-              inputMode="numeric"
-              placeholder="one port"
-              className="w-28 font-mono"
-            />
-          </Field>
-        )}
-        {r.kind === "public" && (
-          <ChoiceField label="Public port">
-            <Segmented
-              label="Public port"
-              value={r.publicMode}
-              onChange={(v) => onChange({ publicMode: v })}
-              options={[
-                { value: "same", label: "Same" },
-                { value: "chosen", label: "Choose" },
-                { value: "auto", label: "Automatic" },
-              ]}
-            />
-          </ChoiceField>
-        )}
-        {r.kind === "public" && r.publicMode === "chosen" && (
-          <Field label="Number">
-            <Input
-              value={r.publicPort}
-              onChange={(e) => onChange({ publicPort: digits(e.target.value) })}
-              inputMode="numeric"
-              className="w-24 font-mono"
-            />
-          </Field>
-        )}
-        {onRemove && (
-          <IconButton label="Remove port" onClick={onRemove}>
-            <Trash2 className="size-3.5" />
-          </IconButton>
-        )}
-      </div>
-      <span className="text-faint text-xs">
-        {r.kind === "node" ? (
-          "Open on the node's own IP."
-        ) : r.kind === "http" ? (
-          "Served over HTTPS at a generated address (shown on the review), through the load balancer's 80/443."
-        ) : r.kind === "internal" ? (
-          "Reached only by the project's services, at the service's private name."
-        ) : r.publicMode === "auto" ? (
-          "A free port from 20000–20999 is assigned."
-        ) : (r.publicMode === "chosen" ? r.publicPort : r.container) ? (
-          <PortCheckHint check={check} port={num} />
-        ) : null}
-      </span>
-      {r.kind === "public" && r.protocol === "tcp" && (
-        <div className="flex flex-col gap-1.5 sm:flex-row sm:gap-4">
-          <Toggle
-            checked={r.proxyProtocol}
-            onChange={(v) => onChange({ proxyProtocol: v })}
-            label="Real client IP (PROXY protocol)"
-            hint="The app must support it (Postfix, Dovecot, nginx…)."
-          />
-          <Toggle
-            checked={r.tls}
-            disabled={!base && !r.tls}
-            onChange={(v) => onChange({ tls: v })}
-            label="TLS at the load balancer"
-            hint={
-              base
-                ? "For implicit-TLS ports (465, 993, 8883); not for STARTTLS."
-                : "Needs the platform's base domain for its certificate (Settings → Domain)."
-            }
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function HealthEditor({ value: h, first, onChange }: { value: HealthForm; first: PortRow; onChange: (h: HealthForm) => void }) {
-  const udp = first.kind !== "http" && first.protocol === "udp";
-  const options: { value: HealthForm["type"]; label: string }[] = [
-    { value: "none", label: "None" },
-    ...(udp ? [] : [{ value: "tcp" as const, label: "TCP connect" }]),
-    ...(first.kind === "http" ? [{ value: "http" as const, label: "HTTP" }] : []),
-    { value: "cmd", label: "Command" },
-  ];
-  const type = options.some((o) => o.value === h.type) ? h.type : "none";
-  return (
-    <div className="flex flex-wrap items-end gap-1.5">
-      <ChoiceField
-        label="Health check"
-        hint={
-          type === "none"
-            ? "No check: a task counts as healthy while it runs."
-            : `Tasks that fail it are replaced. It checks the first port (${first.name}).`
-        }
-      >
-        <Segmented label="Health check" value={type} onChange={(t) => onChange({ ...h, type: t })} options={options} />
-      </ChoiceField>
-      {type === "http" && (
-        <Field label="Path">
-          <Input value={h.path} onChange={(e) => onChange({ ...h, path: e.target.value })} placeholder="/healthz" className="w-48 font-mono" />
-        </Field>
-      )}
-      {type === "cmd" && (
-        <Field label="Command (exit 0 = healthy)">
-          <Input
-            value={h.command}
-            onChange={(e) => onChange({ ...h, command: e.target.value })}
-            placeholder="pg_isready -q"
-            className="w-72 max-w-full font-mono"
-            spellCheck={false}
-          />
-        </Field>
-      )}
-    </div>
-  );
+  return <PortList value={value} onChange={onChange} project={project} env={env} service={name} />;
 }
 
 // ── resources, scaling and placement ─────────────────────────────────────────
@@ -523,7 +87,7 @@ const metricInfo: Record<ScaleMetric, { label: string; unit: string; target: str
 
 /** The metrics a service can scale on: requests and latency need an HTTP port, CPU and memory a reservation. */
 export const scaleMetrics = (n: NetworkForm, r: ResourceForm): ScaleMetric[] => [
-  ...(n.ports.some((p) => p.kind === "http") ? (["rps", "latency"] as const) : []),
+  ...(!n.host && n.rows.some((r) => r.protocol === "http") ? (["rps", "latency"] as const) : []),
   ...(r.cpuMode === "reserved" ? (["cpu"] as const) : []),
   ...(r.memoryMode === "reserved" ? (["memory"] as const) : []),
 ];
@@ -695,39 +259,43 @@ export function AddressesPreview({
   const lb = ingress.data?.nodes.length
     ? `the project's load balancer (${ingress.data.nodes.map((x) => x.name).join(", ")})`
     : "the shared load balancer (the controller and edge nodes)";
-  if (n.exposure === "none") return <span className="text-faint">No port</span>;
-  const firstHttp = n.ports.find((p) => p.kind === "http");
-  const opensPorts = n.ports.some((p) => p.kind === "public");
+  if (n.rows.length === 0) return <span className="text-faint">No port</span>;
+  const firstHttp = n.rows.find((r) => r.protocol === "http");
+  const reach = (r: NetworkForm["rows"][number]) => (n.host ? "server" : r.reach);
+  const url = (r: NetworkForm["rows"][number]) =>
+    r.generated ? `https://${r.label || `${name || "NAME"}${r === firstHttp ? "" : `-${r.name}`}-${env}-${project}`}.${base}` : "";
+  const address = (r: NetworkForm["rows"][number]) => {
+    const urls = [url(r), r.domain && `https://${r.domain}`].filter(Boolean);
+    switch (reach(r)) {
+      case "server":
+        return `${r.protocol}://<server IP>:${r.container}${r.end ? `-${r.end}` : ""}`;
+      case "private":
+        return `${name || "NAME"}.${env}.${project}.syncloud.internal:${r.container} (private)`;
+      case "lbip":
+        return [
+          `${r.protocol}://${base}:${publicOf(r) || "<automatic port>"}${r.tls ? " (TLS at the load balancer)" : ""}${r.proxyProtocol ? " (PROXY protocol)" : ""}`,
+          ...(r.protocol === "http" && r.alsoUrl ? urls : []),
+        ].join(", ");
+      default:
+        return urls.join(", ") || "no address yet";
+    }
+  };
+  const onServer = n.rows.every((r) => reach(r) === "server");
   return (
     <span className="flex flex-col gap-0.5">
-      {n.ports.map((r) => (
-        <span key={r.name} className="font-mono break-all">
-          {r.name}:{" "}
-          {r.kind === "http"
-            ? `https://${name || "NAME"}${r === firstHttp ? "" : `-${r.name}`}-${env}-${project}.${base}`
-            : r.kind === "node"
-              ? `${r.protocol}://<node IP>:${r.container}${r.end ? `-${r.end}` : ""}`
-              : r.kind === "public"
-              ? `${r.protocol}://${base}:${publicOf(r) || "<automatic port>"}${r.tls ? " (TLS at the load balancer)" : ""}${r.proxyProtocol ? " (PROXY protocol)" : ""}`
-              : `${r.protocol}://${name || "NAME"}.${env}.${project}.syncloud.internal:${r.container} (private)`}
+      {n.rows.map((r) => (
+        <span key={r.id} className="font-mono break-all">
+          {r.name}: {address(r)}
         </span>
       ))}
-      {n.domain && (
-        <span className="font-mono break-all">
-          domain: https://{n.domain}
-        </span>
-      )}
-      <span className="text-faint">
-        {n.exposure === "node" ? "Served by the node itself." : <>Served by {lb}.</>}
-        {opensPorts && " Public ports have their own port proxy, so HTTP traffic is not interrupted."}
-      </span>
+      <span className="text-faint">{onServer ? "Served by the server itself." : <>Served by {lb}.</>}</span>
     </span>
   );
 }
 
 export function healthSummary(n: NetworkForm) {
   const h = n.health;
-  const first = n.ports[0];
+  const first = n.rows.find((r) => r.name === h.port) ?? n.rows[0];
   if (!first || h.type === "none") return "none";
   if (h.type === "cmd") return `command: ${h.command.trim()}`;
   return h.type === "http" ? `HTTP ${h.path} on ${first.name}` : `TCP connect to ${first.name}`;

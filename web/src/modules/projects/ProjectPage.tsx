@@ -18,7 +18,10 @@ import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, Input } from "@/ui/controls";
 import { cn, gap } from "@/ui/cn";
 import { useLazyList } from "@/ui/paging";
-import { MetricsPanel } from "./MetricsPanel";
+import { formatBytes, MetricsPanel } from "./MetricsPanel";
+import { fmtRate, sumFigures, useUsage } from "@/entities/usage";
+import { fmtMs, fmtRps } from "@/modules/traffic/Traffic";
+import { StatTile } from "@/ui/StatTile";
 import { LogsView } from "@/modules/logs/LogsView";
 import { RequestsTail, TrafficPanel } from "@/modules/traffic/Traffic";
 import {
@@ -158,6 +161,7 @@ export function ProjectPage() {
         <p className="text-muted -mt-1 text-xs">{p.description}</p>
       )}
       <DeployLockBanner project={p.name} env={env} />
+      <ProjectFigures project={p.name} env={env} />
       <div className="flex flex-wrap-reverse items-end justify-between gap-x-2 gap-y-1">
         <Tabs
           className="flex-1"
@@ -401,6 +405,50 @@ function ProjectSettings({
       <div className="lg:col-span-2">
         <DangerZone project={project} services={services} />
       </div>
+    </div>
+  );
+}
+
+/** What the environment's services and databases use right now. */
+function ProjectFigures({ project, env }: { project: string; env: string }) {
+  const { data } = useUsage();
+  if (!data) return null;
+  const mine = data.items.filter(
+    (u) => u.project === project && u.environment === env,
+  );
+  if (mine.length === 0) return null;
+  const f = sumFigures(mine);
+  return (
+    <div className={cn("grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7", gap)}>
+      <StatTile
+        label="CPU"
+        value={f.cpu.toFixed(2)}
+        unit="cores"
+        hint={`${f.tasks}/${f.desired} tasks`}
+      />
+      <StatTile label="Memory" value={formatBytes(f.memoryBytes)} />
+      <StatTile
+        label="Requests"
+        value={data.traffic ? fmtRps(f.rps) : "—"}
+        hint={
+          data.traffic
+            ? `${fmtRps(f.errors5xx)} 5xx · p95 ${fmtMs(f.p95Ms)}`
+            : "needs request metrics"
+        }
+        tone={f.errors5xx > 0 ? "bad" : undefined}
+      />
+      <StatTile
+        label="Network in"
+        value={fmtRate(f.netInBytesPerSec)}
+        hint={`out ${fmtRate(f.netOutBytesPerSec)}`}
+      />
+      <StatTile
+        label="Disk read"
+        value={fmtRate(f.diskReadBytesPerSec)}
+        hint={`write ${fmtRate(f.diskWriteBytesPerSec)}`}
+      />
+      <StatTile label="DB connections" value={f.connections} hint="open now" />
+      <StatTile label="DB queries" value={f.queriesPerSec.toFixed(1)} unit="/s" />
     </div>
   );
 }

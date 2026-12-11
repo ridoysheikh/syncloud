@@ -19,11 +19,14 @@ import { DataTable, type Column } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, StatusBadge } from "@/ui/controls";
 import { Meter } from "@/ui/Meter";
+import { fmtRate, NetRates } from "@/entities/usage";
 import { cn, gap } from "@/ui/cn";
 import { ApiError } from "@/lib/api";
 
 export const fmtOps = (v: number) =>
-  v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(0);
+  v >= 1000
+    ? `${(v / 1000).toFixed(1)}k`
+    : v.toFixed(v > 0 && v < 10 ? 1 : 0);
 
 /** Table of databases, used by the Databases page and a project's tab. */
 export function DatabasesTable({
@@ -38,11 +41,24 @@ export function DatabasesTable({
   const columns: Column<Database>[] = [
     {
       header: "Database",
-      cell: (d) => (
-        <Link to={dbUrl(d) as string} className="hover:text-accent font-medium">
-          {d.name}
-        </Link>
-      ),
+      cell: (d) => {
+        const open = d.public.enabled && d.public.available;
+        return (
+          <div className="flex flex-col py-0.5">
+            <Link to={dbUrl(d) as string} className="hover:text-accent font-medium">
+              {d.name}
+            </Link>
+            <span className="text-faint flex items-center gap-1 font-mono">
+              {open && (
+                <span title="Public TLS endpoint">
+                  <Globe className="text-accent size-3" />
+                </span>
+              )}
+              {open ? `${d.public.host}:${d.public.port}` : `${d.host}:${d.port}`}
+            </span>
+          </div>
+        );
+      },
     },
     ...(showProject
       ? [
@@ -65,14 +81,20 @@ export function DatabasesTable({
     {
       header: "Health",
       cell: (d) => (
-        <StatusBadge tone={healthTone[d.health]}>{d.health}</StatusBadge>
+        <div className="flex flex-col items-start py-0.5">
+          <StatusBadge tone={healthTone[d.health]}>{d.health}</StatusBadge>
+          <span className="text-faint">
+            {d.state.replicas} replica{d.state.replicas === 1 ? "" : "s"} (
+            {d.spec.replicas.min}–{d.spec.replicas.max})
+          </span>
+        </div>
       ),
     },
     {
       header: "Memory",
       cell: (d) => (
         <Meter
-          className="min-w-48"
+          className="min-w-44"
           value={
             d.usage.maxMemoryBytes
               ? (100 * d.usage.usedMemoryBytes) / d.usage.maxMemoryBytes
@@ -82,35 +104,35 @@ export function DatabasesTable({
         />
       ),
     },
+    { header: "CPU", cell: (d) => `${d.usage.cpuPercent.toFixed(1)}%` },
     {
-      header: "Replicas",
+      header: "Connections",
       cell: (d) => (
         <span className="tabular-nums">
-          {d.state.replicas}
-          <span className="text-faint">
-            {" "}
-            ({d.spec.replicas.min}–{d.spec.replicas.max})
-          </span>
+          {d.usage.clients}
+          {d.usage.maxClients > 0 && (
+            <span className="text-faint"> / {d.usage.maxClients}</span>
+          )}
         </span>
       ),
     },
-    { header: "Keys", cell: (d) => d.usage.keys.toLocaleString() },
-    { header: "Ops/s", cell: (d) => fmtOps(d.usage.opsPerSec) },
-    { header: "Clients", cell: (d) => d.usage.clients },
     {
-      header: "Endpoint",
+      header: "Queries/s",
+      cell: (d) => fmtOps(d.usage.opsPerSec),
+    },
+    {
+      header: "Network",
       cell: (d) => (
-        <span className="text-muted flex items-center gap-1.5 font-mono">
-          {d.public.enabled && d.public.available && (
-            <span title={`Public: ${d.public.host}:${d.public.port} (TLS)`}>
-              <Globe className="text-accent size-3.5" />
-            </span>
-          )}
-          {d.public.enabled && d.public.available
-            ? `${d.public.host}:${d.public.port}`
-            : `${d.host}:${d.port}`}
-        </span>
+        <NetRates rx={d.usage.netInBytesPerSec} tx={d.usage.netOutBytesPerSec} />
       ),
+    },
+    {
+      header: "Data",
+      className: "w-full",
+      cell: (d) =>
+        d.engine === "postgres"
+          ? bytes(d.usage.sizeBytes)
+          : `${d.usage.keys.toLocaleString()} keys`,
     },
   ];
   return (
@@ -137,9 +159,8 @@ export function DatabasesPage() {
   const newTo: string = "/databases/new";
   const publicCount = data.filter((d) => d.public.enabled).length;
   const healthy = data.filter((d) => d.health === "healthy").length;
-  const mem = data.reduce((n, d) => n + d.usage.usedMemoryBytes, 0);
-  const ops = data.reduce((n, d) => n + d.usage.opsPerSec, 0);
-  const keys = data.reduce((n, d) => n + d.usage.keys, 0);
+  const total = (f: (u: Database["usage"]) => number) =>
+    data.reduce((n, d) => n + f(d.usage), 0);
   return (
     <div className={cn("flex flex-col", gap)}>
       <PageHeader
@@ -168,7 +189,7 @@ export function DatabasesPage() {
             : "Could not load databases"}
         </Alert>
       )}
-      <div className={cn("grid grid-cols-2 md:grid-cols-5", gap)}>
+      <div className={cn("grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6", gap)}>
         <StatTile
           label="Databases"
           value={data.length ? `${healthy}/${data.length}` : 0}
@@ -179,15 +200,28 @@ export function DatabasesPage() {
                 ? "ok"
                 : undefined
           }
-          hint="healthy"
+          hint={`healthy · ${publicCount} public`}
         />
-        <StatTile label="Memory used" value={bytes(mem)} />
-        <StatTile label="Operations" value={fmtOps(ops)} unit="/s" />
-        <StatTile label="Keys" value={keys.toLocaleString()} />
         <StatTile
-          label="Public"
-          value={publicCount}
-          hint="with a TLS endpoint"
+          label="Memory used"
+          value={bytes(total((u) => u.usedMemoryBytes))}
+        />
+        <StatTile
+          label="CPU"
+          value={total((u) => u.cpuPercent).toFixed(1)}
+          unit="%"
+          hint="100% = one core"
+        />
+        <StatTile label="Connections" value={total((u) => u.clients)} hint="open now" />
+        <StatTile
+          label="Queries"
+          value={fmtOps(total((u) => u.opsPerSec))}
+          unit="/s"
+        />
+        <StatTile
+          label="Network in"
+          value={fmtRate(total((u) => u.netInBytesPerSec))}
+          hint={`out ${fmtRate(total((u) => u.netOutBytesPerSec))}`}
         />
       </div>
       <Panel title={`Databases (${data.length})`} flush>

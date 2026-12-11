@@ -1,7 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { api } from "@/lib/api";
 import { useProjects, serviceUrl } from "@/lib/workloads";
 import { dbUrl } from "@/lib/databases";
 import { formatBytes } from "@/modules/projects/MetricsPanel";
@@ -9,50 +7,20 @@ import { fmtMs, fmtRps } from "@/modules/traffic/Traffic";
 import { Panel } from "@/ui/Panel";
 import { DataTable, type Column } from "@/ui/DataTable";
 import { Segmented } from "@/ui/choice";
-
-interface Usage {
-  kind: "service" | "database";
-  id: string;
-  project: string;
-  environment: string;
-  name: string;
-  tasks: number;
-  desired: number;
-  cpu: number;
-  memoryBytes: number;
-  rps: number;
-  errors5xx: number;
-  p95Ms: number;
-  bytesOut: number;
-}
-
-interface Figures {
-  tasks: number;
-  desired: number;
-  cpu: number;
-  memoryBytes: number;
-  rps: number;
-  errors5xx: number;
-  p95Ms: number;
-  bytesOut: number;
-}
+import {
+  addFigures,
+  NetRates,
+  noFigures as zero,
+  useUsage,
+  type Figures,
+  type Usage,
+} from "@/entities/usage";
 
 interface ProjectRow extends Figures {
   name: string;
   services: number;
   databases: number;
 }
-
-const zero = (): Figures => ({
-  tasks: 0,
-  desired: 0,
-  cpu: 0,
-  memoryBytes: 0,
-  rps: 0,
-  errors5xx: 0,
-  p95Ms: 0,
-  bytesOut: 0,
-});
 
 /** A figure with its share of the cluster's total behind it. */
 function Share({ value, total, text }: { value: number; total: number; text: string }) {
@@ -84,13 +52,22 @@ function figureColumns<T extends Figures>(total: Figures, traffic: boolean): Col
       header: "Memory",
       cell: (r) => <Share value={r.memoryBytes} total={total.memoryBytes} text={formatBytes(r.memoryBytes)} />,
     },
-    { header: "Requests/s", cell: (r) => (traffic ? <Share value={r.rps} total={total.rps} text={fmtRps(r.rps)} /> : "—") },
     {
-      header: "5xx/s",
-      cell: (r) => (traffic ? <span className={r.errors5xx > 0 ? "text-bad" : undefined}>{fmtRps(r.errors5xx)}</span> : "—"),
+      header: "Requests/s",
+      cell: (r) =>
+        traffic ? (
+          <>
+            <Share value={r.rps} total={total.rps} text={fmtRps(r.rps)} />
+            {r.errors5xx > 0 && <span className="text-bad">{fmtRps(r.errors5xx)} 5xx</span>}
+          </>
+        ) : (
+          "—"
+        ),
     },
     { header: "Slowest p95", cell: (r) => (traffic ? fmtMs(r.p95Ms) : "—") },
-    { header: "Sent", className: "w-full", cell: (r) => (traffic ? `${formatBytes(r.bytesOut)}/s` : "—") },
+    { header: "Network", cell: (r) => <NetRates rx={r.netInBytesPerSec} tx={r.netOutBytesPerSec} /> },
+    { header: "DB connections", cell: (r) => r.connections },
+    { header: "DB queries/s", className: "w-full", cell: (r) => fmtRps(r.queriesPerSec) },
   ];
 }
 
@@ -101,12 +78,7 @@ const resourceUrl = (u: Usage) =>
 export function UsageMatrix() {
   const [view, setView] = useState<"project" | "resource">("project");
   const { data: projects = [] } = useProjects();
-  const { data } = useQuery({
-    queryKey: ["usage", "live"],
-    queryFn: () => api<{ items: Usage[]; traffic: boolean }>("GET", "/usage/projects"),
-    refetchInterval: 10_000,
-    retry: false,
-  });
+  const { data } = useUsage();
   if (!data) return null;
 
   const total = zero();
@@ -122,16 +94,8 @@ export function UsageMatrix() {
     }
     if (u.kind === "service") row.services++;
     else row.databases++;
-    for (const f of [row, total]) {
-      f.tasks += u.tasks;
-      f.desired += u.desired;
-      f.cpu += u.cpu;
-      f.memoryBytes += u.memoryBytes;
-      f.rps += u.rps;
-      f.errors5xx += u.errors5xx;
-      f.bytesOut += u.bytesOut;
-      f.p95Ms = Math.max(f.p95Ms, u.p95Ms);
-    }
+    addFigures(row, u);
+    addFigures(total, u);
   }
   const rows = [...byProject.values()].sort((a, b) => b.memoryBytes - a.memoryBytes);
 

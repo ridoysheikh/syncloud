@@ -109,13 +109,24 @@ func (v View) Trouble() string {
 
 // Usage is the primary's latest figures.
 type Usage struct {
-	UsedMemoryBytes int64   `json:"usedMemoryBytes"`
-	MaxMemoryBytes  int64   `json:"maxMemoryBytes"`
-	Keys            int64   `json:"keys"`
-	OpsPerSec       float64 `json:"opsPerSec"`
-	Clients         int64   `json:"clients"`
-	HitRate         float64 `json:"hitRate"` // %; -1 before any lookup
-	UptimeSeconds   int64   `json:"uptimeSeconds"`
+	UsedMemoryBytes int64 `json:"usedMemoryBytes"`
+	MaxMemoryBytes  int64 `json:"maxMemoryBytes"`
+	// CPU of every member's container together (100 = one core).
+	CPUPercent float64 `json:"cpuPercent"`
+	Keys       int64   `json:"keys"` // Valkey
+	// OpsPerSec is operations (Valkey) or queries (PostgreSQL) from clients.
+	OpsPerSec     float64 `json:"opsPerSec"`
+	TxPerSec      float64 `json:"txPerSec"` // PostgreSQL
+	Clients       int64   `json:"clients"`  // connections open now
+	ActiveClients int64   `json:"activeClients"`
+	MaxClients    int64   `json:"maxClients"`
+	HitRate       float64 `json:"hitRate"`   // %; -1 before any lookup
+	SizeBytes     int64   `json:"sizeBytes"` // on disk (PostgreSQL)
+	UptimeSeconds int64   `json:"uptimeSeconds"`
+	// Network traffic of every member together, replication and backups
+	// included.
+	NetInPerSec  float64 `json:"netInBytesPerSec"`
+	NetOutPerSec float64 `json:"netOutBytesPerSec"`
 }
 
 // View builds a database's API view.
@@ -130,6 +141,9 @@ func (m *Manager) View(ctx context.Context, d store.Database) View {
 	dataRunning, data, sentRunning, sents := 0, 0, 0, 0
 	primaryUp, primaryProbed := false, false
 	sentinelsReady := 0
+	var cpu, netIn, netOut float64
+	var leader *PGStats
+	var leaderMemory int64
 	for _, mb := range members {
 		x := Member{ID: mb.ID, Name: memberName(mb), Kind: mb.Kind, NodeID: mb.NodeID, State: mb.State, IP: mb.IP, Error: mb.Error, Since: mb.CreatedAt}
 		if n, ok := m.nodes.Get(mb.NodeID); ok {
@@ -164,7 +178,8 @@ func (m *Manager) View(ctx context.Context, d store.Database) View {
 					primaryUp = true
 					hits, misses := l.Info.Float("keyspace_hits"), l.Info.Float("keyspace_misses")
 					v.Usage = Usage{UsedMemoryBytes: x.Memory, MaxMemoryBytes: l.Info.Int("maxmemory"), Keys: l.Info.Keys(),
-						OpsPerSec: x.Ops, Clients: x.Clients, HitRate: -1, UptimeSeconds: l.Info.Int("uptime_in_seconds")}
+						OpsPerSec: x.Ops, Clients: x.Clients, MaxClients: l.Info.Int("maxclients"), HitRate: -1,
+						UptimeSeconds: l.Info.Int("uptime_in_seconds")}
 					if hits+misses > 0 {
 						v.Usage.HitRate = hits / (hits + misses) * 100
 					}
@@ -183,8 +198,22 @@ func (m *Manager) View(ctx context.Context, d store.Database) View {
 		}
 		// PostgreSQL reports no memory or CPU of its own: use what its
 		// container uses. (Valkey's INFO gives the data's own size.)
-		if c, ok := m.containerUsage(mb.ID); ok && d.Engine == EnginePostgres && mb.State == store.TaskRunning {
-			x.Memory, x.CPU = int64(c.GetMemoryBytes()), c.GetCpuPercent()
+		if c, ok := m.containerUsage(mb.ID); ok && mb.State == store.TaskRunning {
+			if d.Engine == EnginePostgres {
+				x.Memory, x.CPU = int64(c.GetMemoryBytes()), c.GetCpuPercent()
+			}
+			cpu += c.GetCpuPercent()
+		}
+		if m.Rates != nil && mb.State == store.TaskRunning {
+			r := m.Rates(mb.ID)
+			netIn, netOut = netIn+r.NetIn, netOut+r.NetOut
+		}
+		if d.Engine == EnginePostgres && mb.Ordinal == st.Primary && mb.Kind == KindData && mb.State == store.TaskRunning {
+			leaderMemory = x.Memory
+			if l != nil && l.PG != nil {
+				leader = l.PG
+				x.Clients, x.Ops = leader.Connections, leader.QPS
+			}
 		}
 		v.Members = append(v.Members, x)
 	}
@@ -195,6 +224,15 @@ func (m *Manager) View(ctx context.Context, d store.Database) View {
 		}
 	}
 	v.SameNode = data > 1 && len(dataNodes) == 1
+	if d.Engine == EnginePostgres {
+		v.Usage = Usage{UsedMemoryBytes: leaderMemory, MaxMemoryBytes: int64(st.MemoryMiB) << 20, HitRate: -1}
+		if s := leader; s != nil {
+			v.Usage.Clients, v.Usage.ActiveClients, v.Usage.MaxClients = s.Connections, s.Active, s.MaxConnections
+			v.Usage.OpsPerSec, v.Usage.TxPerSec, v.Usage.HitRate = s.QPS, s.TPS, s.HitRate
+			v.Usage.SizeBytes, v.Usage.UptimeSeconds = s.SizeBytes, s.UptimeSeconds
+		}
+	}
+	v.Usage.CPUPercent, v.Usage.NetInPerSec, v.Usage.NetOutPerSec = cpu, netIn, netOut
 	if d.Engine == EnginePostgres {
 		var data []Member
 		for _, x := range v.Members {

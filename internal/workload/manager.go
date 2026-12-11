@@ -413,9 +413,9 @@ func (m *Manager) reconcile(ctx context.Context, serviceID string) {
 			for range min(missing, room) {
 				nodeID, why := m.place(ctx, spec, sv.ID, sv.Revision, false)
 				if nodeID == "" {
-					// On the host network the old task may hold the only
-					// port: stop one, then start its replacement.
-					if spec.Network == NetworkHost && len(old) > 0 && !m.stopping(ctx, sv.ID) {
+					// With ports on the node's IP the old task may hold the
+					// only one: stop it, then start its replacement.
+					if len(spec.NodePorts()) > 0 && len(old) > 0 && !m.stopping(ctx, sv.ID) {
 						i := pickVictim(old)
 						m.stop(ctx, old[i], now)
 						old = append(old[:i], old[i+1:]...)
@@ -724,9 +724,10 @@ func (m *Manager) candidates(ctx context.Context, spec Spec, serviceID string, r
 		}
 		return u
 	}
-	// On the host network a node's port holds one task: nodes where one of
-	// the service's ports is already taken are out.
-	hostPorts := spec.Network == NetworkHost && serviceID != ""
+	// A node's port holds one task: nodes where one of the ports the service
+	// opens on its node is already taken are out.
+	opens := spec.NodePorts()
+	hostPorts := len(opens) > 0 && serviceID != ""
 	portTaken := map[string]bool{} // node ID or name
 	if hostPorts {
 		claims, err := m.st.ListPortClaims(ctx)
@@ -734,7 +735,7 @@ func (m *Manager) candidates(ctx context.Context, spec Spec, serviceID string, r
 			return nil, err
 		}
 		for _, c := range claims {
-			if portClaimed(c, spec.Ports) {
+			if portClaimed(c, opens) {
 				portTaken[c.Node] = true
 			}
 		}
@@ -749,7 +750,7 @@ func (m *Manager) candidates(ctx context.Context, spec Spec, serviceID string, r
 		if err != nil {
 			continue
 		}
-		if hostPorts && s.Network == NetworkHost && PortsOverlap(s.Ports, spec.Ports) {
+		if hostPorts && PortsOverlap(s.NodePorts(), opens) {
 			portTaken[t.NodeID] = true
 		}
 		u.expected += s.Resources.Memory
@@ -817,7 +818,7 @@ func (m *Manager) startTask(ctx context.Context, sv store.Service, spec Spec, no
 	}
 	m.publishTask(ctx, t)
 	m.sendRun(ctx, sv, spec, t)
-	if spec.Network == NetworkHost && m.OnNodePorts != nil {
+	if len(spec.NodePorts()) > 0 && m.OnNodePorts != nil {
 		m.OnNodePorts() // the node's firewall opens them
 	}
 	return t, nil
@@ -883,7 +884,7 @@ func (m *Manager) sendRun(ctx context.Context, sv store.Service, spec Spec, t st
 		}
 		spec = s
 	}
-	ts := m.RunSpec(sv, spec, t)
+	ts := m.serviceSpec(sv, spec, t)
 	err := m.gw.Send(t.NodeID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_RunTask{RunTask: &agentv1.RunTask{Spec: ts}}})
 	if err != nil && !errors.Is(err, agentgw.ErrNotConnected) {
 		m.log.Warn("send run", "task", t.ID, "err", err)
@@ -974,7 +975,7 @@ func (m *Manager) PlaceBuild(ctx context.Context, spec Spec) (string, string) {
 // RunSpec builds the agent spec for a job run on a node, with the node's DNS.
 func (m *Manager) RunSpec(sv store.Service, spec Spec, t store.Task) *agentv1.TaskSpec {
 	ts := TaskSpec(sv, spec, t)
-	if spec.Network == NetworkHost && m.NodeIP != nil {
+	if len(spec.NodePorts()) > 0 && m.NodeIP != nil {
 		// What a TURN or SIP server must announce to clients.
 		ts.Env["SYNCLOUD_NODE_IP"] = m.NodeIP(t.NodeID)
 	}
@@ -999,6 +1000,21 @@ func (m *Manager) RunSpec(sv store.Service, spec Spec, t store.Task) *agentv1.Ta
 					ts.Env[k] = v
 				}
 			}
+		}
+	}
+	return ts
+}
+
+// serviceSpec is RunSpec for a service's own task, which also publishes the
+// ports marked for the node's IP; a job run of the service must not.
+func (m *Manager) serviceSpec(sv store.Service, spec Spec, t store.Task) *agentv1.TaskSpec {
+	ts := m.RunSpec(sv, spec, t)
+	if spec.Network == NetworkHost {
+		return ts
+	}
+	for _, p := range spec.NodePorts() {
+		for n := p.Container; n <= p.last(); n++ {
+			ts.Ports = append(ts.Ports, &agentv1.PortBinding{HostPort: uint32(n), ContainerPort: uint32(n), Protocol: p.Protocol})
 		}
 	}
 	return ts
@@ -1168,7 +1184,7 @@ func (m *Manager) onTaskStatus(node store.Node, s *agentv1.TaskStatus) {
 		return
 	}
 	if state != store.TaskRunning && m.OnNodePorts != nil {
-		if s, err := m.SpecFor(ctx, t.ServiceID, t.Revision); err == nil && s.Network == NetworkHost {
+		if s, err := m.SpecFor(ctx, t.ServiceID, t.Revision); err == nil && len(s.NodePorts()) > 0 {
 			m.OnNodePorts()
 		}
 	}
@@ -1261,10 +1277,10 @@ func (m *Manager) NodePorts(ctx context.Context) map[string][]Port {
 	out := map[string][]Port{}
 	for _, t := range tasks {
 		s, err := m.SpecFor(ctx, t.ServiceID, t.Revision)
-		if err != nil || s.Network != NetworkHost {
+		if err != nil {
 			continue
 		}
-		for _, p := range s.Ports {
+		for _, p := range s.NodePorts() {
 			if !slices.Contains(out[t.NodeID], p) {
 				out[t.NodeID] = append(out[t.NodeID], p)
 			}

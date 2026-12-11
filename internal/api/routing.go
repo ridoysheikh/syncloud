@@ -135,11 +135,11 @@ func (s *Server) handleProjectAddresses(w http.ResponseWriter, r *http.Request) 
 			continue
 		}
 		for _, pr := range routes {
-			switch {
-			case pr.Protocol == "http" && pr.Host != "":
+			if pr.Protocol == "http" && pr.Host != "" {
 				out = append(out, projectAddress{Kind: "generated", Service: sv.Name, Environment: e.Name, Port: pr.Port, Protocol: "http",
 					Address: pr.Host, Label: pr.Label != "", Certificate: cert(pr.Host)})
-			case pr.Public:
+			}
+			if pr.Public {
 				out = append(out, projectAddress{Kind: "public", Service: sv.Name, Environment: e.Name, Port: pr.Port, Protocol: pr.Protocol,
 					Address: pr.Address, Allow: pr.Allow})
 			}

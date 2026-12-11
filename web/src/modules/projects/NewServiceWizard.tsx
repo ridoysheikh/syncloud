@@ -29,6 +29,7 @@ import { ChoiceCards, ChoiceField } from "@/ui/choice";
 import {
   AddressesPreview,
   healthSummary,
+  networkDomains,
   networkForm,
   networkRouting,
   networkSpec,
@@ -249,9 +250,8 @@ export function NewServiceWizard() {
         }
         if (policy) await api("PUT", `${path}/autoscaling`, policy);
         // The chosen domain: refused (no grant, taken) leaves no service behind either.
-        const http = f.network.ports.find((p) => p.kind === "http");
-        if (f.network.exposure === "public" && f.network.domain && http) {
-          await api("POST", `${path}/domains`, { host: f.network.domain, port: http.name });
+        for (const r of networkDomains(f.network)) {
+          await api("POST", `${path}/domains`, { host: r.domain, port: r.name });
         }
         if (watches(f)) {
           await api("PUT", `${path}/auto-deploy`, {
@@ -360,7 +360,7 @@ export function NewServiceWizard() {
               />
             )}
             {step === "Network" && (
-              <NetworkStep value={f.network} onChange={(v) => set("network", v)} project={project} />
+              <NetworkStep value={f.network} onChange={(v) => set("network", v)} project={project} env={env} name={f.name} />
             )}
             {step === "Resources" && (
               <ResourcesStep
@@ -549,9 +549,9 @@ function SourceStep({
               onChange={(v) => {
                 set("builder", v);
                 // A static site is served on port 80.
-                const first = f.network.ports[0];
-                if (v === "static" && first?.kind === "http" && first.container === "8080") {
-                  set("network", { ...f.network, ports: [{ ...first, container: "80" }, ...f.network.ports.slice(1)] });
+                const first = f.network.rows[0];
+                if (v === "static" && first?.protocol === "http" && first.container === "8080") {
+                  set("network", { ...f.network, rows: [{ ...first, container: "80" }, ...f.network.rows.slice(1)] });
                 }
               }}
               columns={4}

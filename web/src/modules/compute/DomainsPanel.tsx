@@ -52,9 +52,15 @@ interface ServiceDomain {
 export function DomainsPanel({
   path,
   httpPorts,
+  only,
+  redirects,
 }: {
   path: string;
   httpPorts: string[];
+  /** Show and add the domains of this port alone (inside its row). */
+  only?: string;
+  /** With only: list the redirects, which belong to no port, here too. */
+  redirects?: boolean;
 }) {
   const qc = useQueryClient();
   const key = ["domains", path];
@@ -67,7 +73,10 @@ export function DomainsPanel({
   });
   const project = path.split("/")[2] ?? "";
   const [host, setHost] = useState("");
-  const [port, setPort] = useState("");
+  const [port, setPort] = useState(only ?? "");
+  const rows = only
+    ? data.filter((d) => d.port === only || (redirects && !!d.redirectTo))
+    : data;
   const [mode, setMode] = useState<"route" | "redirect">("route");
   const [prefix, setPrefix] = useState("");
   const [strip, setStrip] = useState(false);
@@ -140,7 +149,7 @@ export function DomainsPanel({
                 spellCheck={false}
               />
             </Field>
-            {httpPorts.length > 1 && (
+            {!only && httpPorts.length > 1 && (
               <Field label="Port">
                 <Select
                   value={port}
@@ -193,7 +202,7 @@ export function DomainsPanel({
         </div>
       )}
       <DataTable
-        rows={data}
+        rows={rows}
         rowKey={(d) => d.id}
         empty={
           !isLoading && (

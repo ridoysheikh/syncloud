@@ -2127,7 +2127,7 @@
         "tags": [
           "databases"
         ],
-        "summary": "History: operations, memory, clients, keys, hit rate, evictions, replication lag, CPU and network",
+        "summary": "History: operations or queries, transactions, memory, clients, keys, hit rate, size, evictions, replication lag, CPU and network",
         "parameters": [
           {
             "name": "database",
@@ -12818,7 +12818,7 @@
         "tags": [
           "usage"
         ],
-        "summary": "What every service and database is using right now: tasks, CPU cores, memory and requests",
+        "summary": "What every service and database is using right now: tasks, CPU cores, memory, requests, network, disk, database connections and queries",
         "responses": {
           "200": {
             "description": "OK",
@@ -12874,7 +12874,13 @@
                           },
                           "bytesOut": {
                             "type": "number"
-                          }
+                          },
+                          "netInBytesPerSec": {"type": "number", "description": "received by its containers"},
+                          "netOutBytesPerSec": {"type": "number", "description": "sent by its containers"},
+                          "diskReadBytesPerSec": {"type": "number"},
+                          "diskWriteBytesPerSec": {"type": "number"},
+                          "connections": {"type": "integer", "description": "databases: connections open now"},
+                          "queriesPerSec": {"type": "number", "description": "databases: queries or operations"}
                         }
                       }
                     }
@@ -21702,6 +21708,14 @@
             "readOnly": true,
             "description": "snapshot of the environment's shared variables for this revision (set by the platform; env wins)"
           },
+          "network": {
+            "type": "string",
+            "enum": [
+              "",
+              "host"
+            ],
+            "description": "host: tasks use their node's own network, so every port is on the node's IP"
+          },
           "ports": {
             "type": "array",
             "items": {
@@ -21712,6 +21726,14 @@
                 },
                 "container": {
                   "type": "integer"
+                },
+                "end": {
+                  "type": "integer",
+                  "description": "ports on the node's IP only: the port is the range container-end"
+                },
+                "nodeIP": {
+                  "type": "boolean",
+                  "description": "tcp/udp: published on the node's own IP under the same number, while the task stays on the private network (at most 500 per service)"
                 },
                 "protocol": {
                   "type": "string",
@@ -25650,14 +25672,25 @@
           },
           "public": {
             "type": "boolean",
-            "description": "tcp/udp: has a public port on the project's load balancer"
+            "description": "has a port on the project's load balancer (http ports are forwarded there as TCP)"
+          },
+          "nodeIP": {
+            "type": "boolean",
+            "description": "opened on the nodes running the service"
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "where the running tasks are reached on their nodes (nodeIP ports)"
           },
           "publicPort": {
             "type": "integer"
           },
           "address": {
             "type": "string",
-            "description": "tcp/udp: host:port clients connect to"
+            "description": "load balancer port: host:port clients connect to"
           },
           "allow": {
             "type": "array",

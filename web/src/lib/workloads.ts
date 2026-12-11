@@ -7,8 +7,10 @@ export interface Port {
   name?: string;
   container: number;
   protocol?: "http" | "tcp" | "udp";
-  /** Host network only: the port is the range container–end. */
+  /** Ports on the server's IP only: the port is the range container–end. */
   end?: number;
+  /** Published on the server's own IP; the task stays on the private network. */
+  nodeIP?: boolean;
 }
 
 /**

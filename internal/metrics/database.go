@@ -41,8 +41,12 @@ func (s *Store) Database(ctx context.Context, databaseID string, d time.Duration
 		{"evictions", fmt.Sprintf(`sum(rate(syncloud_db_expired_keys_total{%s}[%s]))`, sel, w), label("expired")},
 		{"lag", fmt.Sprintf(`max by (member) (max_over_time(syncloud_db_replication_lag_bytes{%s}[%s]))`, sel, g), byMember},
 		{"cpu", fmt.Sprintf(`max by (member) (avg_over_time(syncloud_db_cpu_percent{%s}[%s]))`, sel, g), byMember},
-		{"network", fmt.Sprintf(`sum(rate(syncloud_db_net_input_bytes_total{%s}[%s]))`, sel, w), label("in")},
-		{"network", fmt.Sprintf(`sum(rate(syncloud_db_net_output_bytes_total{%s}[%s]))`, sel, w), label("out")},
+		{"tx", fmt.Sprintf(`max(avg_over_time(syncloud_db_tx_per_sec{%s}[%s]))`, sel, g), label("transactions")},
+		{"cacheHit", fmt.Sprintf(`max(avg_over_time(syncloud_db_cache_hit_percent{%s}[%s]))`, sel, g), label("cache hit")},
+		{"size", fmt.Sprintf(`max(last_over_time(syncloud_db_size_bytes{%s}[%s]))`, sel, g), label("size")},
+		// Every member's traffic, replication and backups included.
+		{"network", fmt.Sprintf(`sum(rate(syncloud_task_net_rx_bytes_total{service_id=%q}[%s]))`, databaseID, w), label("in")},
+		{"network", fmt.Sprintf(`sum(rate(syncloud_task_net_tx_bytes_total{service_id=%q}[%s]))`, databaseID, w), label("out")},
 		// What each member's container uses (every engine), keyed by task
 		// ID; the API renames the series to the member.
 		{"containerCpu", fmt.Sprintf(`max by (task) (avg_over_time(syncloud_task_cpu_percent{service_id=%q}[%s]))`, databaseID, g), byTask},
@@ -55,7 +59,7 @@ func (s *Store) Database(ctx context.Context, databaseID string, d time.Duration
 		}
 		res.Charts[q.chart] = append(res.Charts[q.chart], series...)
 	}
-	for _, c := range []string{"ops", "memory", "maxmemory", "clients", "keys", "hitRate", "evictions", "lag", "cpu", "network", "containerCpu", "containerMemory"} {
+	for _, c := range []string{"ops", "memory", "maxmemory", "clients", "keys", "hitRate", "tx", "cacheHit", "size", "evictions", "lag", "cpu", "network", "containerCpu", "containerMemory"} {
 		if res.Charts[c] == nil {
 			res.Charts[c] = []Series{}
 		}

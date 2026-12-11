@@ -80,6 +80,10 @@ type dbView struct {
 		OpsPerSec       float64 `json:"opsPerSec"`
 		Clients         int64   `json:"clients"`
 		HitRate         float64 `json:"hitRate"`
+		CPUPercent      float64 `json:"cpuPercent"`
+		SizeBytes       int64   `json:"sizeBytes"`
+		NetIn           float64 `json:"netInBytesPerSec"`
+		NetOut          float64 `json:"netOutBytesPerSec"`
 	} `json:"usage"`
 }
 
@@ -421,7 +425,12 @@ func (a *app) databasesCmd() *cobra.Command {
 			fmt.Fprintf(a.out, "access:     %s\n", orDash(strings.Join(v.Network.Access, ", ")))
 			fmt.Fprintf(a.out, "memory:     %d MiB now (%d–%d), %s used\nreplicas:   %d now (%d–%d)\n", v.State.MemoryMiB, v.Spec.Memory.Min, v.Spec.Memory.Max,
 				bytesIEC(uint64(v.Usage.UsedMemoryBytes)), v.State.Replicas, v.Spec.Replicas.Min, v.Spec.Replicas.Max)
-			fmt.Fprintf(a.out, "usage:      %d keys, %.0f ops/s, %d clients\n\n", v.Usage.Keys, v.Usage.OpsPerSec, v.Usage.Clients)
+			holds := fmt.Sprintf("%d keys", v.Usage.Keys)
+			if v.Engine == "postgres" {
+				holds = bytesIEC(uint64(v.Usage.SizeBytes)) + " on disk"
+			}
+			fmt.Fprintf(a.out, "usage:      %s, %.0f queries/s, %d connections, %.1f%% CPU\nnetwork:    %s/s in, %s/s out\n\n",
+				holds, v.Usage.OpsPerSec, v.Usage.Clients, v.Usage.CPUPercent, bytesIEC(uint64(v.Usage.NetIn)), bytesIEC(uint64(v.Usage.NetOut)))
 			rows := [][]string{}
 			for _, m := range v.Members {
 				lag := "-"

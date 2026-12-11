@@ -1,6 +1,15 @@
 # Domains and ports
 
-How each port of a service is reached is set on its **Networking** tab. The project's **Domains** tab lists every address in an environment.
+How a service is reached is set in one list on its **Networking** tab (and in the new-service wizard). Each row has a name, a type (HTTP, TCP or UDP), the container port and **Reached by**:
+
+| Reached by | For | What it gives |
+| --- | --- | --- |
+| **URL** | HTTP | a generated address, a custom domain, or both, over HTTPS on 80/443 |
+| **Load balancer IP** | HTTP, TCP, UDP | a port on the project's load balancer; an HTTP port can keep its URL too |
+| **Server IP** | TCP, UDP | the port on the IP of the server running the task, with the client's real address (TURN, SIP, game servers) |
+| **Private** | all | only inside the cluster |
+
+The settings of each choice appear on its row. The **Load balancer** panel below the list holds the project's load balancer settings, and the project's **Load Balancer** tab lists every service behind it with the same port editor. The project's **Domains** tab lists every address in an environment.
 
 ## The generated address
 
@@ -55,7 +64,7 @@ synctl services domains add web www.shop.example.com -p shop --redirect-to shop.
 
 Websites and APIs need no port of their own: they share 80 and 443 through Traefik. TCP and UDP ports (mail, MQTT, game servers, SIP, databases you run yourself…) are private by default. Make one **public**, and clients reach it on the project's load balancer: the controller and the edge nodes, or the project's [own load balancers](../operations/nodes-and-pools.md#project-load-balancers).
 
-In the dashboard, create the service as **Public TCP/UDP**. Pick a preset (mail server, MQTT, Minecraft) or add the ports yourself. On an existing service, use its **Networking** tab.
+In the dashboard, set the port's type to TCP or UDP and **Reached by** to **Load balancer IP**, then choose the same number as the container port, another one, or an automatic one. **Add a common server's ports** fills in a mail server, TURN, SIP, MQTT or Minecraft.
 
 ```sh
 synctl services expose game udp -p arcade --public                    # an automatic port (20000–20999)
@@ -137,6 +146,34 @@ A mail server needs a few things outside SynCloud:
 - **reverse DNS (PTR)** for the load balancer's IP, set at your provider.
 
 Many providers (Hetzner, DigitalOcean) block **outgoing** port 25 by default. Sending needs a relay or an unblock request.
+
+## Ports on a server's own IP
+
+Some protocols need to see the client's address or open many ports. Set **Reached by** to **Server IP**, or in a spec:
+
+```json
+{ "name": "turn", "container": 3478, "protocol": "udp", "nodeIP": true }
+```
+
+```sh
+synctl services create turn -p calls --image coturn/coturn:4 --port 8080/http --port 3478/udp@node
+synctl services create media -p calls --image my/sfu --port 40000-40100/udp@node
+```
+
+- The port is open on the IP of each server running a task. The app gets that IP in `SYNCLOUD_NODE_IP`.
+- The service keeps its private network, so it can still have URLs, load balancer ports, security groups and its private name on its other ports.
+- One task per server, and a new revision stops the old task before starting the new one, because both need the same port.
+- At most 500 published ports per service. For more, **Run on the server's own network** (`"network": "host"`) removes the private network from the whole service.
+
+## HTTP on a load balancer port
+
+An HTTP port can also be reached at `IP:port`, without a domain:
+
+```sh
+synctl services expose web http -p shop --public-port 8088
+```
+
+It's forwarded as plain TCP unless you turn on TLS at the load balancer.
 
 ## Private access
 

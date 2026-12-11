@@ -557,6 +557,8 @@ type ServicePort struct {
 	Name      string `json:"name,omitempty"`
 	Container int    `json:"container"`
 	Protocol  string `json:"protocol,omitempty"`
+	End       int    `json:"end,omitempty"`    // the range container–end (node IP ports)
+	NodeIP    bool   `json:"nodeIP,omitempty"` // published on the node's own IP
 }
 
 type ServiceSpec struct {
@@ -843,7 +845,9 @@ func (c *Client) GetService(ctx context.Context, project, env, name string) (Ser
 	return out, c.Do(ctx, "GET", svcPath(project, env, name), nil, &out)
 }
 
-func (c *Client) ApplyService(ctx context.Context, project, env, name string, spec ServiceSpec) (Service, error) {
+// ApplyService sends spec (a ServiceSpec, or a document as the user wrote it,
+// so that no field is lost to this client's types).
+func (c *Client) ApplyService(ctx context.Context, project, env, name string, spec any) (Service, error) {
 	var out Service
 	return out, c.Do(ctx, "PUT", svcPath(project, env, name), spec, &out)
 }
@@ -1012,6 +1016,9 @@ type PortRoute struct {
 	PortMode      string `json:"portMode"`
 	ProxyProtocol bool   `json:"proxyProtocol"`
 	TLS           string `json:"tls"`
+	// NodeIP: opened on the nodes running the service, at Addresses.
+	NodeIP    bool     `json:"nodeIP,omitempty"`
+	Addresses []string `json:"addresses,omitempty"`
 }
 
 // RoutingInput changes one port's routing; nil fields keep their value.

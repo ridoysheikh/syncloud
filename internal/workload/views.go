@@ -343,6 +343,9 @@ func (m *Manager) Apply(ctx context.Context, env store.Environment, name string,
 		if err := m.rollout(ctx, sv, spec.Canonical(), desired, actor, true, ""); err != nil {
 			return ServiceView{}, false, err
 		}
+		if cur != nil {
+			m.releaseMoved(ctx, sv.ID, *cur, spec)
+		}
 	}
 	m.routesDirty()
 	if m.OnChange != nil {
