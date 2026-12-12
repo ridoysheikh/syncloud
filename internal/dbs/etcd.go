@@ -122,10 +122,6 @@ func (m *Manager) reconcileEtcd(ctx context.Context) {
 	if len(members) == 0 && !m.needsEtcd(ctx) {
 		return
 	}
-	// etcd runs from the default PostgreSQL image.
-	if err := m.imageReady(ctx, m.pgImage(pgDefaultVersion)); err != nil {
-		return
-	}
 	now := m.now().UTC()
 	// What etcd lists (it needs a quorum to answer): nil while it does not.
 	list, lerr := m.etcdList(ctx)
@@ -248,7 +244,16 @@ func (m *Manager) reconcileEtcd(ctx context.Context) {
 	// while the rest are running, so the cluster keeps its quorum. The
 	// member keeps its data volume.
 	for _, mb := range members {
-		if mb.SpecHash == "" || mb.SpecHash == specHash(m.etcdSpec(mb)) {
+		ts := m.etcdSpec(mb)
+		h := specHash(ts)
+		if mb.SpecHash == "" || mb.SpecHash == h {
+			continue
+		}
+		if sameBuild(ts, mb.SpecHash) {
+			mb.SpecHash = h
+			if err := m.st.UpdateEtcdMember(ctx, mb, mb.UpdatedAt); err != nil {
+				m.log.Warn("update etcd member", "member", mb.ID, "err", err)
+			}
 			continue
 		}
 		others := true

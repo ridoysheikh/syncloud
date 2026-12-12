@@ -195,16 +195,18 @@ func TestTransientFilesSkipped(t *testing.T) {
 	}
 	defer st.Close()
 	for _, f := range []string{"images/postgres-17.tar.gz", "images/.layout-1/blobs/sha256/x", "registry/blobs/sha256/.gz-1",
-		"master.key.wrapped.tmp", "controller-run.json.tmp", "local-rejoin.token", "ca.key"} {
+		"master.key.wrapped.tmp", "controller-run.json.tmp", "local-rejoin.token", "ca.key",
+		"upgrade/state.json", "upgrade/20261212-000000/syncloud-controller.prev", "upgrade/20261212-000000/release/syncloud-agent-linux-amd64"} {
 		os.MkdirAll(filepath.Join(src, filepath.Dir(f)), 0o700)
 		os.WriteFile(filepath.Join(src, f), []byte("x"), 0o600)
 	}
-	for _, rel := range []string{"images", "images/a", ".layout-1/x", "registry/blobs/sha256/.gz-9", "a.tmp", "local-rejoin.token"} {
+	for _, rel := range []string{"images", "images/a", ".layout-1/x", "registry/blobs/sha256/.gz-9", "a.tmp", "local-rejoin.token",
+		"upgrade", "upgrade/20261212-000000/syncloud.db"} {
 		if !skipped(rel) {
 			t.Errorf("%s is backed up", rel)
 		}
 	}
-	for _, rel := range []string{"ca.key", "registry/registry-token.key", "imagesx/a", "gitserver-ca/ca.crt"} {
+	for _, rel := range []string{"ca.key", "registry/registry-token.key", "imagesx/a", "upgradex/a", "gitserver-ca/ca.crt"} {
 		if skipped(rel) {
 			t.Errorf("%s is skipped", rel)
 		}

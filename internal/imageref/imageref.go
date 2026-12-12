@@ -262,3 +262,17 @@ func parseChallenge(h string) (string, map[string]string) {
 	}
 	return scheme, params
 }
+
+// Local splits an image in the built-in registry ("@registry/repo:tag") into
+// its repository and tag; ok is false for any other image.
+func Local(image string) (repo, tag string, ok bool) {
+	path, ok := strings.CutPrefix(image, "@registry/")
+	if !ok {
+		return "", "", false
+	}
+	repo, tag = path, "latest"
+	if i := strings.LastIndexByte(path, ':'); i > strings.LastIndexByte(path, '/') {
+		repo, tag = path[:i], path[i+1:]
+	}
+	return repo, tag, true
+}

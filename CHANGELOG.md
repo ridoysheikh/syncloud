@@ -2,6 +2,25 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org): from 1.0, breaking changes come only in a new major version. Releases before 1.0 could break things in a minor version, and each entry says how to upgrade.
 
+## [1.4.3] - 2026-12-13
+
+### Upgrading
+
+- Upgrade the controller **and the agents**. Keeping the old container when an image cannot be pulled needs the new agent.
+- **Every server that runs PostgreSQL now needs to reach Docker Hub.** Databases that are running are not restarted: they keep their containers. A new or replaced member pulls the image from Docker Hub (about 500 MB, once per server).
+- Servers without access to Docker Hub: set `SYNCLOUD_POSTGRES_IMAGE=18=<image>,17=<image>` in `/etc/syncloud/controller.env` to images they can reach. A cluster that already has databases has them in its built-in registry, as `@registry/syncloud-system/postgres:18-r4` and `:17-r5`.
+
+### Changed
+
+- **The PostgreSQL images are public on Docker Hub** (`ridoysheikh778/syncloud-postgres`), pinned by digest. Releases no longer carry them as files, and the controller no longer downloads them and loads them into its registry. These are the same builds as in 1.4.2.
+- **Auto-deploy of images in the built-in registry follows a record of pushes.** SynCloud keeps what each tag points to in its own database, written when the registry reports a push, and services deploy from that. Before, it asked the registry every 15 seconds for every watched service, and with the registry on S3 each question was billed storage requests: one server with 7 watched services made about 160,000 reads a day doing nothing.
+- **The registry is asked only as a backstop:** for a tag with no record yet, once an hour per tag in case a notification was lost, and when you redeploy or check by hand.
+
+### Fixed
+
+- **A failed image pull no longer takes a running container down.** A server pulls the new image first and replaces the container only after that.
+- **Controller backups no longer carry `upgrade/`**: the downloaded releases and previous binaries of the last upgrades, which made each backup much larger.
+
 ## [1.4.2] - 2026-12-12
 
 ### Upgrading

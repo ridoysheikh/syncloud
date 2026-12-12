@@ -21,7 +21,7 @@ import (
 
 type moveOptions struct {
 	from, pin, tokenFile, keyFile, dataDir, envFile, agentDir, publicIP string
-	postgresImage, releaseURL, downloads                                string
+	postgresImage                                                       string
 	yes                                                                 bool
 }
 
@@ -178,7 +178,6 @@ func recoverMove(o moveOptions) error {
 		return fmt.Errorf("%w (the old controller waits: run this again, or cancel the move there)", err)
 	}
 	kept = true
-	keepImages(o.dataDir)
 	fmt.Fprintf(os.Stderr, "\nRestored %d files. Start the controller: it copies the data, verifies it and\nthen takes the cluster over by itself.\n", r.Files)
 	return nil
 }

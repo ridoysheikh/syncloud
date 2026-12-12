@@ -23,11 +23,11 @@ The installer writes `/etc/syncloud/controller.env`. Every flag of `syncloud-con
 | `--controller-schedulable` | `0` | whether general services may run on the controller node |
 | `--build-node` | any node | run Git builds on this node |
 | `--registry-pull-host` | `registry.<base-domain>` | the host nodes pull built-in registry images from |
-| `--release-url` | `https://github.com/ridoysheikh/syncloud` | where upgrades and the PostgreSQL images come from ([Upgrades](../operations/upgrades.md)) |
+| `--release-url` | `https://github.com/ridoysheikh/syncloud` | where upgrades come from ([Upgrades](../operations/upgrades.md)) |
 | `--release-channel` | `stable` | `stable` or `beta` |
 | `--upgrade-settle` | `2m` | how long an upgraded controller must stay healthy |
-| `--downloads-dir` | `/usr/local/lib/syncloud/downloads` | binaries served to joining nodes at `/downloads/`; `images/` holds placed image archives |
-| `--postgres-image` | the release's images | override per major version: `18=IMAGE,17=IMAGE` |
+| `--downloads-dir` | `/usr/local/lib/syncloud/downloads` | binaries served to joining nodes at `/downloads/` |
+| `--postgres-image` | the release's pinned images on Docker Hub | override per major version: `18=IMAGE,17=IMAGE` |
 | `--firewall`, `--security-groups`, `--central-probes` | on | turn the host firewall, container isolation or controller probes off |
 | `--system-tasks` | on | run the platform components (Traefik, registry, metrics, logs) on this host |
 | `--shell-image` | `alpine:3.22` | the Cloud Shell container |
@@ -66,5 +66,5 @@ The agent is configured when it joins (`syncloud-agent join`). Its state lives i
 | `/var/lib/syncloud/` | controller state: database, CA, keys, upgrade snapshots |
 | `/var/lib/syncloud-agent/` | agent identity and state |
 | `/usr/local/bin/syncloud-{controller,agent}` | binaries |
-| `/usr/local/lib/syncloud/downloads/` | binaries for joining nodes, and image archives |
+| `/usr/local/lib/syncloud/downloads/` | binaries for joining nodes |
 | `/etc/systemd/system/syncloud-{controller,agent}.service` | systemd units |

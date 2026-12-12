@@ -34,7 +34,7 @@
 - **Agents dial out.** Nodes need no inbound port besides WireGuard, so nodes behind NAT work.
 - **No Kubernetes.** Docker on each node, and the scheduler, health checks, rolling deploys, service VIPs (nftables) and DNS are SynCloud's own.
 - **Encrypted at rest where it matters.** Secrets (Git tokens, S3 keys, database passwords, build variables) are sealed with a master key, which is wrapped by your recovery key in backups.
-- **Self-contained releases.** Binaries, the installer and the managed PostgreSQL images are all files of a GitHub release. The cluster needs no outside registry of ours.
+- **Releases.** Binaries and the installer are files of a GitHub release. The managed PostgreSQL images are public on Docker Hub, and each release pins their digests.
 
 ## Inside a node
 

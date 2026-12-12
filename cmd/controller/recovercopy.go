@@ -19,14 +19,10 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/move"
 	"github.com/ridoysheikh/syncloud/internal/precopy"
 	"github.com/ridoysheikh/syncloud/internal/recovery"
-	"github.com/ridoysheikh/syncloud/internal/registry"
 	"github.com/ridoysheikh/syncloud/internal/s3"
 	"github.com/ridoysheikh/syncloud/internal/secrets"
 	"github.com/ridoysheikh/syncloud/internal/store"
-	"github.com/ridoysheikh/syncloud/internal/sysimage"
 	"github.com/ridoysheikh/syncloud/internal/system"
-	"github.com/ridoysheikh/syncloud/internal/upgrade"
-	"github.com/ridoysheikh/syncloud/internal/version"
 )
 
 // A short-downtime move (Phase 29e): before the old controller stops
@@ -378,19 +374,6 @@ func (c *copying) confirm(ctx context.Context, final recovery.Candidate, recover
 	return out
 }
 
-// imageStage holds release archives downloaded before there is a data
-// directory.
-func imageStage(dataDir string) string { return filepath.Clean(dataDir) + ".images" }
-
-// keepImages moves the downloaded archives where the controller looks, so
-// that it does not download them again.
-func keepImages(dataDir string) {
-	to := filepath.Join(dataDir, "images")
-	if _, err := os.Stat(to); errors.Is(err, os.ErrNotExist) {
-		_ = os.Rename(imageStage(dataDir), to)
-	}
-}
-
 // platformImages are the public images the restored controller will start.
 func platformImages(ctx context.Context, st *store.Store, box *secrets.Box, log *slog.Logger) []string {
 	out := []string{system.ImageTraefik, system.ImageRegistry, system.ImageVictoriaMetrics, system.ImageVictoriaLogs}
@@ -419,10 +402,6 @@ var newCopyTools = func(o moveOptions, receiver string) (copyTools, error) {
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	d := docker.New(docker.DefaultSocket)
-	seeder := &sysimage.Seeder{Source: upgrade.Source{Base: o.releaseURL}, Version: version.Version,
-		Dir: filepath.Join(o.downloads, "images"), WorkDir: imageStage(o.dataDir)}
-	// A release image is loaded without the registry's name.
-	local := func(v string) string { return strings.TrimPrefix(images[v], sysimage.RegistryPrefix) }
 	pull := func(ctx context.Context, ref string) error {
 		if has, err := d.ImageExists(ctx, ref); err != nil || has {
 			return err
@@ -430,28 +409,13 @@ var newCopyTools = func(o moveOptions, receiver string) (copyTools, error) {
 		return d.Pull(ctx, ref, "")
 	}
 	return copyTools{
-		copier: precopy.Copier{Docker: d, Move: receiver, Image: local},
+		copier: precopy.Copier{Docker: d, Move: receiver, Image: func(v string) string { return images[v] }},
 		pull:   pull,
 		image: func(ctx context.Context, v string) error {
-			ref := images[v]
-			if ref == "" {
+			if images[v] == "" {
 				return fmt.Errorf("PostgreSQL %s has no image", v)
 			}
-			if !strings.HasPrefix(ref, sysimage.RegistryPrefix) {
-				return pull(ctx, ref)
-			}
-			if has, err := d.ImageExists(ctx, local(v)); err != nil || has {
-				return err
-			}
-			dir, done, err := seeder.Fetch(ctx, ref)
-			if err != nil {
-				return err
-			}
-			defer done()
-			r, w := io.Pipe()
-			go func() { w.CloseWithError(registry.DockerArchive(dir, local(v), w)) }()
-			defer r.Close()
-			return d.LoadImage(ctx, r)
+			return pull(ctx, images[v])
 		},
 		plan: func(ctx context.Context, c recovery.Candidate, recoveryKey string, ids []string) (copyPlan, error) {
 			var out copyPlan

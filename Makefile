@@ -1,4 +1,4 @@
-.PHONY: all build controller agent synctl web proto test vet fmt dev dev-controller dev-agent dev-web clean release check e2e e2e-quick postgres-image
+.PHONY: all build controller agent synctl web proto test vet fmt dev dev-controller dev-agent dev-web clean release check e2e e2e-quick postgres-image postgres-publish
 
 # The version without the tag's "v" (v0.1.0 → 0.1.0).
 VERSION ?= $(patsubst v%,%,$(shell git describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev))
@@ -27,6 +27,17 @@ postgres-image: $(addprefix postgres-image-,$(POSTGRES_MAJORS))
 postgres-image-%:
 	docker build --build-arg PG_MAJOR=$* -t syncloud-postgres:$(call pg_tag,$*) images/postgres
 
+## postgres-publish: push the PostgreSQL images to Docker Hub (needs docker login) and print the digests to pin in internal/system.
+##   A published tag is never pushed again: raise it first.
+POSTGRES_HUB := $(shell sed -n 's/.*PostgresHubImage *= *"\(.*\)"/\1/p' internal/system/manifest.go)
+postgres-publish: $(addprefix postgres-publish-,$(POSTGRES_MAJORS))
+postgres-publish-%:
+	@if docker manifest inspect $(POSTGRES_HUB):$(call pg_tag,$*) >/dev/null 2>&1; then \
+	  echo "$(POSTGRES_HUB):$(call pg_tag,$*) is published already: raise PostgresTag$* in internal/system" >&2; exit 1; fi
+	$(MAKE) postgres-image-$*
+	docker tag syncloud-postgres:$(call pg_tag,$*) $(POSTGRES_HUB):$(call pg_tag,$*)
+	docker push $(POSTGRES_HUB):$(call pg_tag,$*)
+
 web: web/node_modules
 	cd web && pnpm run build
 	@touch internal/web/dist/.gitkeep
@@ -37,9 +48,7 @@ web/node_modules: web/package.json web/pnpm-lock.yaml
 
 ## release: build a release locally into dist/ (make release VERSION=0.1.0):
 ##   raw binaries (what install.sh and upgrades fetch), tar.gz bundles per
-##   platform, the PostgreSQL image archives, install.sh and SHA256SUMS.
-##   RELEASE_IMAGES=0 skips the images (they need make postgres-image first).
-RELEASE_IMAGES ?= 1
+##   platform, install.sh and SHA256SUMS.
 release: web
 	rm -rf dist && mkdir -p dist
 	@echo "== binaries $(VERSION)"
@@ -70,14 +79,6 @@ release: web
 	  tar -C dist/.pkg --owner=0 --group=0 -czf dist/$$b.tar.gz $$b; \
 	done
 	rm -rf dist/.pkg
-ifeq ($(RELEASE_IMAGES),1)
-	@echo "== PostgreSQL images (linux/amd64)"
-	set -e; for major in $(POSTGRES_MAJORS); do \
-	  tag=$$(sed -n "s/.*PostgresTag$$major *= *\"\(.*\)\"/\1/p" internal/system/manifest.go); \
-	  docker image inspect syncloud-postgres:$$tag >/dev/null 2>&1 || $(MAKE) postgres-image-$$major; \
-	  go run ./tools/imagepack syncloud-postgres:$$tag $$tag dist/syncloud-postgres-$$tag-linux-amd64.tar.gz; \
-	done
-endif
 	cd dist && sha256sum * > SHA256SUMS
 	@echo "== dist/"; ls -lh dist
 

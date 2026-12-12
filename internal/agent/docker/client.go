@@ -106,38 +106,6 @@ func (c *Client) Version(ctx context.Context) (string, error) {
 	return v.Version, c.json(ctx, "GET", "/version", nil, nil, &v)
 }
 
-// LoadImage imports a "docker load" archive.
-func (c *Client) LoadImage(ctx context.Context, archive io.Reader) error {
-	req, err := http.NewRequestWithContext(ctx, "POST", "http://docker/"+APIVersion+"/images/load?quiet=1", archive)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/x-tar")
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode >= 300 {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return &Error{Status: resp.StatusCode, Message: strings.TrimSpace(string(b))}
-	}
-	dec := json.NewDecoder(resp.Body)
-	for {
-		var line struct {
-			Error string `json:"error"`
-		}
-		if err := dec.Decode(&line); errors.Is(err, io.EOF) {
-			return nil
-		} else if err != nil {
-			return fmt.Errorf("read docker's answer: %w", err)
-		}
-		if line.Error != "" {
-			return fmt.Errorf("docker: load the image: %s", line.Error)
-		}
-	}
-}
-
 func (c *Client) ImageExists(ctx context.Context, ref string) (bool, error) {
 	err := c.json(ctx, "GET", "/images/"+ref+"/json", nil, nil, nil)
 	if IsNotFound(err) {

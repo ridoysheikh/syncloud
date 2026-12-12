@@ -81,7 +81,6 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/secrets"
 	"github.com/ridoysheikh/syncloud/internal/shell"
 	"github.com/ridoysheikh/syncloud/internal/store"
-	"github.com/ridoysheikh/syncloud/internal/sysimage"
 	"github.com/ridoysheikh/syncloud/internal/system"
 	"github.com/ridoysheikh/syncloud/internal/traefik"
 	"github.com/ridoysheikh/syncloud/internal/upgrade"
@@ -724,19 +723,9 @@ func serve(args []string) error {
 		}
 		return []string{mesh.Subnet(nn.SubnetIndex).Addr().Next().String()}, search
 	}
-	// The managed PostgreSQL images come with the release and are loaded
-	// into the built-in registry the first time a database needs one.
+	// etcd and PostgreSQL run the pinned public images (system.PostgresImages).
 	dbMgr.ResolveImage = workloads.ResolveImage
 	dbMgr.RegistryCA = workloads.RegistryCA
-	seeder := &sysimage.Seeder{
-		Registry: &dockerregistry.Browser{URL: "http://" + system.RegistryAddr, Issuer: regIssuer},
-		Source:   upgrade.Source{Base: cfg.ReleaseURL},
-		Version:  version.Version,
-		Dir:      filepath.Join(cfg.DownloadsDir, "images"),
-		WorkDir:  filepath.Join(cfg.DataDir, "images"),
-		Log:      log,
-	}
-	dbMgr.ImageReady = seeder.Ensure
 	gw.AddHooks(dbMgr.Hooks())
 	// A rehearsal, a move's new server while it verifies, and a controller
 	// that handed the cluster over take only this server's own agent.
@@ -861,13 +850,9 @@ func serve(args []string) error {
 	// the built-in registry directly, others with stored upstream credentials.
 	digests := &imageref.Resolver{Creds: upstreams.Credential}
 	workloads.ResolveDigest = func(ctx context.Context, image string) (string, error) {
-		path, ok := strings.CutPrefix(image, sysimage.RegistryPrefix)
+		repo, tag, ok := imageref.Local(image)
 		if !ok {
 			return digests.Digest(ctx, image)
-		}
-		repo, tag := path, "latest"
-		if i := strings.LastIndexByte(path, ':'); i > strings.LastIndexByte(path, '/') {
-			repo, tag = path[:i], path[i+1:]
 		}
 		d, err := regBrowser.Digest(ctx, repo, tag)
 		if errors.Is(err, dockerregistry.ErrManifestNotFound) {

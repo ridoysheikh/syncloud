@@ -174,45 +174,6 @@ func (s Source) get(ctx context.Context, rel string, limit int64) ([]byte, error
 	return io.ReadAll(io.LimitReader(r, limit))
 }
 
-// FetchFile downloads one file of a release to dst, checked against the
-// release's SHA256SUMS (for large files such as image archives).
-func (s Source) FetchFile(ctx context.Context, version, name, dst string) error {
-	version = strings.TrimPrefix(version, "v")
-	if !ValidVersion(version) || !ValidVersion(name) {
-		return fmt.Errorf("invalid release file %q of %q", name, version)
-	}
-	sums, err := s.get(ctx, version+"/SHA256SUMS", 1<<20)
-	if err != nil {
-		return fmt.Errorf("release %s: %w", version, err)
-	}
-	want, ok := parseSums(sums)[name]
-	if !ok {
-		return fmt.Errorf("release %s has no %s", version, name)
-	}
-	r, err := s.open(ctx, version+"/"+name)
-	if err != nil {
-		return err
-	}
-	defer r.Close()
-	f, err := os.CreateTemp(filepath.Dir(dst), ".download-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	h := sha256.New()
-	if _, err := io.Copy(io.MultiWriter(f, h), r); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if hex.EncodeToString(h.Sum(nil)) != want {
-		return fmt.Errorf("%s: checksum mismatch", name)
-	}
-	return os.Rename(f.Name(), dst)
-}
-
 // Latest is the version a channel points at.
 func (s Source) Latest(ctx context.Context, channel string) (string, error) {
 	if channel == "" {

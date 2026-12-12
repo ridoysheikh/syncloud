@@ -18,7 +18,6 @@
 | `images/postgres` | the managed PostgreSQL image |
 | `sdk/` | the Go and TypeScript SDKs |
 | `scripts/` | `install.sh` and `release.sh` |
-| `tools/imagepack` | packs a Docker image into a release archive |
 | `test/` | end-to-end, load and VM tests |
 | `plan/PLAN.md` | the design, decisions and progress |
 
@@ -27,7 +26,7 @@
 ```sh
 make build            # dashboard + bin/syncloud-controller, bin/syncloud-agent, bin/synctl
 make postgres-image   # syncloud-postgres:<tag> for each major version
-make release VERSION=0.1.0 RELEASE_IMAGES=0   # everything a release carries, into dist/
+make release VERSION=0.1.0   # everything a release carries, into dist/
 ```
 
 ## Run it locally

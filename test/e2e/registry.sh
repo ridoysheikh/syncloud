@@ -72,6 +72,26 @@ for _ in $(seq 1 60); do api "$SVC/tasks" | grep -q '"revision":2,[^}]*"state":"
 api "$SVC/tasks" | grep -q '"revision":2,[^}]*"state":"running"' || fail "revision 2 did not start"
 echo "  ✓ a new image is pre-pulled on the service's node before the rolling update"
 
+echo "== auto-deploy"
+# The watcher follows the pushes the registry reports (registry_tags) instead
+# of asking it: every question is billed storage requests on S3. The
+# controller's requests are the Go client's; docker's own are not counted.
+checks() { x $E2E-ctl sh -c "docker logs \$(docker ps -q --filter name=registry | head -1) 2>&1 | grep '\"HEAD /v2/shop/hello/manifests/v2 ' | grep -c Go-http-client || true"; }
+x $E2E-ctl sh -c "echo '$KSEC' | docker login 127.0.0.1:5000 -u '$KID' --password-stdin" >/dev/null 2>&1
+api -X PUT "$SVC/auto-deploy" -d '{"autoDeploy":true}' | grep -q '"autoDeploy":true' || fail "turn auto-deploy on"
+for _ in $(seq 1 30); do api "$SVC/auto-deploy" | grep -q '"checkedAt":"20' && break; sleep 2; done
+api "$SVC/auto-deploy" | grep -q '"checkedAt":"20' || fail "no first check: $(api "$SVC/auto-deploy")"
+before=$(checks); [ "$before" -ge 1 ] || fail "the registry log shows no manifest check"
+sleep 45
+[ "$(checks)" = "$before" ] || fail "asked the registry with nothing pushed: $before, then $(checks)"
+# The local tag stays: the deploy can start before an rmi would run.
+x $E2E-ctl sh -c "printf 'FROM busybox:1.37\nRUN echo three > /v\n' | docker build -q -t 127.0.0.1:5000/shop/hello:v2 - >/dev/null && docker push -q 127.0.0.1:5000/shop/hello:v2 >/dev/null" || fail "push v2 again"
+x $E2E-ctl docker logout 127.0.0.1:5000 >/dev/null
+for _ in $(seq 1 60); do api "$SVC/tasks" | grep -q '"revision":3,[^}]*"state":"running"' && break; sleep 2; done
+api "$SVC/tasks" | grep -q '"revision":3,[^}]*"state":"running"' || { api "localhost:7070/api/v1/registry/events?repository=shop/hello"; echo; fail "the push was not deployed: $(api "$SVC/auto-deploy")"; }
+[ "$(checks)" = "$before" ] || fail "asked the registry to deploy a recorded push: $before, then $(checks)"
+echo "  ✓ auto-deploy: a push of the tag deploys at once, from the record, without asking the registry"
+
 echo "== upstream credentials"
 # The same registry by host name instead of @registry: an upstream for the
 # node, which has no docker login.

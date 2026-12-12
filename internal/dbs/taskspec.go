@@ -10,6 +10,7 @@ import (
 
 	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
 	"github.com/ridoysheikh/syncloud/internal/store"
+	"github.com/ridoysheikh/syncloud/internal/system"
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
@@ -204,4 +205,17 @@ func specHash(ts *agentv1.TaskSpec) string {
 	b, _ := proto.MarshalOptions{Deterministic: true}.Marshal(ts)
 	h := sha256.Sum256(b)
 	return hex.EncodeToString(h[:8])
+}
+
+// sameBuild reports that a member was made from ts with the image under its
+// former name (system.PostgresFormerImages): the container already runs this
+// build, so only its recorded hash changes.
+func sameBuild(ts *agentv1.TaskSpec, recorded string) bool {
+	was, ok := system.PostgresFormerImages[ts.GetImage()]
+	if !ok {
+		return false
+	}
+	ts = proto.Clone(ts).(*agentv1.TaskSpec)
+	ts.Image = was
+	return specHash(ts) == recorded
 }

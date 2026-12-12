@@ -97,10 +97,6 @@ type Manager struct {
 	// members and backups; the default version's image also runs the
 	// platform etcd.
 	PostgresImages map[string]string
-	// ImageReady reports whether an image can be pulled yet (images the
-	// release carries are loaded into the registry on first use): nil, or
-	// why members must wait. Nil means always ready.
-	ImageReady func(ctx context.Context, image string) error
 	// ResolveImage turns "@registry/…" into a pullable reference with node
 	// credentials; RegistryCA is a certificate nodes must trust for it.
 	ResolveImage func(image string) (ref, registryAuth string)
@@ -742,15 +738,6 @@ func (m *Manager) reconcile(ctx context.Context, id string) {
 	if st.LimitMiB == 0 {
 		st.LimitMiB = spec.Memory.Max
 	}
-	if d.Engine == EnginePostgres {
-		if err := m.imageReady(ctx, m.pgImage(d.Version)); err != nil {
-			if why := "waiting for the PostgreSQL image: " + err.Error(); why != d.Status {
-				_ = m.st.SetDatabaseStatus(ctx, id, why)
-				m.publish(ctx, id)
-			}
-			return
-		}
-	}
 	if d.Engine == EnginePostgres && !m.etcdUserReady(id) {
 		// Patroni needs its etcd user before any member starts. While etcd
 		// does not answer, wait without calling it: its timeouts would hold
@@ -896,6 +883,11 @@ func (m *Manager) reconcile(ctx context.Context, id string) {
 			// node is connected, e.g. not yet after a controller restart;
 			// a restart could not be sent anyway.
 			continue
+		case mb.SpecHash != h && sameBuild(ts, mb.SpecHash):
+			mb.SpecHash = h
+			if err := m.st.UpdateDatabaseMember(ctx, mb, mb.UpdatedAt); err != nil {
+				m.log.Warn("update database member", "member", mb.ID, "err", err)
+			}
 		case mb.SpecHash != h && !rolling:
 			if !m.allRunning(data, sents, mb.ID) {
 				rolling = true // wait for the cluster to be whole again
@@ -1031,14 +1023,6 @@ func (m *Manager) resolve(ts *agentv1.TaskSpec) *agentv1.TaskSpec {
 		ts.RegistryCa = m.RegistryCA(ts.Image)
 	}
 	return ts
-}
-
-// imageReady is nil when image can be pulled.
-func (m *Manager) imageReady(ctx context.Context, image string) error {
-	if m.ImageReady == nil {
-		return nil
-	}
-	return m.ImageReady(ctx, image)
 }
 
 func (m *Manager) send(ctx context.Context, d store.Database, spec Spec, st State, sec Secrets, mb *store.DatabaseMember) {

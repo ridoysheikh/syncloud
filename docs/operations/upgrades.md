@@ -52,7 +52,7 @@ Set them in `/etc/syncloud/controller.env` (`SYNCLOUD_RELEASE_CHANNEL`, `SYNCLOU
 2. Copy them to the host as `/srv/syncloud/<version>/…`, and write the version into `/srv/syncloud/channels/stable`.
 3. Set `SYNCLOUD_RELEASE_URL=file:///srv/syncloud`.
 
-Put the release's `syncloud-postgres-*.tar.gz` files into `/var/lib/syncloud/images/` (or `/usr/local/lib/syncloud/downloads/images/`). The controller loads them when a PostgreSQL database needs them.
+PostgreSQL images are not release files: nodes pull them from Docker Hub. On an air-gapped host, set `SYNCLOUD_POSTGRES_IMAGE=18=<image>,17=<image>` in `/etc/syncloud/controller.env` to images in a registry your servers can reach. A cluster upgraded from 1.4.2 or older that created databases already has them in its built-in registry, as `@registry/syncloud-system/postgres:18-r4` and `:17-r5`.
 
 ## Downgrading
 

@@ -27,31 +27,30 @@ const (
 	PostgresTag18 = "18-r4"
 )
 
-// The managed PostgreSQL images ship inside each release, not on a public
-// registry: the release carries one archive per tag (PostgresArchive), and
-// the controller loads it into its own registry the first time a database
-// needs it. Nodes then pull it like any image built in the cluster.
-const (
-	// PostgresRepository is the images' repository in the built-in
-	// registry. Its project name is reserved.
-	PostgresRepository = "syncloud-system/postgres"
-	// PostgresLocalName is what make postgres-image tags local builds as.
-	PostgresLocalName = "syncloud-postgres"
-)
-
 // PostgresTags maps each offered major version to its image tag.
 var PostgresTags = map[string]string{"17": PostgresTag17, "18": PostgresTag18}
 
-// PostgresImages maps each offered PostgreSQL major version to its image.
-var PostgresImages = map[string]string{
-	"17": "@registry/" + PostgresRepository + ":" + PostgresTag17,
-	"18": "@registry/" + PostgresRepository + ":" + PostgresTag18,
-}
+// The managed PostgreSQL images are public on Docker Hub, built from this
+// repository (make postgres-publish). The digest pins the exact build: after
+// changing images/postgres, raise the tag above, publish and put the new
+// digest here.
+const (
+	postgres17 = PostgresHubImage + ":" + PostgresTag17 + "@sha256:9c6d35e33b212855f6473f0f153f45fba91d2429d7945045c45b9cb87e2f76c1"
+	postgres18 = PostgresHubImage + ":" + PostgresTag18 + "@sha256:09cd790ad5cb80cb90fd6278011b464bd7c72553fee3dbd584ed5e4b2231642e"
+)
 
-// PostgresArchive is the release file that carries an image tag for one
-// CPU architecture (an OCI layout with gzip layers, as a tar.gz).
-func PostgresArchive(tag, arch string) string {
-	return PostgresLocalName + "-" + tag + "-linux-" + arch + ".tar.gz"
+// PostgresHubImage is the images' repository on Docker Hub.
+const PostgresHubImage = "docker.io/ridoysheikh778/syncloud-postgres"
+
+// PostgresImages maps each offered PostgreSQL major version to its image.
+var PostgresImages = map[string]string{"17": postgres17, "18": postgres18}
+
+// PostgresFormerImages is what these builds were called while releases
+// carried them (1.4.2 and older): a member already running one needs no
+// restart. It names exact builds, so a new tag is not in it.
+var PostgresFormerImages = map[string]string{
+	PostgresHubImage + ":17-r5@sha256:9c6d35e33b212855f6473f0f153f45fba91d2429d7945045c45b9cb87e2f76c1": "@registry/syncloud-system/postgres:17-r5",
+	PostgresHubImage + ":18-r4@sha256:09cd790ad5cb80cb90fd6278011b464bd7c72553fee3dbd584ed5e4b2231642e": "@registry/syncloud-system/postgres:18-r4",
 }
 
 // GitServerAddr is where the built-in Git server listens (host network,

@@ -18,7 +18,7 @@ A database is either:
 
 Names are unique in the cluster.
 
-> **The first PostgreSQL database takes a few minutes longer.** Its image comes with the SynCloud release (about 400 MB). The controller downloads it once from the release, loads it into the built-in registry, and nodes pull it from there. The database shows *waiting for the PostgreSQL image* meanwhile. On an air-gapped host, put `syncloud-postgres-<tag>-linux-amd64.tar.gz` from the release into `/var/lib/syncloud/images/` first (or `/usr/local/lib/syncloud/downloads/images/`). The download needs about 1.5 GB free in `/var/lib/syncloud` while it is unpacked. The image is built for x86-64 nodes.
+> **Where the image comes from.** Nodes pull the managed PostgreSQL image from Docker Hub ([`ridoysheikh778/syncloud-postgres`](https://hub.docker.com/r/ridoysheikh778/syncloud-postgres)), pinned by digest, so every node that runs a database needs to reach Docker Hub. The first database on a node takes a little longer while it downloads about 500 MB. For servers without access, copy the images into a registry they can reach and name them in `/etc/syncloud/controller.env`: `SYNCLOUD_POSTGRES_IMAGE=18=<image>,17=<image>`. The image is built for x86-64 nodes.
 
 ## Connect
 

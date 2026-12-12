@@ -147,21 +147,8 @@ func (r *Runner) Run(ctx context.Context, spec *agentv1.TaskSpec) {
 			return
 		}
 	}
-	// Spec changed (or no container yet): replace.
-	for _, c := range existing {
-		r.log.Info("replacing container", "task", spec.TaskId, "container", c.ID[:12])
-		r.event(spec.TaskId, "start", levelInfo, "replacing container %s, which runs an older spec", c.ID[:12])
-		r.stopping.Store(c.ID, true)
-		if err := r.docker.Stop(ctx, c.ID, 15*time.Second); err != nil {
-			fail(err)
-			return
-		}
-		if err := r.docker.Remove(ctx, c.ID); err != nil {
-			fail(err)
-			return
-		}
-	}
-
+	// Spec changed (or no container yet): replace. The image comes first: if
+	// it cannot be pulled, the old container keeps running.
 	if ok, err := r.docker.ImageExists(ctx, spec.Image); err != nil {
 		fail(err)
 		return
@@ -184,6 +171,20 @@ func (r *Runner) Run(ctx context.Context, spec *agentv1.TaskSpec) {
 		r.event(spec.TaskId, "pulled", levelInfo, "pulled %s in %s: %s", spec.Image, time.Since(start).Round(100*time.Millisecond), pullSummary(res))
 	} else {
 		r.event(spec.TaskId, "pull", levelInfo, "image %s is already on this node", spec.Image)
+	}
+
+	for _, c := range existing {
+		r.log.Info("replacing container", "task", spec.TaskId, "container", c.ID[:12])
+		r.event(spec.TaskId, "start", levelInfo, "replacing container %s, which runs an older spec", c.ID[:12])
+		r.stopping.Store(c.ID, true)
+		if err := r.docker.Stop(ctx, c.ID, 15*time.Second); err != nil {
+			fail(err)
+			return
+		}
+		if err := r.docker.Remove(ctx, c.ID); err != nil {
+			fail(err)
+			return
+		}
 	}
 
 	mode := spec.NetworkMode

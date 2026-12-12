@@ -132,6 +132,40 @@ func TestRunnerReportsBadImage(t *testing.T) {
 	}
 }
 
+// A new image that cannot be downloaded must not cost the running container:
+// images come over the internet, so a pull can fail.
+func TestRunnerKeepsTheContainerWhenTheNewImageCannotBePulled(t *testing.T) {
+	d := dockerOrSkip(t)
+	ctx := context.Background()
+	r := NewRunner(d, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	taskID := "test-keep-" + time.Now().Format("150405.000000")
+	spec := &agentv1.TaskSpec{
+		TaskId: taskID, Name: "syncloud-" + taskID, Image: testImage,
+		Command: []string{"sleep", "300"}, Restart: agentv1.RestartPolicy_RESTART_POLICY_NO,
+	}
+	t.Cleanup(func() { r.Stop(context.Background(), taskID, time.Second, true) })
+	r.Run(ctx, spec)
+	first := waitStatus(t, r, taskID, agentv1.TaskState_TASK_STATE_RUNNING)
+
+	spec.Image = "syncloud.invalid/nope:1"
+	go r.Run(ctx, spec)
+	for failed := false; !failed; {
+		select {
+		case s := <-r.out:
+			failed = s.TaskId == taskID && s.State == agentv1.TaskState_TASK_STATE_FAILED
+		case <-time.After(60 * time.Second):
+			t.Fatal("no failure reported for an unpullable image")
+		}
+	}
+	list, err := d.List(ctx, LabelTaskID+"="+taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 || list[0].ID != first.ContainerId || list[0].State != "running" {
+		t.Fatalf("containers after the failed pull: %+v, want %s still running", list, first.ContainerId)
+	}
+}
+
 func TestTrustRegistry(t *testing.T) {
 	DockerCertsDir = t.TempDir()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))

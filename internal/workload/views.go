@@ -693,6 +693,13 @@ func (m *Manager) PreDeployDone(ctx context.Context, depID string, ok bool, msg 
 
 type refreshImageKey struct{}
 
+type knownDigestKey struct{}
+
+// withImageDigest gives Apply the digest to pin, so it does not look it up.
+func withImageDigest(ctx context.Context, digest string) context.Context {
+	return context.WithValue(ctx, knownDigestKey{}, digest)
+}
+
 // WithImageRefresh makes Apply resolve the image's tag again even when the
 // image is unchanged, picking up a newer push (image auto-deploys).
 func WithImageRefresh(ctx context.Context) context.Context {
@@ -711,12 +718,16 @@ func (m *Manager) pinImage(ctx context.Context, spec *Spec, cur *Spec, refresh b
 		spec.ImageDigest = cur.ImageDigest
 		return nil
 	}
+	if d, ok := ctx.Value(knownDigestKey{}).(string); ok {
+		spec.ImageDigest = d
+		return nil
+	}
 	if m.ResolveDigest == nil {
 		return nil
 	}
 	rctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	d, err := m.ResolveDigest(rctx, spec.Image)
+	d, err := m.askRegistry(rctx, spec.Image)
 	switch {
 	case err == nil:
 		spec.ImageDigest = d

@@ -62,7 +62,23 @@ func (s *Store) RecordRegistryEvents(ctx context.Context, evs []RegistryEvent) (
 		if err != nil {
 			return 0, err
 		}
-		if added, _ := res.RowsAffected(); added == 0 || e.Digest == "" {
+		added, _ := res.RowsAffected()
+		if added == 0 {
+			continue
+		}
+		// What the tags point to (registry_tags).
+		switch {
+		case e.Action == "push" && e.Tag != "" && e.Digest != "":
+			err = recordRegistryTag(ctx, tx, e.Repository, e.Tag, e.Digest, e.At)
+		case e.Action == "delete" && e.Digest != "":
+			_, err = tx.ExecContext(ctx, `DELETE FROM registry_tags WHERE repository = ? AND digest = ?`, e.Repository, e.Digest)
+		case e.Action == "delete" && e.Tag != "":
+			_, err = tx.ExecContext(ctx, `DELETE FROM registry_tags WHERE repository = ? AND tag = ?`, e.Repository, e.Tag)
+		}
+		if err != nil {
+			return 0, err
+		}
+		if e.Digest == "" {
 			continue
 		}
 		n++

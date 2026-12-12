@@ -41,13 +41,16 @@ const (
 // snapshot is added instead), the unwrapped master key, one-time secrets,
 // and transient files. images/ is the work folder system images are
 // downloaded and unpacked in (hundreds of MB, fetched again when needed);
+// upgrade/ holds downloaded releases, the previous binary and database
+// snapshots for rolling back this server's last upgrades;
 // dot-files and *.tmp are files being written (atomic replaces, unpacked
 // layouts, downloads) that can vanish while the bundle is made.
 func skipped(rel string) bool {
 	rel = filepath.ToSlash(rel)
 	// host/ and meta.json are written by every bundle (a restore leaves
 	// them in the data directory).
-	if rel == "images" || strings.HasPrefix(rel, "images/") || rel == "host" || strings.HasPrefix(rel, "host/") || rel == MetaFile {
+	switch top, _, _ := strings.Cut(rel, "/"); top {
+	case "images", "upgrade", "host", MetaFile:
 		return true
 	}
 	for _, part := range strings.Split(rel, "/") {

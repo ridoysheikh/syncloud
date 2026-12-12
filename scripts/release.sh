@@ -10,7 +10,6 @@
 # Options:
 #   --dry-run      build dist/ but do not tag or publish
 #   --skip-tests   skip go vet/test (the build still type-checks)
-#   --no-images    leave out the PostgreSQL image archives
 #   --draft        publish as a draft release
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -18,12 +17,11 @@ cd "$(dirname "$0")/.."
 REPO=${SYNCLOUD_REPO:-ridoysheikh/syncloud}
 V=${1:-}; shift || true
 V=${V#v}
-DRY=0 TESTS=1 IMAGES=1 DRAFT=""
+DRY=0 TESTS=1 DRAFT=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=1 ;;
     --skip-tests) TESTS=0 ;;
-    --no-images) IMAGES=0 ;;
     --draft) DRAFT=--draft ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
@@ -45,17 +43,27 @@ if [ "$DRY" = 0 ]; then
   gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 && die "release $TAG exists on GitHub already"
 fi
 grep -q "^## \[$V\]" CHANGELOG.md || die "CHANGELOG.md has no \"## [$V]\" section"
+# Databases pull the PostgreSQL images by digest: each must be what its tag
+# was published as, or a release would quietly keep the old build.
+hub=$(sed -n 's/.*PostgresHubImage *= *"\(.*\)"/\1/p' internal/system/manifest.go)
+for major in 17 18; do
+  tag=$(sed -n "s/.*PostgresTag$major *= *\"\(.*\)\"/\1/p" internal/system/manifest.go)
+  want=$(sed -n "s/^\tpostgres$major *=.*@\(sha256:[0-9a-f]*\)\"$/\1/p" internal/system/manifest.go)
+  seen=$(docker buildx imagetools inspect "$hub:$tag") || die "$hub:$tag cannot be read from Docker Hub (publish it with make postgres-publish-$major)"
+  got=$(awk '$1 == "Digest:" {print $2; exit}' <<<"$seen")
+  [ "$got" = "$want" ] || die "$hub:$tag is $got, but internal/system pins $want"
+done
 echo "releasing $TAG from $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD)"
 
 if [ "$TESTS" = 1 ]; then
   step "Tests"
-  test -z "$(gofmt -l cmd internal sdk tools)" || die "gofmt: $(gofmt -l cmd internal sdk tools)"
+  test -z "$(gofmt -l cmd internal sdk)" || die "gofmt: $(gofmt -l cmd internal sdk)"
   go vet ./...
   go test -timeout 10m ./...
 fi
 
 step "Build"
-make release VERSION="$V" RELEASE_IMAGES="$IMAGES"
+make release VERSION="$V"
 (cd dist && sha256sum -c --quiet SHA256SUMS) || die "dist/SHA256SUMS does not match"
 [ "$(./dist/synctl-linux-amd64 version | awk '{print $2}')" = "$V" ] || die "the binaries do not report $V"
 

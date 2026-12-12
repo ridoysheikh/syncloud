@@ -165,7 +165,7 @@ The rest happens by itself. First, **while the old cluster keeps running**, the 
 
 **What is down meanwhile:** the services that use a database on the old server, and the Git server, from the first of these steps until the switch. That is usually a few minutes and does not grow with the size of the PostgreSQL databases; Valkey data and Git repositories are copied during it, so they do add to it. Changes (deploys, settings, new servers) are paused for the same time. Other services keep running, with a short pause for their databases at the switch.
 
-A copy that cannot be made or trusted (no room, the image cannot be fetched, no progress for 10 minutes, the database failed over while it was copied) is reported, and that database is restored during the switch instead, which makes the downtime longer. The new server needs room for the databases and, from a release, downloads the PostgreSQL image before copying. Copies are removed when a move is cancelled or the command is run again.
+A copy that cannot be made or trusted (no room, the image cannot be fetched, no progress for 10 minutes, the database failed over while it was copied) is reported, and that database is restored during the switch instead, which makes the downtime longer. The new server needs room for the databases and pulls the PostgreSQL image from Docker Hub before copying. Copies are removed when a move is cancelled or the command is run again.
 
 If something on the old server is busy when the copies are ready (a deployment or a build, for example), the command waits and asks again.
 
