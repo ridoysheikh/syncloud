@@ -31,7 +31,9 @@ export const networkRouting = (n: NetworkForm) => routingChanges(n);
 
 /** The domains typed on HTTP rows, added once the service exists. */
 export const networkDomains = (n: NetworkForm) =>
-  n.host ? [] : n.rows.filter((r) => r.protocol === "http" && r.domain && (r.reach === "url" || (r.reach === "lbip" && r.alsoUrl)));
+  n.host ? [] : n.rows
+        .filter((r) => r.protocol === "http" && (r.reach === "url" || (r.reach === "lbip" && r.alsoUrl)))
+        .flatMap((r) => r.domains.map((domain) => ({ domain, name: r.name })));
 
 /** The Network step's problem: the form's own, else a load balancer port that is taken or reserved. */
 export function useNetworkProblem(n: NetworkForm, project: string): string {
@@ -257,7 +259,7 @@ export function AddressesPreview({
   const url = (r: NetworkForm["rows"][number]) =>
     r.generated ? `https://${r.label || `${name || "NAME"}${r === firstHttp ? "" : `-${r.name}`}-${env}-${project}`}.${base}` : "";
   const address = (r: NetworkForm["rows"][number]) => {
-    const urls = [url(r), r.domain && `https://${r.domain}`].filter(Boolean);
+    const urls = [url(r), ...r.domains.map((d) => `https://${d}`)].filter(Boolean);
     switch (reach(r)) {
       case "server":
         return `${r.protocol}://<server IP>:${serverRange(r, n.host)}`;

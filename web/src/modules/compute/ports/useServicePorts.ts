@@ -26,10 +26,10 @@ export function useServicePorts(path: string, spec: Spec) {
       the spec, which changes what "current" means. */
   const after = () => {
     const changes = routingChanges(form, edited ? current : undefined);
-    const added = form.rows.filter((r) => r.domain && r.protocol === "http");
+    const added = form.rows.filter((r) => r.protocol === "http").flatMap((r) => r.domains.map((host) => ({ host, port: r.name })));
     return async () => {
       if (edited && Object.keys(changes).length > 0) await api("PUT", `${path}/routing`, { ports: changes });
-      for (const r of added) await api("POST", `${path}/domains`, { host: r.domain, port: r.name });
+      for (const d of added) await api("POST", `${path}/domains`, d);
       setEdited(null);
       await Promise.all(["routing", "domains"].map((k) => qc.invalidateQueries({ queryKey: [k, path] })));
       await qc.invalidateQueries({ queryKey: ["services"] });

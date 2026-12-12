@@ -26,8 +26,8 @@ export interface PortRow {
   /** url (and lbip with alsoUrl): the generated address and its name. */
   generated: boolean;
   label: string;
-  /** A domain to add for a port that does not exist yet. */
-  domain: string;
+  /** Domains to add for a port that does not exist yet. */
+  domains: string[];
   /** lbip, http: the port keeps its URL too. */
   alsoUrl: boolean;
   portMode: "same" | "chosen" | "auto";
@@ -96,7 +96,7 @@ export const portRow = (p: Partial<PortRow> = {}): PortRow => ({
   reach: "url",
   generated: true,
   label: "",
-  domain: "",
+  domains: [],
   alsoUrl: false,
   portMode: "same",
   publicPort: "",

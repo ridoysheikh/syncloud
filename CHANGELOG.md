@@ -2,6 +2,25 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org): from 1.0, breaking changes come only in a new major version. Releases before 1.0 could break things in a minor version, and each entry says how to upgrade.
 
+## [1.4.2] - 2026-12-12
+
+### Upgrading
+
+- Only the dashboard changes, so upgrading the controller is enough. The agents have no changes.
+
+### Changed
+
+- **Service pages are open, with one card per group.** The Spec page, the Networking tab and the new-service steps no longer sit in one big card. Each group (image, command, every port, health check, resources) is its own card with its title on top, and the label column on the left is gone. Other settings pages that use the same form layout get the same cards.
+- **A port that already has a URL lists its domains** with an **Add another domain** button. The DNS form opens only when you click it.
+
+### Added
+
+- **Several domains per port in the new-service steps.** Add them one at a time; they are attached when the service is created.
+
+### Fixed
+
+- **The domain picker no longer picks a domain for you.** It used to choose the first domain, forget your choice when you went back a step, and lose the host when you switched between your domains and a custom hostname.
+
 ## [1.4.1] - 2026-12-12
 
 ### Upgrading

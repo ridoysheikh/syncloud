@@ -3,7 +3,7 @@ import { ApiError } from "@/lib/api";
 import type { Spec } from "@/lib/workloads";
 import { Alert, Button, Toggle, Field, Input } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
-import { FormSection, FormSections } from "@/ui/Panel";
+import { FormSection, FormSections, Panel } from "@/ui/Panel";
 import { ImagePicker } from "@/modules/registry/ImagePicker";
 import {
   ResourceFields,
@@ -120,7 +120,7 @@ export function SpecForm({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-3 md:gap-4">
       <FormSections>
         <FormSection title="Image" description="The container image every task runs.">
           <ImagePicker value={image} onChange={setImage} />
@@ -128,7 +128,8 @@ export function SpecForm({
         <FormSection title="Command" description="What the containers run when they start.">
           <CommandFields value={command} onChange={setCommand} />
         </FormSection>
-        <FormSection
+        <Panel
+          open
           title="Network and ports"
           description="The ports it listens on, how each one is reached, and how its health is checked."
         >
@@ -144,7 +145,7 @@ export function SpecForm({
               saved={{ path, dnsName, routes: ports.routes }}
             />
           )}
-        </FormSection>
+        </Panel>
         <FormSection title="Resources per task" description="The CPU and memory of each task.">
           <ResourceFields value={res} onChange={setRes} />
         </FormSection>
@@ -198,7 +199,7 @@ export function SpecForm({
           </Field>
         </FormSection>
       </FormSections>
-      <div className="border-line-strong flex flex-col gap-2 border-t pt-3">
+      <div className="flex flex-col gap-2">
         {problem && <Alert tone="warn">{problem}</Alert>}
         {saveError && <Alert>{saveError}</Alert>}
         <div>

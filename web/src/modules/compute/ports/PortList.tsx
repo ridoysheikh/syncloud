@@ -3,10 +3,10 @@ import { ExternalLink, Plus, Trash2 } from "lucide-react";
 import { Button, Field, IconButton, Input, Toggle } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
 import { Select } from "@/ui/select";
-import { cn } from "@/ui/cn";
+import { gap } from "@/ui/cn";
+import { Group } from "@/ui/Panel";
 import { useBaseDomain } from "@/modules/databases/Network";
-import { DomainPicker } from "@/modules/domains/DomainPicker";
-import { DomainsPanel } from "../DomainsPanel";
+import { DomainsPanel, PendingDomains } from "../DomainsPanel";
 import { PortCheckHint, presets, ServerPortHint, usePortCheck } from "../publicPorts";
 import {
   serverEndOf,
@@ -147,60 +147,58 @@ export function PortList({
   };
   const allServer = rows.length > 0 && rows.every((r) => r.reach === "server");
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className={`flex min-w-0 flex-col ${gap}`}>
       {rows.length === 0 && (
-        <p className="text-muted text-xs">No ports: nothing reaches the service (a worker).</p>
+        <Group>
+          <p className="text-muted text-xs">No ports: nothing reaches the service (a worker).</p>
+        </Group>
       )}
-      {rows.length > 0 && (
-        <div className="divide-line-strong flex flex-col divide-y">
-          {rows.map((r) => (
-            <Row
-              key={r.id}
-              r={r}
-              host={host}
-              project={project}
-              env={env}
-              service={service}
-              saved={saved}
-              firstHttp={rows.find((x) => x.protocol === "http")?.id === r.id}
-              onChange={(p) => setRows(rows.map((x) => (x.id === r.id ? { ...x, ...p } : x)))}
-              onRemove={() => setRows(rows.filter((x) => x.id !== r.id))}
-            />
-          ))}
-        </div>
-      )}
-      <div className={cn("flex flex-col gap-3", rows.length > 0 && "border-line-strong border-t pt-3")}>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button onClick={add}>
-            <Plus className="size-3.5" /> Add port
-          </Button>
-          <Select
-            aria-label="Add the ports of a common server"
-            value={preset}
-            onChange={fill}
-            placeholder="Add a common server's ports…"
-            options={serverPresets.map((p) => ({ value: p.id, label: p.label }))}
-            className="w-64 max-w-full"
-          />
-        </div>
-        {(host || allServer) && (
+      {rows.map((r) => (
+        <Row
+          key={r.id}
+          r={r}
+          host={host}
+          project={project}
+          env={env}
+          service={service}
+          saved={saved}
+          firstHttp={rows.find((x) => x.protocol === "http")?.id === r.id}
+          onChange={(p) => setRows(rows.map((x) => (x.id === r.id ? { ...x, ...p } : x)))}
+          onRemove={() => setRows(rows.filter((x) => x.id !== r.id))}
+        />
+      ))}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button onClick={add}>
+          <Plus className="size-3.5" /> Add port
+        </Button>
+        <Select
+          aria-label="Add the ports of a common server"
+          value={preset}
+          onChange={fill}
+          placeholder="Add a common server's ports…"
+          options={serverPresets.map((p) => ({ value: p.id, label: p.label }))}
+          className="w-64 max-w-full"
+        />
+      </div>
+      {(host || allServer) && (
+        <Group title="Network">
           <Toggle
             checked={host}
             onChange={(v) => onChange({ ...value, host: v })}
             label="Run on the server's own network"
             hint="Only for more than 500 ports, or apps that fail behind port publishing. The service then has no private name, URL or load balancer."
           />
-        )}
-      </div>
+        </Group>
+      )}
       {rows.length > 0 && <Health value={value.health} rows={rows} onChange={(health) => onChange({ ...value, health })} />}
     </div>
   );
 }
 
-/** One part of a port's settings: its name on the left when there is room. */
+/** One part of a port's settings: its title on top, ruled off from the part above. */
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-1.5 @2xl:grid-cols-[8rem_minmax(0,1fr)]">
+    <div className="border-line-strong flex min-w-0 flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
       <h4 className="text-muted text-xs font-semibold">{title}</h4>
       <div className="flex min-w-0 flex-col gap-2">{children}</div>
     </div>
@@ -283,21 +281,23 @@ function Row({
   // port is reached.
   const links = wantsUrl ? addresses.filter((a) => a.startsWith("https://")) : [];
   return (
-    <section className="@container flex min-w-0 flex-col gap-4 py-4 first:pt-0 last:pb-0">
-      <header className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <h3 className="text-fg font-mono text-sm font-semibold break-all">{r.name || "unnamed"}</h3>
-          <span className="text-muted text-xs">
+    <Group
+      title={
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="font-mono break-all">{r.name || "unnamed"}</span>
+          <span className="text-muted text-xs font-normal">
             {r.protocol.toUpperCase()} · {r.container ? `container port ${r.container}` : "no container port yet"}
             {reach === "server" && r.end ? `-${r.end}` : ""} · {reachSummary[reach]}
             {reach === "lbip" && wantsUrl ? " and by URL" : ""}
           </span>
-        </div>
+        </span>
+      }
+      actions={
         <IconButton label={`Remove port ${r.name}`} onClick={onRemove}>
           <Trash2 className="size-3.5" />
         </IconButton>
-      </header>
-
+      }
+    >
       <Part title="The port">
         <div className="flex flex-wrap items-end gap-2">
           <Field label="Name">
@@ -499,13 +499,13 @@ function Row({
             <DomainsPanel path={domainsPath} httpPorts={[r.name]} only={r.name} redirects={firstHttp} />
           ) : (
             <div className="flex flex-col gap-1">
-              <span className="text-muted text-xs">Your own domain (optional)</span>
-              <DomainPicker project={project} value={r.domain} onChange={(domain) => domain !== r.domain && onChange({ domain })} />
+              <span className="text-muted text-xs">Your own domains (optional)</span>
+              <PendingDomains project={project} value={r.domains} onChange={(domains) => onChange({ domains })} />
             </div>
           )}
         </Part>
       )}
-    </section>
+    </Group>
   );
 }
 
@@ -519,11 +519,7 @@ function Health({ value: h, rows, onChange }: { value: HealthForm; rows: PortRow
   ];
   const type = options.some((o) => o.value === h.type) ? h.type : "none";
   return (
-    <section className="border-line-strong flex flex-col gap-2 border-t pt-3">
-      <div className="flex flex-col gap-0.5">
-        <h3 className="text-fg text-sm font-semibold">Health check</h3>
-        <p className="text-faint text-xs">Tasks get traffic once healthy, and unhealthy ones are replaced.</p>
-      </div>
+    <Group title="Health check" description="Tasks get traffic once healthy, and unhealthy ones are replaced.">
       <div className="flex flex-wrap items-end gap-2">
         <Segmented label="Health check" value={type} onChange={(t) => onChange({ ...h, type: t })} options={options} />
         {rows.length > 1 && type !== "cmd" && (
@@ -560,6 +556,6 @@ function Health({ value: h, rows, onChange }: { value: HealthForm; rows: PortRow
           </Field>
         )}
       </div>
-    </section>
+    </Group>
   );
 }

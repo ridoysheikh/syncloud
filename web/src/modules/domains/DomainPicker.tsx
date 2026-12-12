@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, Check, Globe, Sparkles } from "lucide-react";
 import { Field, Input, StatusBadge, Toggle } from "@/ui/controls";
@@ -94,38 +94,31 @@ function CertLine({ host, certs }: { host: string; certs: Certificate[] }) {
   );
 }
 
-export function DomainPicker({
-  project,
-  value,
-  onChange,
-  disabled,
-}: {
+type Props = {
   project: string;
   value: string;
   onChange: (host: string) => void;
   disabled?: boolean;
-}) {
+};
+
+/** A host's registered domain (the closest one), subdomain and wildcard. */
+function partsOf(host: string, domains: Domain[]) {
+  const wild = host.startsWith("*.");
+  const base = host.replace(/^\*\./, "");
+  const d = domains
+    .filter((d) => base === d.name || base.endsWith("." + d.name))
+    .sort((a, b) => b.name.length - a.name.length)[0];
+  return d && { zone: d.name, sub: base.slice(0, -d.name.length - 1), wild };
+}
+
+const hostOf = (zone: string, sub: string, wild: boolean) =>
+  zone && (sub === "" || labelRE.test(sub))
+    ? `${wild ? "*." : ""}${sub ? sub + "." : ""}${zone}`
+    : "";
+
+export function DomainPicker(props: Props) {
+  const { value, onChange, disabled } = props;
   const { data: domains = [], isLoading } = useDomains();
-  const { data: certs = [] } = useCertificates();
-  const [mode, setMode] = useState<"domain" | "custom">("domain");
-  const [zone, setZone] = useState("");
-  const [sub, setSub] = useState("");
-  const [wild, setWild] = useState(false);
-  const usable = useMemo(
-    () =>
-      domains.filter(
-        (d) =>
-          !allowed(d, project, d.name) || !allowed(d, project, `x.${d.name}`),
-      ),
-    [domains, project],
-  );
-  const z = domains.find((d) => d.name === (zone || usable[0]?.name));
-  const subOK = sub === "" || labelRE.test(sub);
-  const host = z ? `${wild ? "*." : ""}${sub ? sub + "." : ""}${z.name}` : "";
-  useEffect(() => {
-    if (mode === "domain") onChange(z && subOK ? host : "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, host, subOK, z?.name]);
   if (isLoading || domains.length === 0) {
     return (
       <Field
@@ -153,6 +146,51 @@ export function DomainPicker({
       </Field>
     );
   }
+  return <FromDomains {...props} domains={domains} />;
+}
+
+/* The picker shows the value it is given and changes it only when a person
+   does: it starts from the value each time it appears, and chooses no domain
+   on its own. */
+function FromDomains({
+  project,
+  value,
+  onChange,
+  disabled,
+  domains,
+}: Props & { domains: Domain[] }) {
+  const { data: certs = [] } = useCertificates();
+  const [start] = useState(() => partsOf(value, domains));
+  const [mode, setMode] = useState<"domain" | "custom">(
+    value && !start ? "custom" : "domain",
+  );
+  const [zone, setZone] = useState(start?.zone ?? "");
+  const [sub, setSub] = useState(start?.sub ?? "");
+  const [wild, setWild] = useState(start?.wild ?? false);
+  // The value last seen or sent: another one comes from outside, and the
+  // fields follow it. A form that clears it (after an add) keeps the domain
+  // for the next name, so the picker tells it again what it shows.
+  const last = useRef(value);
+  const send = (host: string) => {
+    last.current = host;
+    onChange(host);
+  };
+  const z = domains.find((d) => d.name === zone);
+  const subOK = sub === "" || labelRE.test(sub);
+  const host = hostOf(z?.name ?? "", sub, wild);
+  useEffect(() => {
+    if (value === last.current) return;
+    last.current = value;
+    if (value === "") {
+      if (mode === "domain" && host) send(host);
+      return;
+    }
+    const p = partsOf(value, domains);
+    setZone(p?.zone ?? "");
+    setSub(p?.sub ?? "");
+    setWild(p?.wild ?? false);
+    if (value && !p) setMode("custom");
+  }, [value, domains]);
   const problem = z && host ? allowed(z, project, host) : "";
   return (
     <div className="flex flex-col gap-1.5">
@@ -163,7 +201,9 @@ export function DomainPicker({
           value={mode}
           onChange={(m) => {
             setMode(m);
-            if (m === "custom") onChange("");
+            // A typed hostname starts from the one picked; back in the list,
+            // the list's choice applies again.
+            if (m === "domain") send(host);
           }}
           options={[
             { value: "domain", label: "My domains", icon: Globe },
@@ -185,7 +225,11 @@ export function DomainPicker({
                 )}
                 <Input
                   value={sub}
-                  onChange={(e) => setSub(e.target.value.toLowerCase())}
+                  onChange={(e) => {
+                    const next = e.target.value.toLowerCase();
+                    setSub(next);
+                    send(hostOf(zone, next, wild));
+                  }}
                   placeholder={wild ? "optional" : "shop"}
                   className="w-36 font-mono"
                   spellCheck={false}
@@ -198,9 +242,14 @@ export function DomainPicker({
             <Field label="Domain">
               <Select
                 value={z?.name ?? ""}
-                onChange={setZone}
+                onChange={(next) => {
+                  setZone(next);
+                  send(hostOf(next, sub, wild));
+                }}
                 disabled={disabled}
+                aria-label="Domain"
               >
+                <option value="">No domain</option>
                 {domains.map((d) => (
                   <option key={d.name} value={d.name}>
                     {d.name}
@@ -211,7 +260,10 @@ export function DomainPicker({
             <span className="flex h-8 items-center">
               <Toggle
                 checked={wild}
-                onChange={setWild}
+                onChange={(next) => {
+                  setWild(next);
+                  send(hostOf(zone, sub, next));
+                }}
                 label={
                   <span className="inline-flex items-center gap-1">
                     <Sparkles className="text-accent size-3" /> Wildcard
@@ -228,7 +280,7 @@ export function DomainPicker({
           >
             <Input
               value={value}
-              onChange={(e) => onChange(e.target.value)}
+              onChange={(e) => send(e.target.value)}
               placeholder="shop.example.com"
               className="w-64 font-mono"
               spellCheck={false}

@@ -218,10 +218,8 @@ await step(admin, "a manual domain: the TXT record is shown, checked live, and t
   await next(admin).click();
   await admin.getByRole("button", { name: "Add domain" }).click();
   await admin.waitForURL(/\/domains\/manual\.test$/);
-  await admin.getByRole("tab", { name: "Records" }).click();
-  await admin.getByText("Records to create at your DNS host").waitFor();
-  await admin.getByRole("button", { name: "Show the records" }).click();
-  await admin.getByText("A", { exact: true }).first().waitFor();
+  await admin.getByText("DNS records you need").waitFor();
+  await admin.getByText("*.manual.test", { exact: true }).waitFor();
 
   await admin.goto(`${BASE}/domains/certificates/new`);
   await admin.getByLabel("Add a name").fill("*.sub.manual.test");
@@ -398,13 +396,19 @@ await step(admin, "a service takes a subdomain and a wildcard from the picker; t
   await admin.goto(`${BASE}/projects/shop/production/services/web`);
   await admin.getByRole("tab", { name: "Networking" }).or(admin.getByText("Networking", { exact: true })).first().click();
   await admin.getByRole("heading", { name: "Custom domains" }).waitFor();
+  // Nothing opens or is chosen until the person asks for it.
+  if (await admin.getByRole("radio", { name: "My domains" }).count()) throw new Error("the domain form was open unasked");
+  await admin.getByRole("button", { name: "Add a domain" }).click();
+  if (await admin.getByText("Host", { exact: true }).count()) throw new Error("a domain was picked unasked");
   await chooseDomain(admin, "example.test");
   await admin.getByLabel("Subdomain (empty = the domain itself)").fill("web");
   await admin.getByText(/covered by .*example\.test.*valid until/).waitFor();
   await shot(admin, "picker-exact");
   await admin.getByRole("button", { name: "Add domain" }).click();
   await admin.locator("tr", { hasText: "web.example.test" }).waitFor();
-  // A wildcard below a subdomain: its certificate exists too.
+  // A second name: its own button, then a wildcard below a subdomain.
+  await admin.getByRole("button", { name: "Add another domain" }).click();
+  await chooseDomain(admin, "example.test");
   await admin.getByRole("switch", { name: /Wildcard/ }).click();
   await admin.getByLabel(/Subdomain \(the wildcard sits below it\)/).fill("sub");
   await admin.getByText(/matches one label/).waitFor();
@@ -425,21 +429,40 @@ await step(admin, "the new-service wizard takes a domain from the picker and add
   await next(admin).click(); // Basics
   await admin.getByPlaceholder("api").fill("storefront");
   await next(admin).click(); // Network
-  await admin.getByText("Domain (optional)").waitFor();
+  await admin.getByText("Your own domains (optional)").waitFor();
   await admin.getByLabel("Container port").first().fill("8080");
+  // Nothing is chosen for you, and the form opens on request.
+  await admin.getByRole("button", { name: "Add a domain" }).waitFor();
+  if (await admin.getByRole("radio", { name: "My domains" }).count()) throw new Error("the domain form was open unasked");
+  await admin.getByRole("button", { name: "Add a domain" }).click();
+  if (await admin.getByText("Host", { exact: true }).count()) throw new Error("a domain was picked unasked");
   await chooseDomain(admin, "example.test");
   await admin.getByLabel("Subdomain (empty = the domain itself)").fill("store");
   await admin.getByText(/covered by .*example\.test.*valid until/).waitFor();
   await shot(admin, "wizard-domain");
+  await admin.getByRole("button", { name: "Add domain", exact: true }).click();
+  // A second one for the same port.
+  await admin.getByRole("button", { name: "Add another domain" }).click();
+  await chooseDomain(admin, "example.test");
+  await admin.getByLabel("Subdomain (empty = the domain itself)").fill("shop2");
+  await admin.getByRole("button", { name: "Add domain", exact: true }).click();
+  await admin.getByText("store.example.test", { exact: true }).waitFor();
+  await admin.getByText("shop2.example.test", { exact: true }).waitFor();
+  // Going on and back keeps both.
+  await next(admin).click(); // Resources
+  await admin.getByRole("button", { name: /Back/ }).click();
+  await admin.getByText("store.example.test", { exact: true }).waitFor();
+  await admin.getByText("shop2.example.test", { exact: true }).waitFor();
   await next(admin).click(); // Resources
   await next(admin).click(); // Variables
   await next(admin).click(); // Deploy
   await next(admin).click(); // Review
-  await admin.getByText("domain: https://store.example.test").waitFor();
+  await admin.getByText(/https:\/\/store\.example\.test/).first().waitFor();
   await admin.getByRole("button", { name: /Create and deploy/ }).click();
   await admin.waitForURL(/services\/storefront$/);
   const items = (await adminApi("GET", "/projects/shop/environments/production/services/storefront/domains")).items;
   if (!items.some((d) => d.host === "store.example.test" && d.certificate.state === "covered")) throw new Error(JSON.stringify(items));
+  if (!items.some((d) => d.host === "shop2.example.test")) throw new Error(`the second domain is missing: ${JSON.stringify(items)}`);
 });
 
 await step(admin, "a name outside the domain's grants is refused with the reason", async () => {

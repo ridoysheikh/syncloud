@@ -14,7 +14,7 @@ import {
   type Spec,
 } from "@/lib/workloads";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { Group, Panel } from "@/ui/Panel";
 import { StatTile } from "@/ui/StatTile";
 import { DataTable } from "@/ui/DataTable";
 import { Alert, Button, IconButton, StatusBadge } from "@/ui/controls";
@@ -574,6 +574,7 @@ function SpecEditor({ path, spec, ...names }: { path: string; spec: Spec; projec
   };
   return (
     <Panel
+      open
       title="Task definition"
       actions={
         <Segmented
@@ -602,7 +603,7 @@ function SpecEditor({ path, spec, ...names }: { path: string; spec: Spec; projec
             {...names}
           />
         ) : (
-          <>
+          <Group title="Definition as JSON">
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -614,7 +615,7 @@ function SpecEditor({ path, spec, ...names }: { path: string; spec: Spec; projec
                 {apply.isPending ? "Deploying…" : "Deploy as new revision"}
               </Button>
             </div>
-          </>
+          </Group>
         )}
         {(parseErr || apply.error) && (
           <Alert>

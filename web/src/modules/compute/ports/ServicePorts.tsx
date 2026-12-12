@@ -45,6 +45,7 @@ export function ServicePorts({
   });
   return (
     <Panel
+      open
       title={title}
       actions={
         <>

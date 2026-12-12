@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, CornerUpRight, Globe, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { ArrowRight, CornerUpRight, Globe, Plus, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
@@ -75,6 +75,9 @@ export function DomainsPanel({
       q.state.data?.some((d) => !d.dns.ready) ? 10_000 : false,
   });
   const project = path.split("/")[2] ?? "";
+  // The form opens on request: a service that has a domain does not start
+  // on a new one, and no domain is chosen until the person chooses.
+  const [adding, setAdding] = useState(false);
   const [host, setHost] = useState("");
   const [port, setPort] = useState(only ?? "");
   const rows = only
@@ -94,6 +97,7 @@ export function DomainsPanel({
           : { host, port, path: prefix, stripPrefix: strip && !!prefix },
       ),
     onSuccess: () => {
+      setAdding(false);
       setHost("");
       setPrefix("");
       setStrip(false);
@@ -124,82 +128,6 @@ export function DomainsPanel({
   return (
     <Panel title="Custom domains">
       <div className="flex min-w-0 flex-col gap-2.5">
-        <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-          <div className="w-full">
-            <DomainPicker project={project} value={host} onChange={setHost} />
-          </div>
-          <ChoiceField label="Action">
-            <Segmented
-              label="Action"
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: "route", label: "Route here", icon: ArrowRight },
-                { value: "redirect", label: "Redirect", icon: CornerUpRight },
-              ]}
-            />
-          </ChoiceField>
-          {mode === "route" ? (
-            <>
-              <Field label="Path prefix (optional)">
-                <Input
-                  value={prefix}
-                  onChange={(e) => setPrefix(e.target.value)}
-                  placeholder="/api"
-                  className="w-36 font-mono"
-                  spellCheck={false}
-                />
-              </Field>
-              {!only && httpPorts.length > 1 && (
-                <Field label="Port">
-                  <Select
-                    value={port}
-                    onChange={setPort}
-                  >
-                    {httpPorts.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              )}
-              {prefix && (
-                <span className="flex h-8 items-center">
-                  <Toggle
-                    checked={strip}
-                    onChange={setStrip}
-                    label="Strip the prefix"
-                  />
-                </span>
-              )}
-            </>
-          ) : (
-            <Field label="Redirect to">
-              <Input
-                value={redirectTo}
-                onChange={(e) => setRedirectTo(e.target.value)}
-                placeholder="example.com"
-                className="w-56 font-mono"
-                spellCheck={false}
-              />
-            </Field>
-          )}
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={add.isPending || !ready}
-          >
-            Add domain
-          </Button>
-        </form>
-        {add.error && (
-          <Alert>
-            {add.error instanceof ApiError
-              ? add.error.message
-              : "Could not add the domain"}
-          </Alert>
-        )}
         {/* Inside a port's row an empty list is one line, not a whole page. */}
         {only && rows.length === 0 ? (
           !isLoading && (
@@ -300,7 +228,154 @@ export function DomainsPanel({
             ]}
           />
         )}
+        {adding ? (
+          <div className="flex flex-col gap-2">
+                    <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
+          <div className="w-full">
+            <DomainPicker project={project} value={host} onChange={setHost} />
+          </div>
+          <ChoiceField label="Action">
+            <Segmented
+              label="Action"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "route", label: "Route here", icon: ArrowRight },
+                { value: "redirect", label: "Redirect", icon: CornerUpRight },
+              ]}
+            />
+          </ChoiceField>
+          {mode === "route" ? (
+            <>
+              <Field label="Path prefix (optional)">
+                <Input
+                  value={prefix}
+                  onChange={(e) => setPrefix(e.target.value)}
+                  placeholder="/api"
+                  className="w-36 font-mono"
+                  spellCheck={false}
+                />
+              </Field>
+              {!only && httpPorts.length > 1 && (
+                <Field label="Port">
+                  <Select
+                    value={port}
+                    onChange={setPort}
+                  >
+                    {httpPorts.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+              {prefix && (
+                <span className="flex h-8 items-center">
+                  <Toggle
+                    checked={strip}
+                    onChange={setStrip}
+                    label="Strip the prefix"
+                  />
+                </span>
+              )}
+            </>
+          ) : (
+            <Field label="Redirect to">
+              <Input
+                value={redirectTo}
+                onChange={(e) => setRedirectTo(e.target.value)}
+                placeholder="example.com"
+                className="w-56 font-mono"
+                spellCheck={false}
+              />
+            </Field>
+          )}
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={add.isPending || !ready}
+          >
+            Add domain
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
+            Cancel
+          </Button>
+        </form>
+        {add.error && (
+          <Alert>
+            {add.error instanceof ApiError
+              ? add.error.message
+              : "Could not add the domain"}
+          </Alert>
+        )}
+
+          </div>
+        ) : (
+          <div>
+            <Button onClick={() => setAdding(true)}>
+              <Plus className="size-3.5" /> {rows.length > 0 ? "Add another domain" : "Add a domain"}
+            </Button>
+          </div>
+        )}
       </div>
     </Panel>
+  );
+}
+
+/** The domains a new port will take once it is saved: chosen one at a time, as
+    on a saved port, and listed with a way to take each back. */
+export function PendingDomains({
+  project,
+  value,
+  onChange,
+}: {
+  project: string;
+  value: string[];
+  onChange: (v: string[]) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [host, setHost] = useState("");
+  const add = () => {
+    if (host && !value.includes(host)) onChange([...value, host]);
+    setHost("");
+    setAdding(false);
+  };
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      {value.length > 0 && (
+        <ul className="flex flex-col gap-1">
+          {value.map((d) => (
+            <li key={d} className="flex items-center gap-1 text-xs">
+              <Globe className="text-muted size-3.5 shrink-0" />
+              <span className="text-fg font-mono break-all">{d}</span>
+              <span className="text-faint">added when the service is created</span>
+              <IconButton label={`Remove ${d}`} onClick={() => onChange(value.filter((x) => x !== d))}>
+                <Trash2 className="size-3.5" />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding ? (
+        <div className="flex flex-col gap-2">
+          <DomainPicker project={project} value={host} onChange={setHost} />
+          <div className="flex gap-1.5">
+            <Button variant="primary" disabled={!host || value.includes(host)} onClick={add}>
+              Add domain
+            </Button>
+            <Button variant="ghost" onClick={() => (setHost(""), setAdding(false))}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <Button onClick={() => setAdding(true)}>
+            <Plus className="size-3.5" /> {value.length > 0 ? "Add another domain" : "Add a domain"}
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }

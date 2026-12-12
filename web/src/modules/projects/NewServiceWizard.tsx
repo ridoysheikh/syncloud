@@ -23,7 +23,7 @@ import {
   serviceUrl,
 } from "@/lib/workloads";
 import { PageHeader } from "@/ui/PageHeader";
-import { Panel } from "@/ui/Panel";
+import { Group, Panel } from "@/ui/Panel";
 import { Alert, Button, Field, Input, Toggle } from "@/ui/controls";
 import { ChoiceCards, ChoiceField } from "@/ui/choice";
 import {
@@ -296,6 +296,64 @@ export function NewServiceWizard() {
   const backTo: string = params.project
     ? `/projects/${params.project}/${params.env ?? ""}`
     : "/projects";
+  const stepBody = (
+    <>
+        {step === "Source" && (
+          <SourceStep
+            f={f}
+            set={set}
+            conns={conns}
+            connection={connection}
+          />
+        )}
+        {step === "Basics" && (
+          <BasicsStep
+            f={f}
+            set={set}
+            projects={projects.map((p) => p.name)}
+            envs={envs}
+            project={project}
+            env={env}
+          />
+        )}
+        {step === "Network" && (
+          <NetworkStep value={f.network} onChange={(v) => set("network", v)} project={project} env={env} name={f.name} />
+        )}
+        {step === "Resources" && (
+          <ResourcesStep
+            resources={f.resources}
+            scaling={f.scaling}
+            placement={f.placement}
+            metrics={metrics}
+            projectNodes={projectNodes}
+            onResources={(v) => set("resources", v)}
+            onScaling={(v) => set("scaling", v)}
+            onPlacement={(v) => set("placement", v)}
+          />
+        )}
+        {step === "Variables" && (
+          <div className="flex flex-col gap-2">
+            <p className="text-muted text-xs">
+              Variables for this service only. Shared variables of {project}
+              /{env} are inherited; a variable here with the same name
+              overrides them.
+            </p>
+            <VarsEditor rows={vars} onChange={setVars} inherited={shared} />
+          </div>
+        )}
+        {step === "Deploy" && <DeployStep f={f} set={set} />}
+        {step === "Review" && (
+          <Review
+            f={f}
+            connection={connection}
+            project={project}
+            env={env}
+            vars={toVars(vars)}
+            shared={shared ?? {}}
+          />
+        )}
+    </>
+  );
   return (
     <div className={cn("mx-auto flex w-full max-w-5xl flex-col", stack)}>
       <PageHeader
@@ -340,61 +398,8 @@ export function NewServiceWizard() {
           ))}
         </ol>
         <div className="flex min-w-0 flex-col gap-3">
-          <Panel title={step}>
-            {step === "Source" && (
-              <SourceStep
-                f={f}
-                set={set}
-                conns={conns}
-                connection={connection}
-              />
-            )}
-            {step === "Basics" && (
-              <BasicsStep
-                f={f}
-                set={set}
-                projects={projects.map((p) => p.name)}
-                envs={envs}
-                project={project}
-                env={env}
-              />
-            )}
-            {step === "Network" && (
-              <NetworkStep value={f.network} onChange={(v) => set("network", v)} project={project} env={env} name={f.name} />
-            )}
-            {step === "Resources" && (
-              <ResourcesStep
-                resources={f.resources}
-                scaling={f.scaling}
-                placement={f.placement}
-                metrics={metrics}
-                projectNodes={projectNodes}
-                onResources={(v) => set("resources", v)}
-                onScaling={(v) => set("scaling", v)}
-                onPlacement={(v) => set("placement", v)}
-              />
-            )}
-            {step === "Variables" && (
-              <div className="flex flex-col gap-2">
-                <p className="text-muted text-xs">
-                  Variables for this service only. Shared variables of {project}
-                  /{env} are inherited; a variable here with the same name
-                  overrides them.
-                </p>
-                <VarsEditor rows={vars} onChange={setVars} inherited={shared} />
-              </div>
-            )}
-            {step === "Deploy" && <DeployStep f={f} set={set} />}
-            {step === "Review" && (
-              <Review
-                f={f}
-                connection={connection}
-                project={project}
-                env={env}
-                vars={toVars(vars)}
-                shared={shared ?? {}}
-              />
-            )}
+          <Panel open title={step}>
+            {step === "Network" || step === "Resources" ? stepBody : <Group>{stepBody}</Group>}
           </Panel>
           {blocked && blocked !== step && (
             <Alert tone="warn">
