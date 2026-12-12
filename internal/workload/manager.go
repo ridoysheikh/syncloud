@@ -112,7 +112,10 @@ type Manager struct {
 	// OnNodePorts runs when host-network tasks start or end, and NodeIP is
 	// a node's public address (nil: unknown).
 	OnNodePorts func()
-	NodeIP      func(nodeID string) string
+	// Listening names the program that already listens on a node's port in
+	// lo–hi ("" if none; nil: unknown), so tasks are not placed there.
+	Listening func(node, protocol string, lo, hi int) string
+	NodeIP    func(nodeID string) string
 	// Ports is the port table (Phase 26): public ports are checked and
 	// claimed there (nil: a table of its own, every port on one node).
 	Ports *ports.Ledger
@@ -772,6 +775,17 @@ func (m *Manager) candidates(ctx context.Context, spec Spec, serviceID string, r
 			u.all += x.Count
 		}
 	}
+	// Where this service's tasks ran, what listens may be the service itself.
+	ran := map[string]bool{}
+	if hostPorts && m.Listening != nil {
+		own, err := m.st.ServiceTasks(ctx, serviceID, 0)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range own {
+			ran[t.NodeID] = true
+		}
+	}
 	var cands []Candidate
 	for _, n := range m.nodes.List() {
 		cpu, mem := Allocatable(n.Info.CPUCores, n.Info.MemoryBytes)
@@ -802,6 +816,14 @@ func (m *Manager) candidates(ctx context.Context, spec Spec, serviceID string, r
 			c.Eligible, c.Why = false, "in another node pool"
 		case portTaken[n.ID] || portTaken[n.Name]:
 			c.Eligible, c.Why = false, "with the port already taken"
+		}
+		if c.Eligible && hostPorts && m.Listening != nil && !ran[n.ID] {
+			for _, p := range opens {
+				if proc := m.Listening(n.Name, p.Protocol, p.Container, p.last()); proc != "" {
+					c.Eligible, c.Why = false, "with the port in use ("+proc+")"
+					break
+				}
+			}
 		}
 		cands = append(cands, c)
 	}
@@ -1012,9 +1034,13 @@ func (m *Manager) serviceSpec(sv store.Service, spec Spec, t store.Task) *agentv
 	if spec.Network == NetworkHost {
 		return ts
 	}
-	for _, p := range spec.NodePorts() {
-		for n := p.Container; n <= p.last(); n++ {
-			ts.Ports = append(ts.Ports, &agentv1.PortBinding{HostPort: uint32(n), ContainerPort: uint32(n), Protocol: p.Protocol})
+	for _, p := range spec.Ports {
+		if !p.NodeIP {
+			continue
+		}
+		host := p.onNode().Container
+		for i := 0; i <= p.last()-p.Container; i++ {
+			ts.Ports = append(ts.Ports, &agentv1.PortBinding{HostPort: uint32(host + i), ContainerPort: uint32(p.Container + i), Protocol: p.Protocol})
 		}
 	}
 	return ts
@@ -1266,23 +1292,54 @@ func (m *Manager) forgetNotes(depID string) {
 	m.notes.Delete(depID + "/backoff")
 }
 
-// NodePorts are the ports each node's firewall opens for the host-network
-// tasks on it, by node ID.
-func (m *Manager) NodePorts(ctx context.Context) map[string][]Port {
+// NodePort is one port open on a node for a service's task.
+type NodePort struct {
+	Port
+	ServiceID string
+	Service   string // project/environment/name
+	PortName  string
+	Allow     []string // the clients it is limited to (empty: anyone)
+}
+
+// NodePorts are the ports each node's firewall opens for the tasks on it, by
+// node ID.
+func (m *Manager) NodePorts(ctx context.Context) map[string][]NodePort {
 	tasks, err := m.st.ActiveTasks(ctx)
 	if err != nil {
 		m.log.Error("node ports", "err", err)
 		return nil
 	}
-	out := map[string][]Port{}
+	rows, err := m.st.ListRouting(ctx, "")
+	if err != nil {
+		m.log.Error("node ports", "err", err)
+		return nil
+	}
+	allow := map[string][]string{} // service ID/port name
+	for _, r := range rows {
+		allow[r.ServiceID+"/"+r.PortName] = r.Allow
+	}
+	names := map[string]string{}
+	out := map[string][]NodePort{}
 	for _, t := range tasks {
 		s, err := m.SpecFor(ctx, t.ServiceID, t.Revision)
 		if err != nil {
 			continue
 		}
-		for _, p := range s.NodePorts() {
-			if !slices.Contains(out[t.NodeID], p) {
-				out[t.NodeID] = append(out[t.NodeID], p)
+		ports := s.NodePorts()
+		if len(ports) == 0 {
+			continue
+		}
+		name, ok := names[t.ServiceID]
+		if !ok {
+			if sv, err := m.st.ServiceByID(ctx, t.ServiceID); err == nil {
+				name = sv.Project + "/" + sv.Environment + "/" + sv.Name
+			}
+			names[t.ServiceID] = name
+		}
+		for _, p := range ports {
+			x := NodePort{Port: p, ServiceID: t.ServiceID, Service: name, PortName: p.Name, Allow: allow[t.ServiceID+"/"+p.Name]}
+			if !slices.ContainsFunc(out[t.NodeID], func(o NodePort) bool { return o.ServiceID == x.ServiceID && o.Port == x.Port }) {
+				out[t.NodeID] = append(out[t.NodeID], x)
 			}
 		}
 	}

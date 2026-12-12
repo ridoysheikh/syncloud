@@ -161,6 +161,9 @@ synctl services create media -p calls --image my/sfu --port 40000-40100/udp@node
 ```
 
 - The port is open on the IP of each server running a task. The app gets that IP in `SYNCLOUD_NODE_IP`.
+- **Another number on the server:** set **Port on the server** to **Choose**, or `"hostPort": 3000` with `"container": 80` (`--port 3000:80/tcp@node`).
+- **Who may connect:** **Allowed clients** limits the port to those addresses. Each server's firewall enforces it, and the rule is listed on **Network → Firewall** under the service's name. Changing the list doesn't redeploy (`synctl services expose SERVICE PORT --allow 203.0.113.0/24`).
+- **Used ports:** the field says whether the number is free, reserved, or already used on a server (`synctl ports check 3000 -p shop --server`). Tasks are only placed where it is free.
 - The service keeps its private network, so it can still have URLs, load balancer ports, security groups and its private name on its other ports.
 - One task per server, and a new revision stops the old task before starting the new one, because both need the same port.
 - At most 500 published ports per service. For more, **Run on the server's own network** (`"network": "host"`) removes the private network from the whole service.

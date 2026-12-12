@@ -35,7 +35,7 @@ x "$E2E-ctl" docker run -d --name traefik --network host traefik:v3.7.13 \
   --providers.http.endpoint=http://127.0.0.1:7070/internal/traefik/config --providers.http.pollInterval=1s \
   "--providers.http.headers.X-Syncloud-Token=$TOK" >/dev/null
 x "$E2E-ctl" docker run -d --name ports --network host traefik:v3.7.13 \
-  --entrypoints.tcp-2525.address=:2525 --entrypoints.tcp-20000.address=:20000 \
+  --entrypoints.tcp-2525.address=:2525 --entrypoints.tcp-2300.address=:2300 \
   "--providers.http.endpoint=http://127.0.0.1:7070/internal/traefik/config?ports=1" --providers.http.pollInterval=1s \
   "--providers.http.headers.X-Syncloud-Token=$TOK" >/dev/null
 wait_mesh

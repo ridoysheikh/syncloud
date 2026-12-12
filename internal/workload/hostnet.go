@@ -38,8 +38,19 @@ func (p Port) Range() string {
 	return strconv.Itoa(p.Container)
 }
 
-// NodePorts are the ports reached on the node's own IP: every port on the
-// host network, else those marked NodeIP.
+// onNode is the port as the node sees it: its numbers are the node's.
+func (p Port) onNode() Port {
+	if p.HostPort != 0 {
+		if p.End != 0 {
+			p.End += p.HostPort - p.Container
+		}
+		p.Container, p.HostPort = p.HostPort, 0
+	}
+	return p
+}
+
+// NodePorts are the ports reached on the node's own IP, numbered as they are
+// there: every port on the host network, else those marked NodeIP.
 func (s Spec) NodePorts() []Port {
 	if s.Network == NetworkHost {
 		return s.Ports
@@ -47,10 +58,21 @@ func (s Spec) NodePorts() []Port {
 	var out []Port
 	for _, p := range s.Ports {
 		if p.NodeIP {
-			out = append(out, p)
+			out = append(out, p.onNode())
 		}
 	}
 	return out
+}
+
+// HostReserved names what every node already uses a port in lo–hi for ("" if
+// nothing does).
+func HostReserved(protocol string, lo, hi int) (port int, use string) {
+	for n, who := range hostReserved[protocol] {
+		if n >= lo && n <= hi && (port == 0 || n < port) {
+			port, use = n, who
+		}
+	}
+	return port, use
 }
 
 // PortsOverlap reports two specs asking for a node's same port.
@@ -70,7 +92,13 @@ func (s Spec) checkHostNetwork() error {
 	case "":
 		published := 0
 		for i, p := range s.Ports {
+			if p.HostPort == p.Container {
+				p.HostPort, s.Ports[i].HostPort = 0, 0
+			}
 			if !p.NodeIP {
+				if p.HostPort != 0 {
+					return fmt.Errorf("port %s: a different number on the server is for ports on the node's IP (nodeIP)", p.Name)
+				}
 				if p.End != 0 {
 					return fmt.Errorf("port %s: ranges are for ports on the node's IP (nodeIP)", p.Name)
 				}
@@ -79,7 +107,13 @@ func (s Spec) checkHostNetwork() error {
 			if p.Protocol == "http" {
 				return fmt.Errorf("port %s: on the node's IP ports are tcp or udp; http ports go through the load balancer", p.Name)
 			}
-			if err := checkNodePort(Spec{Ports: s.Ports[:i]}.NodePorts(), p); err != nil {
+			if p.HostPort < 0 || p.HostPort > 65535 || p.onNode().last() > 65535 {
+				return fmt.Errorf("port %s: ports on the server are 1–65535", p.Name)
+			}
+			if p.End != 0 && (p.End <= p.Container || p.End > 65535) {
+				return fmt.Errorf("port %s: a range ends above its start", p.Name)
+			}
+			if err := checkNodePort(Spec{Ports: s.Ports[:i]}.NodePorts(), p.onNode()); err != nil {
 				return err
 			}
 			if published += p.last() - p.Container + 1; published > MaxPublished {
@@ -93,6 +127,10 @@ func (s Spec) checkHostNetwork() error {
 	}
 	for i := range s.Ports {
 		s.Ports[i].NodeIP = false
+		if h := s.Ports[i].HostPort; h != 0 && h != s.Ports[i].Container {
+			return fmt.Errorf("port %s: on the host network the app opens the server's ports itself; there is nothing to map", s.Ports[i].Name)
+		}
+		s.Ports[i].HostPort = 0
 		p := s.Ports[i]
 		if p.Protocol == "http" {
 			return fmt.Errorf("port %s: on the host network ports are tcp or udp; for HTTPS addresses and domains use the private network", p.Name)

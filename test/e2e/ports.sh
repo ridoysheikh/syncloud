@@ -13,15 +13,18 @@ CTL_FLAGS="--public-ports 20000-20001"
 . "$(dirname "$0")/lib.sh"
 trap cleanup EXIT
 setup_cluster
-# Traefik as the system task runs it, with the entrypoints of the two
-# public ports the range can hand out.
+# Traefik as the system tasks run it: one for HTTP, and the port proxy with
+# the entrypoints of the public ports (opening one never restarts the first).
 x "$E2E-ctl" docker load -q -i /opt/sc/traefik.tar >/dev/null
 TOK=$(x "$E2E-ctl" cat /data/traefik.token)
 x "$E2E-ctl" docker run -d --name traefik --network host traefik:v3.7.13 \
   --entrypoints.web.address=:8080 --entrypoints.websecure.address=:8443 \
+  --providers.http.endpoint=http://127.0.0.1:7070/internal/traefik/config --providers.http.pollInterval=1s \
+  "--providers.http.headers.X-Syncloud-Token=$TOK" >/dev/null
+x "$E2E-ctl" docker run -d --name ports --network host traefik:v3.7.13 \
   --entrypoints.tcp-20000.address=:20000 --entrypoints.udp-20001.address=:20001/udp \
   --entrypoints.tcp-2525.address=:2525 \
-  --providers.http.endpoint=http://127.0.0.1:7070/internal/traefik/config --providers.http.pollInterval=1s \
+  "--providers.http.endpoint=http://127.0.0.1:7070/internal/traefik/config?ports=1" --providers.http.pollInterval=1s \
   "--providers.http.headers.X-Syncloud-Token=$TOK" >/dev/null
 wait_mesh
 
@@ -42,7 +45,8 @@ wait_gone() {
   for _ in $(seq 1 40); do out=$(get "$1" "$2"); case "$out" in "web 200"|"docs 200") sleep 1 ;; *) return 0 ;; esac; done
   fail "GET $1$2 still answers: '$out'"
 }
-traefik_config() { x "$E2E-ctl" curl -fs -H "X-Syncloud-Token: $TOK" localhost:7070/internal/traefik/config; }
+# The port proxy's configuration: the public TCP and UDP routes.
+traefik_config() { x "$E2E-ctl" curl -fs -H "X-Syncloud-Token: $TOK" "localhost:7070/internal/traefik/config?ports=1"; }
 ctl_id=$(api localhost:7070/api/v1/nodes | json "next(n['id'] for n in d['items'] if n['name'] == 'ctl-0')")
 fw_rules() { api "localhost:7070/api/v1/firewall/nodes/$ctl_id/effective" | json "' '.join(r['id'] for r in d['rules'])"; }
 
@@ -146,4 +150,44 @@ synctl ports list | grep -q "2525" || fail "synctl ports list"
 synctl ports check 443 -p shop | grep -q "reserved" || fail "synctl ports check"
 synctl services expose web raw -p shop --public-port 0 | grep -q "localhost:2000[01]" || fail "synctl services expose --public-port 0"
 echo "  ✓ project addresses list every kind; synctl routing, expose (--public-port), ports list/check, projects addresses and domains add --path"
+echo "== a port on the server's own IP: mapping, firewall and usage"
+W1_IP=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$NET\").IPAddress}}" $E2E-w1)
+api -X PUT "$ENV/services/game" -d '{"image":"busybox:1.37","command":["sh","-c","mkdir -p /www && echo game > /www/hostname && exec httpd -f -p 8080 -h /www"],"ports":[{"name":"play","container":8080,"protocol":"tcp","hostPort":3000,"nodeIP":true}],"resources":{"cpu":0.05,"memory":16},"desiredCount":1}' >/dev/null
+addr=""
+for _ in $(seq 1 60); do addr=$(api "$ENV/services/game/routing" | json "(d['items'][0].get('addresses') or [''])[0]"); [ -n "$addr" ] && break; sleep 1; done
+[ -n "$addr" ] || fail "the server port task did not start"
+hostport=${addr#tcp://}
+# The other node reaches it from outside, the way any client does.
+if [ "${hostport%:*}" = "$W1_IP" ]; then from=$E2E-ctl from_ip=$CTL_IP; else from=$E2E-w1 from_ip=$W1_IP; fi
+reach() { x "$from" curl -s -m 3 "http://$hostport/hostname" | tr -d '\n' || true; }
+wait_reach() { # want
+  local out
+  for _ in $(seq 1 30); do out=$(reach); [ "$out" = "$1" ] && return 0; sleep 1; done
+  fail "from $from_ip to $hostport: wanted '$1', got '$out'"
+}
+[ "${hostport##*:}" = 3000 ] || fail "address $addr"
+wait_reach game
+limit() { api -X PUT "$ENV/services/game/routing" -d "{\"ports\":{\"play\":{\"allow\":$1}}}" >/dev/null; }
+limit '["203.0.113.0/24"]'
+wait_reach ""
+limit "[\"$from_ip\"]"
+wait_reach game
+limit '[]'
+wait_reach game
+check() { api "$P/ports/check?on=server&protocol=tcp&port=$1" | json "d['state'] + ' ' + d['reason']"; }
+case "$(check 3000)" in *production/game*) ;; *) fail "3000 is not reported in use: $(check 3000)" ;; esac
+case "$(check 22)" in reserved*) ;; *) fail "22 on a server: $(check 22)" ;; esac
+echo "  ✓ server port 3000 reaches container port 8080; its allowed clients are enforced between servers; used and reserved ports are reported"
+
+echo "== another firewall on the server: ufw"
+# ufw denies incoming by default, as where its owner turned it on.
+x "$E2E-ctl" sh -c 'ufw allow 7070/tcp && ufw allow 7443/tcp && ufw --force enable' >/dev/null
+api -X PUT "$ENV/services/web/routing" -d '{"ports":{"raw":{"publicPort":2525}}}' >/dev/null
+for _ in $(seq 1 30); do out=$(x "$E2E-w1" curl -s -m 3 "http://$CTL_IP:2525/hostname" | tr -d '\n' || true); [ "$out" = web ] && break; sleep 1; done
+[ "$out" = web ] || fail "port 2525 behind ufw: '$out'"
+api -X PUT "$ENV/services/web/routing" -d '{"ports":{"raw":{"public":false}}}' >/dev/null
+for _ in $(seq 1 30); do x "$E2E-ctl" ufw show added | grep -q 2525 || break; sleep 1; done
+x "$E2E-ctl" ufw show added | grep -q 2525 && fail "the closed port is still open in ufw"
+echo "  ✓ with ufw on, a load balancer port is opened in it too, reached from another server, and closed again"
+
 echo "PASS"

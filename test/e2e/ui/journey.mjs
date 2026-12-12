@@ -68,7 +68,9 @@ async function serviceRunning(page, name) {
   await page.goto(`${BASE}/projects/shop/production/services/${name}`);
   await until(`${name} running`, async () => {
     await page.reload();
-    return (await page.getByText("1/1", { exact: true }).count()) > 0;
+    // The count arrives after the page does.
+    await page.getByText("1/1", { exact: true }).first().waitFor({ timeout: 5000 });
+    return true;
   }, 120);
 }
 
@@ -194,16 +196,31 @@ if (LAB) {
     await shot(you, "networking-server-ip");
   });
 
+  await step(you, "the server port gets another number than the container's (2400 → 3478)", async () => {
+    await you.getByRole("radiogroup", { name: "Port on the server" }).getByRole("radio", { name: "Choose" }).click();
+    await you.getByLabel("Number").fill("2400");
+    await you.getByText("Free on every server.").first().waitFor();
+    await you.getByRole("button", { name: "Save", exact: true }).click();
+    // The address moves with the task while the new number rolls out.
+    const shown = you.getByText(/^tcp:\/\/[0-9.]+:2400$/).first();
+    await shown.waitFor({ timeout: 90_000 });
+    for (const node of ["ctl", "w1"])
+      await until(`the server port 2400 from ${node}`, async () =>
+        answers(node, (await shown.innerText()).replace("tcp://", "http://") + "/"));
+    await shot(you, "networking-server-port-mapped");
+  });
+
   await step(you, "the HTTP port also gets a port on the load balancer's IP, from the same list", async () => {
     await reachedBy(you, 0, "Load balancer IP").click();
     await you.getByRole("radio", { name: "Choose" }).first().click();
-    await you.getByLabel("Number").fill("20000");
+    await you.getByLabel("Number").first().fill("2300");
     await you.getByRole("switch", { name: "Also serve it at a URL" }).click();
     await you.getByText("Free on the project's load balancer.").first().waitFor();
     await you.getByRole("button", { name: "Save", exact: true }).click();
-    await until("the IP port", () => answers("ctl", "http://127.0.0.1:20000/"));
+    // From the other server, so the request passes the firewall.
+    await until("the IP port", () => answers("w1", `http://${new URL(BASE).hostname}:2300/`));
     await until("the URL still", () => answers("ctl", "http://127.0.0.1:8080/", "turn-production-shop.localhost"));
-    await you.getByText("localhost:20000").first().waitFor();
+    await you.getByText("localhost:2300").first().waitFor();
     await shot(you, "networking-both");
   });
 }

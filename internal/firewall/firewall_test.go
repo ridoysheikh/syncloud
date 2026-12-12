@@ -1,6 +1,7 @@
 package firewall
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -191,18 +192,47 @@ func TestStripDynamicAndCounters(t *testing.T) {
 }
 
 // Ports a task publishes on its node's IP are DNATed by Docker to the
-// container: they must pass before the forward seal and security groups.
+// container, so the input chain never sees them: each port's rule, with its
+// allowed clients, must be in the forward chain before the seal and security
+// groups. A published port without a rule stays closed.
 func TestRenderPublishedPorts(t *testing.T) {
 	cfg := &agentv1.NetworkConfig{ContainerSubnet: "10.91.2.0/24", MeshCidr: "10.90.0.0/16", ContainerCidr: "10.91.0.0/16", ServiceCidr: "10.92.0.0/16"}
-	out, err := RenderWith(cfg, &agentv1.Firewall{SealForward: true}, nil, &Security{Policy: &agentv1.SecurityPolicy{}})
+	fw := &agentv1.Firewall{SealForward: true, Rules: []*agentv1.FirewallRule{
+		{Id: "builtin:node-service-udp-3478", Protocol: "udp", Ports: "3478"},
+		{Id: "builtin:node-service-tcp-3000-3002", Protocol: "tcp", Ports: "3000-3002", Sources: []string{"203.0.113.0/24", "cluster", "2001:db8::/32"}},
+		{Id: "builtin:node-service-tcp-4000", Protocol: "tcp", Ports: "4000", Sources: []string{"2001:db8::/32"}},
+		{Id: "builtin:ssh", Protocol: "tcp", Ports: "22"},
+	}}
+	out, err := RenderWith(cfg, fw, nil, &Security{Policy: &agentv1.SecurityPolicy{}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	forward := out[strings.Index(out, "chain forward"):]
-	allow := `ip daddr 10.91.0.0/16 iifname != { "sc-wg", "sc-br" } iifname != "br-*" ct status dnat ct original ip daddr != 10.92.0.0/16 accept`
-	allow = strings.NewReplacer("sc-wg", Interface, "sc-br", Bridge).Replace(allow)
-	at, seal, sg := strings.Index(forward, allow), strings.Index(forward, "jump sealed"), strings.Index(forward, "jump sg_in")
-	if at < 0 || at > seal || at > sg {
-		t.Fatalf("published ports are not accepted first (%d, seal %d, sg %d):\n%s", at, seal, sg, forward)
+	forward = forward[:strings.Index(forward, "chain postrouting")]
+	head := `ip daddr 10.91.0.0/16 iifname != { "` + Interface + `", "` + Bridge + `" } iifname != "br-*" ct status dnat ct original ip daddr != 10.92.0.0/16 `
+	want := []string{
+		head + `meta l4proto udp ct original proto-dst 3478 counter accept comment "builtin:node-service-udp-3478"`,
+		head + `ip saddr @cluster4 meta l4proto tcp ct original proto-dst 3000-3002 counter accept comment "builtin:node-service-tcp-3000-3002"`,
+		head + `ip saddr { 203.0.113.0/24 } meta l4proto tcp ct original proto-dst 3000-3002 counter accept comment "builtin:node-service-tcp-3000-3002"`,
+	}
+	seal, sg := strings.Index(forward, "jump sealed"), strings.Index(forward, "jump sg_in")
+	for _, line := range want {
+		if at := strings.Index(forward, line); at < 0 || at > seal || at > sg {
+			t.Errorf("missing or late (%d, seal %d, sg %d): %s", at, seal, sg, line)
+		}
+	}
+	// Only the ports with a rule: nothing accepts every published port, an
+	// IPv6-only allow list opens nothing over IPv4, and other rules stay out.
+	if n := strings.Count(forward, "ct status dnat"); n != len(want) {
+		t.Errorf("%d published port rules, want %d:\n%s", n, len(want), forward)
+	}
+	if out := os.Getenv("SYNCLOUD_DUMP_NFT"); out != "" {
+		full, err := RenderWith(cfg, fw, nil, &Security{Policy: &agentv1.SecurityPolicy{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(out, []byte(full), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

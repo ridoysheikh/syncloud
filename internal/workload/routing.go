@@ -38,8 +38,10 @@ type PortRoute struct {
 	// TCP only: PROXY protocol to the app, TLS at the load balancer.
 	ProxyProtocol bool   `json:"proxyProtocol,omitempty"`
 	TLS           string `json:"tls,omitempty"` // "" (raw) | terminate
-	// NodeIP: the port is opened on the nodes running the service, and
-	// Addresses are where its running tasks are reached.
+	// NodeIP: the port is opened on the nodes running the service, on
+	// HostPort, and Addresses are where its running tasks are reached. Allow
+	// then limits the clients their firewall lets in.
+	HostPort  int      `json:"hostPort,omitempty"`
 	NodeIP    bool     `json:"nodeIP,omitempty"`
 	Addresses []string `json:"addresses,omitempty"`
 }
@@ -137,15 +139,29 @@ func (m *Manager) Routing(ctx context.Context, serviceID, base string) ([]PortRo
 		return nil, err
 	}
 	rs := routingByPort(rows)
-	var nodeIPs []string // of the nodes running the service
+	// Where each port on the node's IP is reached now: every running task on
+	// the number its own revision opened, which differs while one rolls out.
+	onNodes := map[string][]string{} // port name
 	if len(spec.NodePorts()) > 0 && m.NodeIP != nil {
 		tasks, err := m.st.ServiceTasks(ctx, sv.ID, 0)
 		if err != nil {
 			return nil, err
 		}
 		for _, t := range tasks {
-			if ip := m.NodeIP(t.NodeID); t.State == store.TaskRunning && ip != "" && !slices.Contains(nodeIPs, ip) {
-				nodeIPs = append(nodeIPs, ip)
+			ip := m.NodeIP(t.NodeID)
+			if t.State != store.TaskRunning || ip == "" {
+				continue
+			}
+			ran := spec
+			if t.Revision != sv.Revision {
+				if ran, err = m.SpecFor(ctx, sv.ID, t.Revision); err != nil {
+					continue
+				}
+			}
+			for _, p := range ran.NodePorts() {
+				if a := p.Protocol + "://" + net.JoinHostPort(ip, p.Range()); !slices.Contains(onNodes[p.Name], a) {
+					onNodes[p.Name] = append(onNodes[p.Name], a)
+				}
 			}
 		}
 	}
@@ -158,10 +174,8 @@ func (m *Manager) Routing(ctx context.Context, serviceID, base string) ([]PortRo
 			pr.Allow = []string{}
 		}
 		if p.NodeIP || spec.Network == NetworkHost {
-			pr.NodeIP, pr.Allow = true, []string{}
-			for _, ip := range nodeIPs {
-				pr.Addresses = append(pr.Addresses, p.Protocol+"://"+net.JoinHostPort(ip, p.Range()))
-			}
+			pr.NodeIP, pr.HostPort = true, p.onNode().Container
+			pr.Addresses = onNodes[p.Name]
 		} else {
 			if p.Protocol == "http" {
 				pr.Generated, pr.Label = r.Generated, r.Label
@@ -204,16 +218,20 @@ func (m *Manager) SetRouting(ctx context.Context, serviceID string, in map[strin
 	for _, p := range spec.Ports {
 		byName[p.Name] = p
 	}
-	if spec.Network == NetworkHost && len(in) > 0 {
-		return nil, ErrInvalid{errors.New("a host-network service is reached on its nodes' IPs; it has no load balancer ports")}
-	}
-	for name := range in {
+	// A port on the node's IP (every port on the host network) has nothing on
+	// the load balancer: only who may reach it, which its firewall enforces.
+	onNode := func(p Port) bool { return p.NodeIP || spec.Network == NetworkHost }
+	for name, x := range in {
 		p, ok := byName[name]
 		if !ok {
 			return nil, ErrInvalid{fmt.Errorf("the service has no port %q", name)}
 		}
-		if p.NodeIP {
-			return nil, ErrInvalid{fmt.Errorf("port %s is on the node's IP: it has no load balancer port or address", name)}
+		if !onNode(p) {
+			continue
+		}
+		if x.Public != nil && *x.Public || x.PublicPort != nil && *x.PublicPort > 0 || x.Generated != nil || x.Label != nil && *x.Label != "" ||
+			x.ProxyProtocol != nil && *x.ProxyProtocol || x.TLS != nil && *x.TLS != "" && *x.TLS != "none" {
+			return nil, ErrInvalid{fmt.Errorf("port %s is on the node's IP: it has no load balancer port or address, only allowed clients", name)}
 		}
 	}
 	led := m.ledger()
@@ -231,7 +249,7 @@ func (m *Manager) SetRouting(ctx context.Context, serviceID string, in map[strin
 			clusterPorts[r.PublicPort] = true
 		}
 	}
-	changedPublic := false
+	changedPublic, changedNode := false, false
 	var next []store.PortRouting
 	// Public numbers of this service by protocol, so two of its ports never
 	// share one.
@@ -247,6 +265,18 @@ func (m *Manager) SetRouting(ctx context.Context, serviceID string, in map[strin
 		r := portRouting(rs, p.Name)
 		r.ServiceID = sv.ID
 		x, ok := in[p.Name]
+		if ok && onNode(p) {
+			ok = false // nothing below is for it
+			r.PublicPort, r.PortMode, r.ProxyProtocol, r.TLS = 0, "", false, ""
+			if x.Allow != nil {
+				allow, err := cidrs(x.Allow)
+				if err != nil {
+					return nil, err
+				}
+				changedNode = changedNode || !slices.Equal(allow, r.Allow)
+				r.Allow = allow
+			}
+		}
 		if ok {
 			// Its URL: the generated address and its label.
 			if p.Protocol == "http" {
@@ -403,6 +433,9 @@ func (m *Manager) SetRouting(ctx context.Context, serviceID string, in map[strin
 	}
 	if changedPublic && m.OnPublicPorts != nil {
 		m.OnPublicPorts()
+	}
+	if changedNode && m.OnNodePorts != nil {
+		m.OnNodePorts()
 	}
 	return m.Routing(ctx, sv.ID, base)
 }

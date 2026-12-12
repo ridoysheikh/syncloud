@@ -17181,7 +17181,7 @@
             },
             "description": "default tcp"
           },
-          {
+          {"name": "on", "in": "query", "schema": {"type": "string", "enum": ["server"]}, "description": "server: ask about the servers' own IPs, where a task opens the port itself, instead of the load balancer"}, {"name": "end", "in": "query", "schema": {"type": "integer"}, "description": "with on=server: the last port of a range"}, {
             "name": "port",
             "in": "query",
             "required": true,
@@ -21733,8 +21733,9 @@
                 },
                 "nodeIP": {
                   "type": "boolean",
-                  "description": "tcp/udp: published on the node's own IP under the same number, while the task stays on the private network (at most 500 per service)"
+                  "description": "tcp/udp: published on the node's own IP on hostPort or the same number, while the task stays on the private network (at most 500 per service)"
                 },
+                "hostPort": {"type": "integer", "description": "with nodeIP: the number on the node's IP when it differs from the container's (3000:80)"},
                 "protocol": {
                   "type": "string",
                   "enum": [
@@ -25678,6 +25679,7 @@
             "type": "boolean",
             "description": "opened on the nodes running the service"
           },
+          "hostPort": {"type": "integer", "description": "with nodeIP: the port's number on the node's IP; allow then limits who the node's firewall lets in"},
           "addresses": {
             "type": "array",
             "items": {

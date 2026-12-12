@@ -75,10 +75,12 @@ func (a *app) portsCmd() *cobra.Command {
 	pc.Commands()[0].Flags().StringVar(&kind, "kind", "", "only service or database ports")
 	pc.Commands()[0].Flags().BoolVar(&reserved, "reserved", false, "list the reserved ports instead")
 	var project, service, env string
+	var onServer bool
 	check := &cobra.Command{
 		Use: "check PORT[/tcp|/udp]", Short: "Whether a port can be a public port of a project's service, on every node of its load balancer", Args: cobra.ExactArgs(1),
 		Example: `  synctl ports check 25 --project shop
-  synctl ports check 19132/udp --project games --service bedrock --env production`,
+  synctl ports check 19132/udp --project games --service bedrock --env production
+  synctl ports check 3000 --project shop --server      # on the servers' own IPs`,
 		Annotations: op("checkProjectPublicPort"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if project == "" {
@@ -89,6 +91,9 @@ func (a *app) portsCmd() *cobra.Command {
 				proto = "tcp"
 			}
 			q := url.Values{"protocol": {proto}, "port": {port}}
+			if onServer {
+				q.Set("on", "server")
+			}
 			if service != "" {
 				q.Set("service", service)
 				q.Set("environment", env)
@@ -123,6 +128,7 @@ func (a *app) portsCmd() *cobra.Command {
 	check.Flags().StringVarP(&project, "project", "p", os.Getenv("SYNCLOUD_PROJECT"), "the project (or $SYNCLOUD_PROJECT)")
 	check.Flags().StringVar(&service, "service", "", "a service whose own ports count as free")
 	check.Flags().StringVarP(&env, "env", "e", os.Getenv("SYNCLOUD_ENV"), "the service's environment (or $SYNCLOUD_ENV)")
+	check.Flags().BoolVar(&onServer, "server", false, "check the port on the servers' own IPs, not on the load balancer")
 	pc.AddCommand(check)
 	return pc
 }

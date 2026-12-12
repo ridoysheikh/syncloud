@@ -2,12 +2,14 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/ridoysheikh/syncloud/internal/ports"
 	"github.com/ridoysheikh/syncloud/internal/store"
+	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
 // The port table (Phase 26): every public port on every load balancer.
@@ -78,7 +80,8 @@ func (s *Server) handleListPublicPorts(w http.ResponseWriter, r *http.Request) {
 // handleCheckProjectPublicPort says whether a port can be a public port of
 // a service of the project, on every node of the project's load balancer.
 // ?service= (a service of the project, in ?environment=) leaves that
-// service's own ports out. Holders outside the project are not named.
+// service's own ports out. ?on=server asks about the servers' own IPs
+// instead, where a task opens the port itself (up to ?end= for a range). Holders outside the project are not named.
 func (s *Server) handleCheckProjectPublicPort(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.project(w, r)
 	if !ok || !s.requirePorts(w) {
@@ -110,6 +113,10 @@ func (s *Server) handleCheckProjectPublicPort(w http.ResponseWriter, r *http.Req
 			}
 		}
 	}
+	if q.Get("on") == "server" {
+		s.checkServerPort(w, r, p.Name, owner.ID, protocol, port)
+		return
+	}
 	states, err := s.ports.Check(r.Context(), owner, protocol, port, false)
 	if err != nil {
 		s.internalError(w, "check public port", err)
@@ -131,4 +138,83 @@ func (s *Server) handleCheckProjectPublicPort(w http.ResponseWriter, r *http.Req
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"protocol": protocol, "port": port, "state": state, "reason": reason, "nodes": states})
+}
+
+// checkServerPort says whether a port can be opened on a server's own IP:
+// not used by the platform, and on which servers something else already has
+// it. The scheduler puts tasks on a server where it is free, so it is only
+// taken when no server is.
+func (s *Server) checkServerPort(w http.ResponseWriter, r *http.Request, project, own, protocol string, port int) {
+	end := port
+	if v := r.URL.Query().Get("end"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < port || n > 65535 {
+			writeError(w, http.StatusBadRequest, CodeBadRequest, "end: a number from port to 65535")
+			return
+		}
+		end = n
+	}
+	answer := func(state, reason string, nodes []ports.State) {
+		writeJSON(w, http.StatusOK, map[string]any{"protocol": protocol, "port": port, "state": state, "reason": reason, "nodes": nodes})
+	}
+	if n, use := workload.HostReserved(protocol, port, end); use != "" {
+		answer("reserved", fmt.Sprintf("%s %d is used by %s on every server", protocol, n, use), []ports.State{})
+		return
+	}
+	busy := map[string]string{} // node name -> who has it
+	claims, err := s.store.ListPortClaims(r.Context())
+	if err != nil {
+		s.internalError(w, "list public ports", err)
+		return
+	}
+	for _, c := range claims {
+		if c.Protocol == protocol && c.Port >= port && c.Port <= end && c.OwnerID != own {
+			busy[c.Node] = "a load balancer port"
+		}
+	}
+	if s.workloads != nil {
+		for id, opened := range s.workloads.NodePorts(r.Context()) {
+			n, ok := s.nodes.Get(id)
+			if !ok {
+				continue
+			}
+			for _, o := range opened {
+				if o.ServiceID == own || !workload.PortsOverlap([]workload.Port{o.Port}, []workload.Port{{Protocol: protocol, Container: port, End: end}}) {
+					continue
+				}
+				who := "another project's service"
+				if rest, mine := strings.CutPrefix(o.Service, project+"/"); mine {
+					who = rest
+				}
+				busy[n.Name] = who
+			}
+		}
+	}
+	states := []ports.State{}
+	var where []string
+	free := false
+	for _, n := range s.nodes.List() {
+		who := busy[n.Name]
+		if who == "" && s.hostFW != nil {
+			held := s.hostFW.Holders(n.Name)
+			for i := port; i <= end && who == ""; i++ {
+				who = held[protocol+"/"+strconv.Itoa(i)]
+			}
+		}
+		if who == "" {
+			free = free || n.Schedulable && !n.Draining
+			states = append(states, ports.State{Node: n.Name, State: "free"})
+			continue
+		}
+		states = append(states, ports.State{Node: n.Name, State: "taken", Reason: who})
+		where = append(where, n.Name+" ("+who+")")
+	}
+	switch {
+	case len(where) == 0:
+		answer("free", "", states)
+	case free:
+		answer("free", "in use on "+strings.Join(where, ", ")+"; tasks go to another server", states)
+	default:
+		answer("taken", "in use on "+strings.Join(where, ", "), states)
+	}
 }

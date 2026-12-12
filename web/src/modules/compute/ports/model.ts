@@ -19,6 +19,9 @@ export interface PortRow {
   container: string;
   /** server: the last port of a range ("" = one port). */
   end: string;
+  /** server: the number on the server, when not the container's ("3000:80"). */
+  serverMode: "same" | "chosen";
+  hostPort: string;
   reach: Reach;
   /** url (and lbip with alsoUrl): the generated address and its name. */
   generated: boolean;
@@ -64,6 +67,7 @@ export interface PortRoute {
   proxyProtocol?: boolean;
   tls?: "" | "terminate";
   nodeIP?: boolean;
+  hostPort?: number;
   addresses?: string[];
 }
 
@@ -87,6 +91,8 @@ export const portRow = (p: Partial<PortRow> = {}): PortRow => ({
   protocol: "http",
   container: "8080",
   end: "",
+  serverMode: "same",
+  hostPort: "",
   reach: "url",
   generated: true,
   label: "",
@@ -131,6 +137,8 @@ export function portsForm(spec: Spec, routes: PortRoute[] = [], withDomains: str
       protocol,
       container: String(p.container),
       end: p.end ? String(p.end) : "",
+      serverMode: p.hostPort ? "chosen" : "same",
+      hostPort: p.hostPort ? String(p.hostPort) : "",
       reach,
       generated: protocol !== "http" || !r || r.generated || reach !== "url",
       label: r?.label ?? "",
@@ -162,6 +170,18 @@ const validPort = (v: string) => Number(v) >= 1 && Number(v) <= 65535;
 export const publicOf = (r: PortRow) =>
   r.portMode === "auto" ? 0 : Number(r.portMode === "same" ? r.container : r.publicPort);
 
+/** The first port a row opens on its server. */
+export const serverPortOf = (r: PortRow, host = false) =>
+  !host && r.serverMode === "chosen" ? Number(r.hostPort) : Number(r.container);
+
+/** The last one: a range keeps its length wherever it starts. */
+export const serverEndOf = (r: PortRow, host = false) =>
+  serverPortOf(r, host) + (r.end ? Math.max(0, Number(r.end) - Number(r.container)) : 0);
+
+/** "3000" or "49160-49200". */
+export const serverRange = (r: PortRow, host = false) =>
+  r.end ? `${serverPortOf(r, host)}-${serverEndOf(r, host)}` : String(serverPortOf(r, host));
+
 /** What carries a port on the load balancer: http travels over TCP. */
 export const transport = (p: Protocol): "tcp" | "udp" => (p === "udp" ? "udp" : "tcp");
 
@@ -176,6 +196,11 @@ export function portsProblem({ host, rows, health }: PortsForm): string {
     return "A range ends above its first port.";
   if (!host && onServer.reduce((n, r) => n + (r.end ? Number(r.end) - Number(r.container) + 1 : 1), 0) > 500)
     return "At most 500 ports on the server's IP; for more, use the server's own network.";
+  if (!host && onServer.some((r) => r.serverMode === "chosen" && !(validPort(r.hostPort) && serverEndOf(r) <= 65535)))
+    return "Ports on the server are 1–65535.";
+  const taken = onServer.flatMap((r) => [{ r, lo: serverPortOf(r, host), hi: serverEndOf(r, host) }]);
+  if (taken.some((a, i) => taken.slice(i + 1).some((b) => a.r.protocol === b.r.protocol && a.lo <= b.hi && b.lo <= a.hi)))
+    return "Two ports ask for the same port on the server.";
   const lb = rows.filter((r) => !host && r.reach === "lbip");
   if (lb.some((r) => r.portMode === "chosen" && !validPort(r.publicPort))) return "Load balancer ports are 1–65535.";
   const nums = lb.filter((r) => r.portMode !== "auto").map((r) => `${transport(r.protocol)}/${publicOf(r)}`);
@@ -196,6 +221,7 @@ export function portsSpec({ host, rows, health }: PortsForm) {
       protocol: r.protocol,
       ...(server && r.end ? { end: Number(r.end) } : {}),
       ...(!host && r.reach === "server" ? { nodeIP: true } : {}),
+      ...(!host && server && serverPortOf(r) !== Number(r.container) ? { hostPort: serverPortOf(r) } : {}),
     };
   });
   return {
@@ -213,6 +239,8 @@ export function portsSpec({ host, rows, health }: PortsForm) {
   };
 }
 
+const clients = (v: string) => v.split(/[\s,]+/).filter(Boolean);
+
 function routingOf(r: PortRow): RoutingInput {
   const out: RoutingInput = {};
   if (r.protocol === "http") {
@@ -226,7 +254,7 @@ function routingOf(r: PortRow): RoutingInput {
   }
   out.public = true;
   out.publicPort = publicOf(r);
-  out.allow = r.allow.split(/[\s,]+/).filter(Boolean);
+  out.allow = clients(r.allow);
   if (transport(r.protocol) === "tcp") {
     out.proxyProtocol = r.proxyProtocol;
     out.tls = r.tls ? "terminate" : "none";
@@ -235,13 +263,21 @@ function routingOf(r: PortRow): RoutingInput {
 }
 
 /** The routing changes to save: ports whose row differs from how they are now.
-    Ports on the server's IP have none. */
+    A port on the server's IP has only its allowed clients. */
 export function routingChanges(form: PortsForm, was?: PortsForm): Record<string, RoutingInput> {
   const out: Record<string, RoutingInput> = {};
-  if (form.host) return out;
   for (const r of form.rows) {
-    if (r.reach === "server") continue;
     const old = was?.rows.find((x) => x.name === r.name);
+    const onServer = form.host || r.reach === "server";
+    const wasOnServer = !!old && (was!.host || old.reach === "server");
+    if (onServer) {
+      const allow = clients(r.allow);
+      // A port coming from the load balancer keeps its list there: send what
+      // the row says, even when that is nobody in particular.
+      const changed = !old ? allow.length > 0 : !wasOnServer || allow.join() !== clients(old.allow).join();
+      if (changed) out[r.name] = { allow };
+      continue;
+    }
     const next = routingOf(r);
     // A new port starts with its generated address and no load balancer port.
     // One coming back from the server's IP may have kept an old port there,
@@ -250,7 +286,7 @@ export function routingChanges(form: PortsForm, was?: PortsForm): Record<string,
       ? r.protocol === "http"
         ? { generated: true, label: "", public: false }
         : { public: false }
-      : old.reach === "server" || was?.host
+      : wasOnServer
         ? undefined
         : routingOf(old);
     if (JSON.stringify(next) !== JSON.stringify(before)) out[r.name] = next;

@@ -6,7 +6,8 @@ import { ChoiceCards } from "@/ui/choice";
 import { Select } from "@/ui/select";
 import { FormSection, FormSections } from "@/ui/Panel";
 import { usePortsProblem } from "@/modules/compute/publicPorts";
-import { newPortsForm, portsProblem, portsSpec, publicOf, routingChanges, transport, type PortsForm } from "@/modules/compute/ports/model";
+import { newPortsForm, portsProblem, portsSpec, serverRange,
+  publicOf, routingChanges, transport, type PortsForm } from "@/modules/compute/ports/model";
 import { PortList } from "@/modules/compute/ports/PortList";
 import { useBaseDomain } from "@/modules/databases/Network";
 import { NodeLimitEditor } from "./NodeLimits";
@@ -259,7 +260,7 @@ export function AddressesPreview({
     const urls = [url(r), r.domain && `https://${r.domain}`].filter(Boolean);
     switch (reach(r)) {
       case "server":
-        return `${r.protocol}://<server IP>:${r.container}${r.end ? `-${r.end}` : ""}`;
+        return `${r.protocol}://<server IP>:${serverRange(r, n.host)}`;
       case "private":
         return `${name || "NAME"}.${env}.${project}.syncloud.internal:${r.container} (private)`;
       case "lbip":

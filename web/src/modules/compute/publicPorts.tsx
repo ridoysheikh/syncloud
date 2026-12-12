@@ -30,14 +30,20 @@ export function portCheckQuery(
   protocol: "tcp" | "udp",
   port: number,
   own?: { environment: string; service: string },
+  /** On the servers' own IPs (up to end, for a range), not the load balancer. */
+  server?: { end: number },
 ) {
   const q = new URLSearchParams({ protocol, port: String(port) });
+  if (server) {
+    q.set("on", "server");
+    if (server.end > port && server.end <= 65535) q.set("end", String(server.end));
+  }
   if (own) {
     q.set("environment", own.environment);
     q.set("service", own.service);
   }
   return {
-    queryKey: ["port-check", project, protocol, port, own?.environment, own?.service],
+    queryKey: ["port-check", project, protocol, port, own?.environment, own?.service, server?.end],
     queryFn: () =>
       api<PortCheck>("GET", `/projects/${encodeURIComponent(project)}/ports/check?${q}`),
     enabled: validNumber(port) && !!project,
@@ -52,9 +58,21 @@ export function usePortCheck(
   protocol: "tcp" | "udp",
   port: number,
   own?: { environment: string; service: string },
+  server?: { end: number },
 ) {
   const settled = useDebounced(port);
-  return useQuery(portCheckQuery(project, protocol, settled, own));
+  return useQuery(portCheckQuery(project, protocol, settled, own, server));
+}
+
+/** One line under a port on the server: free, used where, or why not. */
+export function ServerPortHint({ check, port }: { check: ReturnType<typeof usePortCheck>; port: number }) {
+  if (!(port >= 1 && port <= 65535)) return <span className="text-bad">A port is 1–65535.</span>;
+  if (check.isError) return null; // no permission to check: the deploy says
+  const c = check.data;
+  if (!c || c.port !== port) return <span>Checking…</span>;
+  if (c.state === "reserved") return <span className="text-bad">Not available: {c.reason}.</span>;
+  if (c.state !== "free") return <span className="text-bad">No server has it free: {c.reason}.</span>;
+  return c.reason ? <span className="text-warn">{c.reason}.</span> : <span className="text-ok">Free on every server.</span>;
 }
 
 /**

@@ -11,6 +11,8 @@ export interface Port {
   end?: number;
   /** Published on the server's own IP; the task stays on the private network. */
   nodeIP?: boolean;
+  /** nodeIP: the number on the server when not the container's. */
+  hostPort?: number;
 }
 
 /**

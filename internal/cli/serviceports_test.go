@@ -41,8 +41,8 @@ func TestServicePortCommands(t *testing.T) {
 	}
 
 	run(t, "", "services", "run", "web", "-p", "shop", "--image", "app:1",
-		"--port", "8080", "--port", "3478/udp@node", "--port", "49160-49200/udp@node")
-	if got, want := asJSON(sent["ports"]), `[{"container":8080,"protocol":"http"},{"container":3478,"nodeIP":true,"protocol":"udp"},{"container":49160,"end":49200,"nodeIP":true,"protocol":"udp"}]`; got != want {
+		"--port", "8080", "--port", "3478/udp@node", "--port", "49160-49200/udp@node", "--port", "3000:80@node")
+	if got, want := asJSON(sent["ports"]), `[{"container":8080,"protocol":"http"},{"container":3478,"nodeIP":true,"protocol":"udp"},{"container":49160,"end":49200,"nodeIP":true,"protocol":"udp"},{"container":80,"hostPort":3000,"nodeIP":true,"protocol":"tcp"}]`; got != want {
 		t.Errorf("run sent %s", got)
 	}
 }

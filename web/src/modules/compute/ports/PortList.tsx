@@ -7,8 +7,11 @@ import { cn } from "@/ui/cn";
 import { useBaseDomain } from "@/modules/databases/Network";
 import { DomainPicker } from "@/modules/domains/DomainPicker";
 import { DomainsPanel } from "../DomainsPanel";
-import { PortCheckHint, presets, usePortCheck } from "../publicPorts";
+import { PortCheckHint, presets, ServerPortHint, usePortCheck } from "../publicPorts";
 import {
+  serverEndOf,
+  serverPortOf,
+  serverRange,
   portRow,
   publicOf,
   transport,
@@ -255,6 +258,14 @@ function Row({
     reach === "lbip" ? publicOf(r) : 0,
     saved ? { environment: env, service } : undefined,
   );
+  const serverPort = serverPortOf(r, host);
+  const serverCheck = usePortCheck(
+    project,
+    transport(r.protocol),
+    reach === "server" ? serverPort : 0,
+    saved ? { environment: env, service } : undefined,
+    { end: serverEndOf(r, host) },
+  );
   const wantsUrl = reach === "url" || (reach === "lbip" && r.protocol === "http" && r.alsoUrl);
   // Domains of a port that already serves HTTP are managed here and now; a
   // new port takes one domain, added when it is saved.
@@ -327,7 +338,7 @@ function Row({
       </Part>
 
       <Part title="How it is reached">
-        {(!host || reach === "lbip") && (
+        {(!host || reach === "lbip" || reach === "server") && (
           <div className="flex flex-wrap items-end gap-2">
             {!host && (
               <ChoiceField label="Reached by">
@@ -338,6 +349,31 @@ function Row({
                   options={reachesOf(r.protocol).map((v) => ({ value: v, label: reachLabel[v] }))}
                 />
               </ChoiceField>
+            )}
+            {reach === "server" && !host && (
+              <>
+                <ChoiceField label="Port on the server">
+                  <Segmented
+                    label="Port on the server"
+                    value={r.serverMode}
+                    onChange={(serverMode) => onChange({ serverMode, hostPort: r.hostPort || r.container })}
+                    options={[
+                      { value: "same", label: "Same" },
+                      { value: "chosen", label: "Choose" },
+                    ]}
+                  />
+                </ChoiceField>
+                {r.serverMode === "chosen" && (
+                  <Field label={r.end ? "First port" : "Number"}>
+                    <Input
+                      value={r.hostPort}
+                      onChange={(e) => onChange({ hostPort: digits(e.target.value) })}
+                      inputMode="numeric"
+                      className="w-24 font-mono"
+                    />
+                  </Field>
+                )}
+              </>
             )}
             {reach === "lbip" && (
               <>
@@ -366,6 +402,12 @@ function Row({
               </>
             )}
           </div>
+        )}
+        {reach === "server" && (
+          <span className="text-faint text-xs">
+            <ServerPortHint check={serverCheck} port={serverPort} />
+            {serverPort !== Number(r.container) && ` Server port ${serverRange(r, host)} reaches container port ${r.container}.`}
+          </span>
         )}
         {reach === "lbip" && (
           <span className="text-faint text-xs">
@@ -407,10 +449,24 @@ function Row({
           </>
         )}
         {reach === "server" && (
-          <span className="text-faint text-xs">
-            Opened on the IP of the server running the task, with the client's real address. One task per server; the app
-            gets that IP in SYNCLOUD_NODE_IP.
-          </span>
+          <>
+            <Field
+              label="Allowed clients"
+              hint="The server's firewall lets only these in (addresses or CIDRs, comma separated). Empty: anyone."
+            >
+              <Input
+                value={r.allow}
+                onChange={(e) => onChange({ allow: e.target.value })}
+                placeholder="anyone"
+                className="w-80 max-w-full font-mono"
+                spellCheck={false}
+              />
+            </Field>
+            <span className="text-faint text-xs">
+              Opened on the IP of the server running the task, with the client's real address. Its rule is listed on that
+              server's Firewall page. One task per server; the app gets that IP in SYNCLOUD_NODE_IP.
+            </span>
+          </>
         )}
         {reach === "private" && (
           <span className="text-faint text-xs">

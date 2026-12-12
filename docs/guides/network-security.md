@@ -62,6 +62,14 @@ Every node and the controller are sealed by default. The host firewall (nftables
 
 Nothing else on the node can open a way in. A drop in SynCloud's table wins over any other tool's accept (ufw, firewalld, Docker), ports published outside SynCloud (`docker run -p`) are closed by the forward seal, and changes made to the table by hand are undone within seconds.
 
+### A server that also runs ufw
+
+A drop wins in the other direction too: while `ufw` is on, it discards traffic SynCloud accepts. So the agent opens the same ports in `ufw`, tagged `syncloud`, and removes them when they close (`ufw status` shows them). SynCloud's firewall still decides who may use them.
+
+- **SSH** is left to your own `ufw` rules.
+- A port you have your own `ufw` rule for, to allow or to deny, is left alone.
+- `firewalld` and a cloud provider's firewall (a security group) are not changed: open the ports there yourself.
+
 ### SSH access
 
 SSH is open on port 22 and on every port `sshd` listens on, on every node, and it can't be removed. **Network → Firewall → SSH access** decides who may connect and how often:

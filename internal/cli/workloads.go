@@ -675,10 +675,14 @@ func (a *app) servicesCmd() *cobra.Command {
 			}
 			reach := strings.Join(at, ", ")
 			switch {
-			case r.NodeIP && len(r.Addresses) > 0:
-				reach = strings.Join(r.Addresses, ", ")
 			case r.NodeIP:
 				reach = "node IP (no running task)"
+				if len(r.Addresses) > 0 {
+					reach = strings.Join(r.Addresses, ", ")
+				}
+				if len(r.Allow) > 0 {
+					reach += " (from " + strings.Join(r.Allow, ", ") + ")"
+				}
 			case reach == "" && r.Protocol == "http":
 				reach = "generated address off"
 			case reach == "":
@@ -697,7 +701,8 @@ func (a *app) servicesCmd() *cobra.Command {
 		Example: `  synctl services expose mail smtp --public-port 25 --proxy-protocol on
   synctl services expose mail smtps --public-port 465 --tls terminate --proxy-protocol on
   synctl services expose game play --public            # an automatic port (20000-20999)
-  synctl services expose mail smtp --public-port 0     # back to an automatic port`,
+  synctl services expose mail smtp --public-port 0     # back to an automatic port
+  synctl services expose turn stun --allow 203.0.113.0/24  # who may reach a port on the server's IP`,
 		Annotations: op("setServiceRouting"),
 		RunE: withClient(func(cmd *cobra.Command, c *client.Client, args []string) error {
 			in := client.RoutingInput{}
@@ -752,7 +757,7 @@ func (a *app) servicesCmd() *cobra.Command {
 	expose.Flags().IntVar(&exPort, "public-port", 0, "the load balancer port to use, e.g. 25 (not reserved or taken on the project's load balancer); 0 for an automatic one")
 	expose.Flags().StringVar(&exProxy, "proxy-protocol", "", "tcp: on sends the client's address first (PROXY protocol v2; the app must support it), off stops")
 	expose.Flags().StringVar(&exTLS, "tls", "", "tcp: terminate (TLS at the load balancer, plain TCP to the app) or none (raw bytes)")
-	expose.Flags().StringSliceVar(&exAllow, "allow", nil, "load balancer port: only these client addresses or CIDRs")
+	expose.Flags().StringSliceVar(&exAllow, "allow", nil, "load balancer port or port on the server's IP: only these client addresses or CIDRs (empty: anyone)")
 	expose.Flags().StringVar(&exLabel, "label", "", "http: serve LABEL.<base domain> instead of the generated name (empty: the generated name)")
 	expose.Flags().BoolVar(&exNoGenerated, "no-generated", false, "http: stop serving the generated address (custom domains only)")
 	expose.Flags().BoolVar(&exGenerated, "generated", false, "http: serve the generated address again")
@@ -1203,7 +1208,8 @@ func printCheck(a *app, chk client.DomainCheck) {
 	fmt.Fprintf(a.out, "Create this DNS record: %s\n(%s resolves to %s now)\n", orDash(chk.Record), chk.Host, now)
 }
 
-// parseServicePort reads a --port value: NUMBER[-END][/PROTOCOL][@node].
+// parseServicePort reads a --port value:
+// [SERVERPORT:]NUMBER[-END][/PROTOCOL][@node].
 func parseServicePort(v string) (client.ServicePort, error) {
 	var p client.ServicePort
 	rest, node := strings.CutSuffix(v, "@node")
@@ -1213,6 +1219,13 @@ func parseServicePort(v string) (client.ServicePort, error) {
 	}
 	if num, proto, ok := strings.Cut(rest, "/"); ok {
 		rest, p.Protocol = num, proto
+	}
+	var err error
+	if on, container, mapped := strings.Cut(rest, ":"); mapped {
+		if p.HostPort, err = strconv.Atoi(on); err != nil || !node {
+			return p, fmt.Errorf("--port %q: SERVERPORT:PORT is for ports on the server's IP, like 3000:80@node", v)
+		}
+		rest = container
 	}
 	first, last, ranged := strings.Cut(rest, "-")
 	n, err := strconv.Atoi(first)

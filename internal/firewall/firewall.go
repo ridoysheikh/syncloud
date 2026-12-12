@@ -179,15 +179,17 @@ func RenderWith(cfg *agentv1.NetworkConfig, fw *agentv1.Firewall, svcs []*agentv
 		}
 	}
 
+	published, err := renderPublished(cfg, fw.GetRules())
+	if err != nil {
+		return "", err
+	}
+
 	if err := renderServices(&b, cfg.GetServiceCidr(), svcs); err != nil {
 		return "", err
 	}
 	fmt.Fprintf(&b, `	chain forward {
 		type filter hook forward priority filter - 10; policy accept;
-		# Ports a task publishes on its node's own IP: Docker DNATs them to
-		# the container, from outside only (VIPs are not such a destination).
-		ip daddr %[1]s iifname != { "%[2]s", "%[3]s" } iifname != "br-*" ct status dnat ct original ip daddr != %[6]s accept
-%[9]s		# Container IPs are only reachable from the mesh and the local bridge.
+%[10]s%[9]s		# Container IPs are only reachable from the mesh and the local bridge.
 		ip daddr %[1]s iifname != { "%[2]s", "%[3]s" } ct state new drop
 		# A VIP still addressed here has no running backend: fail fast.
 		ip daddr %[6]s meta l4proto tcp reject with tcp reset
@@ -200,7 +202,57 @@ func RenderWith(cfg *agentv1.NetworkConfig, fw *agentv1.Firewall, svcs []*agentv
 		ip saddr %[4]s ip daddr != { %[5]s } oifname != "%[3]s" masquerade
 	}
 }
-`, cfg.GetContainerCidr(), Interface, Bridge, cfg.GetContainerSubnet(), internal, cfg.GetServiceCidr(), hairpinMark, secForward, seal)
+`, cfg.GetContainerCidr(), Interface, Bridge, cfg.GetContainerSubnet(), internal, cfg.GetServiceCidr(), hairpinMark, secForward, seal, published)
+	return b.String(), nil
+}
+
+// nodeRulePrefix marks the rules of ports services open on a node's IP.
+const nodeRulePrefix = "builtin:node-"
+
+// renderPublished writes the forward rules of the ports tasks publish on
+// their node's own IP. Docker DNATs those to the container, so the input
+// chain never sees them: each is accepted here, from its allowed clients and
+// from outside only (VIPs are not such a destination). A published port
+// without a rule falls to the drops below.
+func renderPublished(cfg *agentv1.NetworkConfig, rules []*agentv1.FirewallRule) (string, error) {
+	var b strings.Builder
+	for _, r := range rules {
+		if !strings.HasPrefix(r.GetId(), nodeRulePrefix) {
+			continue
+		}
+		if err := ValidateRule(r.GetProtocol(), r.GetPorts(), r.GetSources()); err != nil {
+			return "", fmt.Errorf("rule %s: %w", r.GetId(), err)
+		}
+		proto := r.GetProtocol()
+		if !idRE.MatchString(r.GetId()) || r.GetPorts() == "" || proto != "tcp" && proto != "udp" {
+			return "", fmt.Errorf("rule %s: not a published port", r.GetId())
+		}
+		// Container traffic is IPv4 here; IPv6 clients reach Docker's proxy,
+		// which the input chain filters.
+		var sources []string
+		var v4 []string
+		cluster := false
+		for _, s := range r.GetSources() {
+			if s == SourceCluster {
+				cluster = true
+			} else if p, _ := parseSource(s); p.Addr().Is4() {
+				v4 = append(v4, p.String())
+			}
+		}
+		if cluster {
+			sources = append(sources, "ip saddr @cluster4 ")
+		}
+		if len(v4) > 0 {
+			sources = append(sources, "ip saddr { "+strings.Join(v4, ", ")+" } ")
+		}
+		if len(r.GetSources()) == 0 {
+			sources = []string{""}
+		}
+		for _, src := range sources {
+			fmt.Fprintf(&b, "\t\tip daddr %s iifname != { \"%s\", \"%s\" } iifname != \"br-*\" ct status dnat ct original ip daddr != %s %smeta l4proto %s ct original proto-dst %s counter accept comment %q\n",
+				cfg.GetContainerCidr(), Interface, Bridge, cfg.GetServiceCidr(), src, proto, r.GetPorts(), r.GetId())
+		}
+	}
 	return b.String(), nil
 }
 

@@ -559,6 +559,8 @@ type ServicePort struct {
 	Protocol  string `json:"protocol,omitempty"`
 	End       int    `json:"end,omitempty"`    // the range container–end (node IP ports)
 	NodeIP    bool   `json:"nodeIP,omitempty"` // published on the node's own IP
+	// HostPort is the number on the node's IP when it differs.
+	HostPort int `json:"hostPort,omitempty"`
 }
 
 type ServiceSpec struct {
@@ -1016,7 +1018,9 @@ type PortRoute struct {
 	PortMode      string `json:"portMode"`
 	ProxyProtocol bool   `json:"proxyProtocol"`
 	TLS           string `json:"tls"`
-	// NodeIP: opened on the nodes running the service, at Addresses.
+	// NodeIP: opened on the nodes running the service, on HostPort, at
+	// Addresses; Allow limits who the nodes' firewalls let in.
+	HostPort  int      `json:"hostPort,omitempty"`
 	NodeIP    bool     `json:"nodeIP,omitempty"`
 	Addresses []string `json:"addresses,omitempty"`
 }

@@ -42,6 +42,9 @@ type platform struct {
 	// an endpoint is only set when the controller's value changes and one
 	// WireGuard learned by roaming (NAT) is kept.
 	endpoints map[string]string
+	// ufwKey are the ports last opened in ufw, and ufwAt when.
+	ufwKey string
+	ufwAt  time.Time
 }
 
 func (p *platform) close() {
@@ -142,6 +145,7 @@ func (m *Manager) apply(ctx context.Context, cfg *agentv1.NetworkConfig) (string
 		m.rememberRuleset()
 	}
 	m.countMu.Unlock()
+	m.openInUFW(ctx, cfg)
 	m.ensureProbe(addr.Addr())
 	return mode, nil
 }
@@ -452,6 +456,22 @@ func applyNft(ruleset string) error {
 		return fmt.Errorf("nft: %v: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	return nil
+}
+
+// openInUFW keeps an active ufw in step with the firewall just applied. Its
+// rules persist, so it is only asked again when the ports change, or every
+// few minutes in case it was turned on or edited since.
+func (m *Manager) openInUFW(ctx context.Context, cfg *agentv1.NetworkConfig) {
+	fw := m.firewallFor(cfg)
+	key := strings.Join(ufwWanted(fw, cfg.GetListenPort()), " ")
+	if key == m.sys.ufwKey && time.Since(m.sys.ufwAt) < 5*time.Minute {
+		return
+	}
+	if err := syncUFW(fw, cfg.GetListenPort(), ufwExec(ctx)); err != nil {
+		m.log.Warn("open SynCloud's ports in ufw", "err", err)
+		return
+	}
+	m.sys.ufwKey, m.sys.ufwAt = key, time.Now()
 }
 
 func ipnet(p netip.Prefix) *net.IPNet {

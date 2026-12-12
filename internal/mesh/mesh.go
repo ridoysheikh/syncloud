@@ -131,6 +131,8 @@ type PublicPort struct {
 	Sources  []string
 	// Kind names the rule ("database", "service").
 	Kind string
+	// Name says whose port it is, on the node's Firewall page.
+	Name string
 	// Node opens the port on that node alone, whatever its role (a
 	// host-network task listens there).
 	Node string
@@ -322,6 +324,9 @@ func FirewallFor(self store.NodeNetwork, all []store.NodeNetwork, policies []sto
 		desc := "public databases (built-in)"
 		if kind == "service" {
 			desc = "public service port (built-in)"
+		}
+		if p.Name != "" {
+			desc = p.Name
 		}
 		return &agentv1.FirewallRule{Id: "builtin:" + prefix + kind + "-" + proto + "-" + p.Port, Protocol: proto, Ports: p.Port, Sources: p.Sources, Description: desc}
 	}

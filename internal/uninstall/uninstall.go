@@ -1,5 +1,5 @@
 // Package uninstall removes SynCloud from a host (§5.0.1): services, managed
-// containers, the WireGuard interface and the nftables tables. Data stays
+// containers, the WireGuard interface, the nftables tables and the ufw rules. Data stays
 // unless purge is set.
 package uninstall
 
@@ -83,6 +83,12 @@ func Run(ctx context.Context, o Options) error {
 				say("✓ removed the nftables table %s syncloud", fam)
 			}
 		}
+	}
+
+	if n, err := netcfg.RemoveUFW(ctx); err != nil {
+		warn("remove ufw rules", err)
+	} else if n > 0 {
+		say("✓ removed %d rules from ufw", n)
 	}
 
 	if o.Purge {

@@ -448,7 +448,8 @@ func serve(args []string) error {
 					continue
 				}
 				for _, p := range ps {
-					out = append(out, mesh.PublicPort{Port: p.Range(), Protocol: p.Protocol, Kind: "service", Node: n.Name})
+					out = append(out, mesh.PublicPort{Port: p.Range(), Protocol: p.Protocol, Sources: p.Allow, Kind: "service", Node: n.Name,
+						Name: p.Service + " port " + p.PortName + " (server IP)"})
 				}
 			}
 		}
@@ -459,6 +460,19 @@ func serve(args []string) error {
 	hostFW := hostfw.New(st, log)
 	if err := hostFW.Load(ctx); err != nil {
 		return fmt.Errorf("load the host firewall settings: %w", err)
+	}
+	// A server where another program listens can't take a task that needs the
+	// same port.
+	if workloads != nil {
+		workloads.Listening = func(node, protocol string, lo, hi int) string {
+			held := hostFW.Holders(node)
+			for n := lo; n <= hi; n++ {
+				if proc := held[protocol+"/"+strconv.Itoa(n)]; proc != "" {
+					return proc
+				}
+			}
+			return ""
+		}
 	}
 	hostFW.ProtectedIn = func(p netip.Prefix) bool {
 		var addrs []string

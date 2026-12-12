@@ -91,11 +91,14 @@ type Port struct {
 	Protocol  string `json:"protocol"` // http (default), tcp, udp
 	// End makes this the range Container–End (ports on the node's IP only).
 	End int `json:"end,omitempty"`
-	// NodeIP publishes this tcp or udp port on the node's own IP, under the
-	// same number, while the task stays on the private network: clients keep
+	// NodeIP publishes this tcp or udp port on the node's own IP (HostPort,
+	// or the same number) while the task stays on the private network: clients keep
 	// their real address and no load balancer is in the way. On the host
 	// network every port is already the node's, and this stays unset.
 	NodeIP bool `json:"nodeIP,omitempty"`
+	// HostPort is the number on the node's IP when it differs from the
+	// container's, as in "3000:80" (a range starts there). NodeIP only.
+	HostPort int `json:"hostPort,omitempty"`
 }
 
 // Resources are what a task needs, how placement treats it, and optional
