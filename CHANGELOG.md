@@ -2,6 +2,26 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org): from 1.0, breaking changes come only in a new major version. Releases before 1.0 could break things in a minor version, and each entry says how to upgrade.
 
+## [1.4.1] - 2026-12-12
+
+### Upgrading
+
+- Upgrade the controller **and the agents**: the firewall changes below are in the agent.
+- **On a server with `ufw` on**, the upgraded agent adds SynCloud's ports to it (all but SSH).
+- **Ports on a server's IP were open to anyone**, whatever the firewall said. They still are until you give them an **Allowed clients** list.
+
+### Added
+
+- **Another port number on the server** for server-IP ports, such as `3000:80`.
+- **Allowed clients for server-IP ports**, enforced by each server's firewall and listed there under the service's name.
+- **Used ports are shown** as you type a server port (and `synctl ports check --server`). Tasks are not placed on a server where another program holds it.
+
+### Fixed
+
+- **A port on the load balancer never opened on a server running `ufw`**, which dropped what SynCloud's firewall accepted.
+- The firewall let every client reach a port published on a server's IP, because its rule sat where Docker's forwarded traffic never passes.
+- While a new server port rolled out, the service showed the old server's address with the new number.
+
 ## [1.4.0] - 2026-12-11
 
 ### Upgrading
