@@ -44,6 +44,16 @@
 - Services get a **virtual IP**, load-balanced by nftables on every node, with no central hop, and DNS names under `syncloud.internal`.
 - **Security groups** are nftables rules on the bridge, enforced on the node where the receiving container runs.
 
+## Rebalancing
+
+Placement only decides where new tasks go, so a cluster drifts out of balance. The rebalancer watches what nodes really use and moves one service task at a time:
+
+- off a node that stays busy to one with room;
+- back into the regions its service wants;
+- from the node with the most tasks to the one with the fewest, while they differ by two or more.
+
+A move starts the replacement first, so it costs no downtime. It never puts more of a service's tasks on one node than before, and never makes the target busy. Database members are not moved: their data lives on their node.
+
 ## More
 
 - The full design, with the reasoning behind each decision, is in [plan/PLAN.md](../../plan/PLAN.md).
