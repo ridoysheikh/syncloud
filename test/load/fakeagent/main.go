@@ -1,8 +1,4 @@
-// Command fakeagent simulates many nodes for load tests (Phase 9): each joins
-// with a real join token and keeps a real mTLS agent stream, sends
-// heartbeats, and reports every task it is given as running, without Docker.
-//
-//	fakeagent -controller http://10.0.0.1:7070 -token SYN-JOIN-… -nodes 50 -dir /tmp/fake
+// Command fakeagent simulates many nodes for load tests, without Docker.
 package main
 
 import (

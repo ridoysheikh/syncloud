@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Quotas (§7.2) per project, optionally overridden per environment
+-- Quotas per project, optionally overridden per environment
 -- (environment_id '' is the project-wide quota).
 CREATE TABLE quotas (
     project_id     TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,

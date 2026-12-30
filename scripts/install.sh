@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SynCloud controller installer (§5.0).
+# SynCloud controller installer.
 #
 #   curl -fsSL https://github.com/ridoysheikh/syncloud/releases/latest/download/install.sh | sudo bash
 #   sudo ./install.sh --from-dir ./bin            # use locally built binaries
@@ -178,11 +178,8 @@ fi
   fi
 done
 
-# Port 53 (UDP and TCP) is where SynCloud's own ACME challenge DNS server listens
-# once you turn it on (Domains → Challenge server). Its firewall rule is open by
-# default. A resolver on loopback only (systemd-resolved on 127.0.0.53) is fine:
-# the server then listens on each address that is not loopback. This only warns
-# when something holds the port where the internet reaches it.
+# The challenge DNS server needs port 53; a loopback-only resolver is fine. Warn
+# only when something holds it where the internet reaches it.
 holder53=$(ss -Hlnup "sport = :53" 2>/dev/null; ss -Hltnp "sport = :53" 2>/dev/null) || true
 public53=$(printf '%s\n' "$holder53" | awk 'NF && $4 !~ /^(127\.|\[::1\]|::1)/' | grep -o 'users:(("[^"]*' | cut -d'"' -f2 | head -1 || true)
 if [ -n "$public53" ]; then

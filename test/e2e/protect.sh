@@ -1,12 +1,5 @@
 #!/usr/bin/env bash
-# One recovery storage, everything backed up by default (Phase 29b): the
-# storage is given at setup (S3 outside the cluster) and then, without any
-# further settings, the controller, a PostgreSQL database, a Valkey
-# database, the built-in Git server and the registry are backed up there; a
-# deleted database comes back from its kept backup.
-#
-#   test/e2e/protect.sh          # run and clean up
-#   KEEP=1 test/e2e/protect.sh   # leave the nodes running for inspection
+# End-to-end test that everything is backed up by default.
 WITH_POSTGRES=1
 WITH_REGISTRY=1
 WITH_TRAEFIK=1

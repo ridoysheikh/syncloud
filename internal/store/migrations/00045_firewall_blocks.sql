@@ -1,5 +1,5 @@
 -- +goose Up
--- Sources the host firewall drops before anything else (Phase 24). node is
+-- Sources the host firewall drops before anything else. node is
 -- a node name ('' = every node); expires_at 0 = until removed; auto marks
 -- bans made by a guard (e.g. SSH over its rate limit).
 CREATE TABLE firewall_blocks (

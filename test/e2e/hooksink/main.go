@@ -1,7 +1,4 @@
-// Command hooksink records the requests it receives, one line each
-// ("<path> <body>"), for the alerts end-to-end test.
-//
-//	hooksink -listen 127.0.0.1:9999 -out /tmp/hooks.log
+// Command hooksink records requests for the alerts test.
 package main
 
 import (

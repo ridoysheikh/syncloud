@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of node limits and node pages (§6.3, §6.4): a project's
-# allowed nodes, a service narrowing them, tasks moving when the list
-# changes, the controller taking a service that names it, a node's history,
-# and a shell on a node itself.
-#
-#   test/e2e/placement.sh          # run and clean up
-#   KEEP=1 test/e2e/placement.sh   # leave the nodes running for inspection
+# End-to-end test of node limits and node pages.
 . "$(dirname "$0")/lib.sh"
 WITH_METRICS=1
 trap cleanup EXIT

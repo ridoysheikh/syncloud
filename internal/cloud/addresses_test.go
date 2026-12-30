@@ -1,6 +1,6 @@
 package cloud
 
-// Moving floating IPs, against a fake of each provider's API (Phase 30c).
+// Moving floating IPs, against a fake of each provider's API.
 
 import (
 	"context"

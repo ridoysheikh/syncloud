@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Host firewall policies (§8.3). targets: JSON array of node IDs, or ["*"]
+-- Host firewall policies. targets: JSON array of node IDs, or ["*"]
 -- for every node. rules: JSON array of {protocol, ports, sources, description}.
 CREATE TABLE firewall_policies (
     id          TEXT PRIMARY KEY,

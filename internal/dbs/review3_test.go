@@ -12,10 +12,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// A rebuild left unfinished by an earlier recovery (its server was lost too)
-// is not carried on: the next one writes a generation of its own, from the
-// newest one with a base backup. A rebuild finished in this recovery is not
-// started again.
+// A rebuild left unfinished by an earlier recovery is not carried on; one finished
+// in this recovery is not started again.
 func TestRebuildOfAnEarlierRecoveryIsAbandoned(t *testing.T) {
 	ctx := context.Background()
 	f := bootstrapped(t)

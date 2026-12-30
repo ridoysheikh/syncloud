@@ -1,5 +1,5 @@
 -- +goose Up
--- The backups of deleted databases (Phase 29b): where they are and the key
+-- The backups of deleted databases: where they are and the key
 -- that opens them, sealed with the master key. Kept until purged, so a
 -- database deleted by mistake can still be restored.
 CREATE TABLE kept_archives (

@@ -1,19 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of a controller outage (Phase 30a). Losing the controller,
-# or its network, must harm nothing that was running:
-#
-#   1. the controller's network is cut: no task is restarted or moved;
-#   2. a worker reboots while the controller is down: its tasks and its
-#      private network come back;
-#   3. an edge's Traefik restarts while the controller is down: it still
-#      serves;
-#   4. a PostgreSQL primary freezes while the controller is down: the
-#      database's url (not haUrl) reaches the new primary.
-#
-# Every scenario runs even when an earlier one fails.
-#
-#   test/e2e/outage.sh          # run and clean up
-#   KEEP=1 test/e2e/outage.sh   # leave the nodes running for inspection
+# End-to-end test that a controller outage harms nothing that was running.
 WORKERS="w1 w2 e1"
 . "$(dirname "$0")/lib.sh"
 WITH_TRAEFIK=1

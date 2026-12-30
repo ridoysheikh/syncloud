@@ -1,16 +1,6 @@
 #!/usr/bin/env bash
-# Real-user test: a person uses the dashboard in a real browser (Chrome) on a
-# cluster of real nodes. They sign in, make a project, start a web service and
-# a public TCP service with the new-service wizard, meet a port that is taken,
-# look the port up on Network → Ports, and delete the service. A teammate with
-# a developer role gets the same live port check. The lab is asked only to
-# prove the services answer on their addresses (test/e2e/ui/journey.mjs).
-#
-#   test/e2e/ui.sh                 # run and clean up
-#   KEEP=1 test/e2e/ui.sh          # leave the nodes running for inspection
-#   UI_SHOTS=./shots test/e2e/ui.sh # where the screenshots go (default /tmp/syncloud-ui-shots)
-#
-# Needs Docker, Node and Chrome (CHROME_PATH if it is not in the usual place).
+# Browser test of the dashboard on real nodes. UI_SHOTS sets the screenshot
+# folder, CHROME_PATH the browser.
 export E2E_PREFIX=${E2E_PREFIX:-sc-ui}
 WITH_TRAEFIK=1
 WORKERS=${WORKERS-w1}

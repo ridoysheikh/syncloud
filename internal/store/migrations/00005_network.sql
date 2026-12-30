@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Mesh addresses (§8, §8.2): a WireGuard IP index and a container /24 index
+-- Mesh addresses: a WireGuard IP index and a container /24 index
 -- per node. Indexes map to addresses in internal/mesh.
 CREATE TABLE node_network (
     node_id      TEXT PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,

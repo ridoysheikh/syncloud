@@ -55,7 +55,7 @@ var noCommand = map[string]string{
 	"reportMoveHandover":     moveHandover,
 }
 
-// Every API operation has a synctl command (§5.1 parity check).
+// Every API operation has a synctl command.
 func TestEveryOperationHasACommand(t *testing.T) {
 	var doc struct {
 		Paths map[string]map[string]struct {

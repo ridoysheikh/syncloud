@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Rollouts from one revision to another (§5.4).
+-- Rollouts from one revision to another.
 CREATE TABLE deployments (
     id          TEXT PRIMARY KEY,
     service_id  TEXT NOT NULL REFERENCES services(id) ON DELETE CASCADE,

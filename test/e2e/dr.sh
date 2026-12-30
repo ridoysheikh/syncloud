@@ -1,15 +1,5 @@
 #!/usr/bin/env bash
-# Automatic disaster recovery (Phase 29c). A cluster with a PostgreSQL and a
-# Valkey database on the controller's server, the built-in Git server and a
-# service on a worker is lost with its controller. On a new server only the
-# restore command runs (what `install.sh --restore` runs): the data comes
-# back under the same names and passwords, the worker finds the new
-# controller by itself, new backups are made and the old archive is untouched.
-# The old controller, back again, writes nothing. The cluster is lost and
-# recovered a second time. A drill changes nothing in the storage.
-#
-#   test/e2e/dr.sh          # run and clean up
-#   KEEP=1 test/e2e/dr.sh   # leave the nodes running for inspection
+# End-to-end test of automatic disaster recovery.
 WITH_POSTGRES=1
 WITH_REGISTRY=1
 WITH_TRAEFIK=1

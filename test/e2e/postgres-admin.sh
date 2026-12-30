@@ -1,14 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of the PostgreSQL explorer and administration (Phase
-# 13b): roles created through the API sign in from a task with the access
-# they were given (read-only refuses writes, revoking takes it away), role
-# changes and drops with object reassignment, databases, the schema browser
-# and DDL, table data, the SQL console (read-only by default, run as a
-# role, never as the superuser), extensions, sessions, the platform's
-# protections, and the synctl commands.
-#
-#   test/e2e/postgres-admin.sh          # run and clean up
-#   KEEP=1 test/e2e/postgres-admin.sh   # leave the nodes running for inspection
+# End-to-end test of the PostgreSQL explorer and administration.
 . "$(dirname "$0")/lib.sh"
 WITH_POSTGRES=1
 trap cleanup EXIT

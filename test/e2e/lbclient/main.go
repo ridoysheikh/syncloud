@@ -1,8 +1,5 @@
-// Command lbclient is a visitor outside the cluster for the load balancer
-// failover test (Phase 30c). Every second it asks for a page: it resolves the
-// name, keeps the answer for its TTL as a resolver does, and connects to one
-// of the addresses. It is the unluckiest visitor: while the preferred address
-// is in the answer, that is the one it uses.
+// Command lbclient is an outside visitor that sticks to the preferred address
+// while DNS still answers with it.
 package main
 
 import (

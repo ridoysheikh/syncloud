@@ -1,12 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of load balancer failover (Phase 30c): two edge load
-# balancers, a name that follows them in a fake DNS provider (test/e2e/
-# domainsim), and a visitor outside the cluster (test/e2e/lbclient) asking for
-# a page every second. One edge is frozen. The visitor must be served again
-# within 90 seconds, and the edge must return to the name once it is back.
-#
-#   test/e2e/lbfailover.sh          # run and clean up
-#   KEEP=1 test/e2e/lbfailover.sh   # leave the nodes running for inspection
+# End-to-end test of load balancer failover.
 WITH_TRAEFIK=1
 WITH_DOMAINSIM=1
 . "$(dirname "$0")/lib.sh"

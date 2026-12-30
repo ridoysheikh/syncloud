@@ -1,5 +1,5 @@
 -- +goose Up
--- Release commands and build settings (Phase 15b).
+-- Release commands and build settings.
 -- A new service whose first deployment waits on its pre-deploy jobs (e.g.
 -- database migrations) runs no tasks until they pass.
 ALTER TABLE services ADD COLUMN held INTEGER NOT NULL DEFAULT 0;

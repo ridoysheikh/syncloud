@@ -1,5 +1,5 @@
 -- +goose Up
--- Where servers are (Phase 30b). '' means not set by hand: the node pool's
+-- Where servers are. '' means not set by hand: the node pool's
 -- label or the provider's metadata then applies. A project's home region is
 -- where its services run unless a service says otherwise ('' = anywhere).
 ALTER TABLE nodes ADD COLUMN region TEXT NOT NULL DEFAULT '';

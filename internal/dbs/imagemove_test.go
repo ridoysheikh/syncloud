@@ -9,10 +9,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/system"
 )
 
-// The PostgreSQL images moved from the built-in registry to Docker Hub with
-// the same builds in them. A member made under the old name keeps running:
-// only its recorded spec hash changes. One made from anything else is sent
-// the new spec as usual.
+// A member made under the old image name keeps running: only its spec hash
+// changes. Any other member is sent the new spec.
 var imageMoveCases = []struct {
 	name, was string
 	resent    bool

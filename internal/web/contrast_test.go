@@ -9,10 +9,8 @@ import (
 	"testing"
 )
 
-// TestContrastTiers keeps the dashboard's colors on their WCAG levels. Text
-// has three tiers, so what matters more also reads stronger: values and
-// headings (fg), labels (muted, AAA) and hints (faint, AA). The edges of
-// controls and the focus outline meet the 3:1 of non-text contrast.
+// Text has three WCAG tiers so important text reads stronger; control edges and
+// focus meet 3:1.
 func TestContrastTiers(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "web", "src", "index.css"))
 	if err != nil {

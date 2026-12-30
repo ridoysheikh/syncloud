@@ -1,6 +1,6 @@
 package workload
 
-// Home region and spreading over zones (Phase 30b).
+// Home region and spreading over zones.
 
 import (
 	"context"

@@ -6,7 +6,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// memoryLimit -1 means no limit (Phase 27); left out it stays 2 × memory.
+// memoryLimit -1 means no limit; left out it stays 2 × memory.
 func TestNoMemoryLimit(t *testing.T) {
 	s := Spec{Image: "app:1", Resources: Resources{MemoryLimit: NoMemoryLimit}}
 	if err := s.Normalize(); err != nil {

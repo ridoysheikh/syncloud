@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Alerts (§9): notification channels, rules, the state of every rule
+-- Alerts: notification channels, rules, the state of every rule
 -- instance (so a restart does not notify again) and the alert history.
 CREATE TABLE alert_channels (
     id          TEXT PRIMARY KEY,

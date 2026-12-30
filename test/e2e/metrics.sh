@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of task metrics (§9.1): agents on every node sample their
-# task containers, the controller stores the samples in VictoriaMetrics, and
-# the API charts a service per task and an environment per service.
+# End-to-end test of task metrics.
 . "$(dirname "$0")/lib.sh"
 WITH_METRICS=1
 trap cleanup EXIT

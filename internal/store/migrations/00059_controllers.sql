@@ -1,5 +1,5 @@
 -- +goose Up
--- Nodes that stand in for the controller (Phase 30d). A standby holds a copy
+-- Nodes that stand in for the controller. A standby holds a copy
 -- of the database and every key; a witness only votes and holds nothing.
 CREATE TABLE controllers (
     node_id  TEXT PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,

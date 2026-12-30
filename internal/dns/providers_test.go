@@ -1,6 +1,6 @@
 package dns
 
-// Every DNS provider against a strict fake of its API (Phase 30c).
+// Every DNS provider against a strict fake of its API.
 
 import (
 	"context"

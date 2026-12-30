@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of registry lifecycle policies and garbage collection
-# (§5.10) with the controller's real system tasks: preview, in-use
-# protection, a cleanup run that expires tags and reclaims space with the
-# registry briefly read-only, and pushes working again afterwards.
+# End-to-end test of registry lifecycle policies and garbage collection.
 . "$(dirname "$0")/lib.sh"
 WITH_REGISTRY=1
 WITH_TRAEFIK=1

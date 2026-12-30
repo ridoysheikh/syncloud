@@ -1,8 +1,5 @@
 -- +goose Up
--- The platform etcd (Phase 13): the coordination store Patroni uses for
--- every PostgreSQL cluster. One row per member container, pinned to its
--- node with a node-local volume. member_id is etcd's own ID (hex), known
--- once the member is part of the cluster.
+-- The platform etcd, Patroni's store: one row per member, pinned to its node.
 CREATE TABLE etcd_members (
     id          TEXT PRIMARY KEY,
     ordinal     INTEGER NOT NULL UNIQUE,

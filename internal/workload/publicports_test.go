@@ -18,7 +18,7 @@ import (
 )
 
 // Chosen public ports, the port table, and the same number on different
-// load balancers (Phase 26).
+// load balancers.
 func TestChosenPublicPorts(t *testing.T) {
 	ctx := context.Background()
 	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "t.db"))

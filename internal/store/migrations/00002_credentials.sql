@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Access keys for signed API requests (§7.1). The secret is needed to verify
+-- Access keys for signed API requests. The secret is needed to verify
 -- HMAC signatures, so it is stored encrypted with the master key.
 CREATE TABLE access_keys (
     id           TEXT PRIMARY KEY,           -- SYNAK…

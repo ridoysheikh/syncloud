@@ -1,14 +1,6 @@
 #!/usr/bin/env bash
-# Failure proofing: every kind of long-running container is broken for real
-# (stopped behind SynCloud's back, its node rebooted, its agent away), and
-# after each failure two things must hold: it runs again without help, and no
-# alert is left active. Services, system components, managed Valkey with
-# Sentinel, managed PostgreSQL and its platform etcd, deployments and jobs.
-#
-# A failed check is recorded and the test goes on, so one run shows them all.
-#
-#   test/e2e/recovery.sh          # run and clean up
-#   KEEP=1 test/e2e/recovery.sh   # leave the nodes running for inspection
+# Breaks every long-running container; each must recover with no alert left.
+# Failed checks are recorded and the run goes on.
 WITH_REGISTRY=1
 WITH_TRAEFIK=1
 WITH_METRICS=1

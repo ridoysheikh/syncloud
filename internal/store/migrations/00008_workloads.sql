@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Workloads (§4): project → environment → service → task definition revisions
+-- Workloads: project → environment → service → task definition revisions
 -- and tasks. Specs are JSON (internal/workload).
 CREATE TABLE projects (
     id          TEXT PRIMARY KEY,
@@ -60,8 +60,7 @@ CREATE TABLE tasks (
 CREATE INDEX tasks_service ON tasks (service_id, desired);
 CREATE INDEX tasks_node ON tasks (node_id, desired);
 
--- Whether new tasks may be placed on a node (§6.4: the controller node runs
--- apps only when enabled).
+-- Whether new tasks may be placed on a node.
 ALTER TABLE nodes ADD COLUMN schedulable INTEGER NOT NULL DEFAULT 1;
 UPDATE nodes SET schedulable = 0 WHERE name = 'ctl-0';
 

@@ -1,7 +1,6 @@
 -- +goose Up
--- Phase 28: domains, DNS providers, certificate authorities and the whole
--- life of a certificate. Nothing that exists changes: every certificate row
--- keeps working as an automatic Let's Encrypt (ACME) certificate.
+-- Domains, DNS providers, certificate authorities and certificate life cycle.
+-- Existing certificates keep working as Let's Encrypt ones.
 
 -- A connection to a DNS API (Cloudflare). The credentials are sealed.
 CREATE TABLE dns_providers (

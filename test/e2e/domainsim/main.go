@@ -1,13 +1,4 @@
-// Command domainsim is a fake outside world for the end-to-end tests of
-// domains and certificates (Phase 28), in one process:
-//
-//   - the Cloudflare API (zones, DNS records, origin certificates),
-//   - a DNS server that answers from the same records (what the controller's
-//     resolvers see), and
-//   - an ACME CA whose DNS-01 validation looks at those records.
-//
-// So a TXT record written through "Cloudflare", or put there by hand through
-// /sim/records, is exactly what the CA and the lookups see.
+// Command domainsim fakes Cloudflare, DNS and an ACME CA that agree with each other.
 package main
 
 import (
@@ -57,8 +48,8 @@ var (
 	// sslipZones: _acme-challenge.<ip>.sslip.io zones, delegated always (as
 	// sslip.io does) to SynCloud's own server: zone -> its address.
 	sslipZones = map[string]string{}
-	caKey    *ecdsa.PrivateKey
-	caCert   *x509.Certificate
+	caKey      *ecdsa.PrivateKey
+	caCert     *x509.Certificate
 )
 
 // forwardFor returns the address of the challenge server for a name below a

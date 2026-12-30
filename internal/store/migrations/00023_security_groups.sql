@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Security groups (§8.3): allow rules between containers, per project. A
+-- Security groups: allow rules between containers, per project. A
 -- service uses the groups attached to it, or its project's default group.
 CREATE TABLE security_groups (
     id          TEXT PRIMARY KEY,

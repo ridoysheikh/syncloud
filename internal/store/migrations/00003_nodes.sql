@@ -1,7 +1,6 @@
 -- +goose Up
 
--- Worker nodes (§6). Live state (heartbeats, metrics) is kept in memory;
--- only status transitions are written here (D5).
+-- Worker nodes. Only status transitions are stored; live state stays in memory.
 CREATE TABLE nodes (
     id             TEXT PRIMARY KEY,         -- node_…
     name           TEXT NOT NULL UNIQUE,     -- e.g. "ctl-0", "w-01"
@@ -13,7 +12,7 @@ CREATE TABLE nodes (
     last_seen_at   INTEGER
 );
 
--- Join tokens (§6.1). Only the SHA-256 is stored.
+-- Join tokens. Only the SHA-256 is stored.
 CREATE TABLE join_tokens (
     id          TEXT PRIMARY KEY,            -- jt_…
     token_hash  TEXT NOT NULL UNIQUE,

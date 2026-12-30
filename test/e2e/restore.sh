@@ -1,12 +1,5 @@
 #!/usr/bin/env bash
-# Restore drill (§13, §5.0.1): the controller host is lost; its backup is
-# restored on a new host with a different IP address. The sslip.io base
-# domain follows the new address, the controller's own agent re-joins as
-# ctl-0 (same node), workers are pointed at the new address and keep their
-# containers, and sign-in, services and secrets come back.
-#
-#   test/e2e/restore.sh          # run and clean up
-#   KEEP=1 test/e2e/restore.sh   # leave the nodes running for inspection
+# Restore drill: the backup goes to a new host with another IP address.
 CTL_FLAGS="--public-ip 172.31.255.1 --base-domain 172-31-255-1.sslip.io"
 . "$(dirname "$0")/lib.sh"
 docker rm -f $E2E-ctl2 >/dev/null 2>&1 || true

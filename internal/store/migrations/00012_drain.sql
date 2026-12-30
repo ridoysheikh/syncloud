@@ -1,7 +1,6 @@
 -- +goose Up
 
--- A draining node gets no new tasks, and its tasks move to other nodes
--- (replacements first, §5.4).
+-- A draining node gets no new tasks; its tasks move, replacements first.
 ALTER TABLE nodes ADD COLUMN draining INTEGER NOT NULL DEFAULT 0;
 
 -- +goose Down

@@ -1,5 +1,5 @@
 -- +goose Up
--- A project's traffic protection on its load balancers (Phase 25): spec is
+-- A project's traffic protection on its load balancers: spec is
 -- JSON (rate limit, concurrency, body limit, block and bypass lists, Redis,
 -- network guard); secret is the bypass header's value, sealed.
 CREATE TABLE project_protection (

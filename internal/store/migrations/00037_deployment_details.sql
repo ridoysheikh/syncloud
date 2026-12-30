@@ -1,5 +1,5 @@
 -- +goose Up
--- Deployment history (Phase 15a): what started each deployment, the build
+-- Deployment history: what started each deployment, the build
 -- and image it rolled out, a summary of what changed, and a timeline.
 ALTER TABLE deployments ADD COLUMN trigger TEXT NOT NULL DEFAULT '';  -- manual | git | rollback | auto-rollback | variables | redeploy | config
 ALTER TABLE deployments ADD COLUMN actor TEXT NOT NULL DEFAULT '';    -- user ID, or system

@@ -130,7 +130,7 @@ dev: web/node_modules
 dev-controller:
 	go run ./cmd/controller --dev --data-dir $(DEV_DATA)
 
-# The local agent joins as ctl-0 with the token the controller writes on first start (§6.4).
+# The local agent joins as ctl-0 with the token the controller writes on first start.
 dev-agent:
 	@until [ -f $(DEV_DATA)/agent/agent.json ] || [ -f $(DEV_DATA)/local-join.token ]; do sleep 0.5; done
 	@[ -f $(DEV_DATA)/agent/agent.json ] || go run ./cmd/agent join --data-dir $(DEV_DATA)/agent \

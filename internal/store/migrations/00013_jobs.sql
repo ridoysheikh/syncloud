@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Jobs run to completion (§5.11): one-off, scheduled, pre- and post-deploy.
+-- Jobs run to completion: one-off, scheduled, pre- and post-deploy.
 CREATE TABLE jobs (
     id                TEXT PRIMARY KEY,
     environment_id    TEXT NOT NULL REFERENCES environments(id) ON DELETE CASCADE,

@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Traefik middleware presets (§5.7): reusable per project, attached to
+-- Traefik middleware presets: reusable per project, attached to
 -- services (every HTTP route of the service uses them).
 CREATE TABLE middlewares (
     id         TEXT PRIMARY KEY,

@@ -1,14 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of Git connections (§5.8) and the global Traefik settings
-# (§5.7), against a real Gitea: a token connection is checked and saved
-# sealed; repositories and branches are listed; a service picks a
-# repository by name, SynCloud creates the push webhook on it, builds the
-# first commit and reports commit statuses; a push is delivered by Gitea's
-# webhook (through Traefik, with the new settings) and deployed;
-# disconnecting removes the webhook; connections in use cannot be removed.
-#
-#   test/e2e/integrations.sh          # run and clean up
-#   KEEP=1 test/e2e/integrations.sh   # leave the nodes running
+# End-to-end test of Git connections and Traefik settings against a real Gitea.
 WITH_REGISTRY=1
 WITH_BUILDS=1
 WITH_TRAEFIK=1

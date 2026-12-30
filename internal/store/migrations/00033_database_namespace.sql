@@ -1,12 +1,7 @@
 -- +goose Up
--- Databases get one cluster-wide namespace (Phase 12e): a database is either
--- standalone (no environment) or in a project environment, and its name is
--- unique in the cluster. "network" holds the access list and the public
--- endpoint settings (JSON owned by package dbs).
---
--- SQLite cannot drop NOT NULL in place, so the three tables are rebuilt.
--- Children are copied aside and dropped first, so dropping databases
--- cascades into nothing.
+-- A database is standalone or in an environment, named uniquely in the cluster.
+-- SQLite cannot drop NOT NULL, so the tables are rebuilt; children are copied and
+-- dropped first so that dropping databases cascades into nothing.
 CREATE TABLE tmp_database_members AS SELECT * FROM database_members;
 CREATE TABLE tmp_database_events AS SELECT * FROM database_events;
 CREATE TABLE tmp_databases AS SELECT * FROM databases;

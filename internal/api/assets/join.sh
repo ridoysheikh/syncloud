@@ -1,13 +1,6 @@
 #!/usr/bin/env bash
-# SynCloud worker join (§6.1). Served by the controller at /join.sh:
-#
-#   curl -fsSL {{URL}}/join.sh | sudo bash -s -- --token SYN-JOIN-…
-#
-# Options: --token T (required), --name N (default: hostname),
-#          --advertise-address IP (address other nodes use for WireGuard),
-#          --pin sha256//… (the controller's key, when its certificate is
-#          self-signed, e.g. on a private network), --skip-docker,
-#          --quiet (no command output, steps only)
+# SynCloud worker join, served by the controller:
+# curl -fsSL {{URL}}/join.sh | sudo bash -s -- --token SYN-JOIN-…
 set -euo pipefail
 CONTROLLER="{{URL}}"
 TOKEN="" NAME="" ADVERTISE="" PIN="" SKIP_DOCKER=0 QUIET=0

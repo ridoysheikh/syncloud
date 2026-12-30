@@ -1,5 +1,5 @@
 -- +goose Up
--- Project settings (Phase 15d): per-environment deploy policy, and
+-- Project settings: per-environment deploy policy, and
 -- environments and projects being deleted with everything in them.
 ALTER TABLE environments ADD COLUMN auto_deploy INTEGER NOT NULL DEFAULT 1; -- builds deploy themselves
 ALTER TABLE environments ADD COLUMN lock_reason TEXT NOT NULL DEFAULT '';  -- non-empty: deploys are locked

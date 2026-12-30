@@ -1,12 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of upgrades and uninstall (§5.0.1): a controller release
-# that does not start is rolled back (binary and database); a good one is
-# installed and serves; an agent binary that does not start is rolled back by
-# the agent's guard; agents are upgraded node by node with their containers
-# left running; uninstall removes containers, WireGuard and nftables.
-#
-#   test/e2e/upgrade.sh          # run and clean up
-#   KEEP=1 test/e2e/upgrade.sh   # leave the nodes running for inspection
+# End-to-end test of upgrades, rollback and uninstall.
 CTL_FLAGS="--release-url file:///opt/sc/releases --downloads-dir /data/downloads --upgrade-settle 5s"
 . "$(dirname "$0")/lib.sh"
 setup_cluster

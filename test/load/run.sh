@@ -1,13 +1,5 @@
 #!/usr/bin/env bash
-# Load test (Phase 9 target: 50 nodes and 2,000 tasks on a 4 vCPU / 8 GB
-# controller). The controller runs in a container limited to 4 CPUs and 8 GB;
-# test/load/fakeagent simulates the nodes (real join, mTLS streams, heartbeats
-# and task reports, no Docker). Prints scheduling time, controller CPU and
-# memory, and API latency.
-#
-#   test/load/run.sh                      # 50 nodes, 40 services × 50 tasks
-#   NODES=100 SERVICES=80 test/load/run.sh
-#   KEEP=1 test/load/run.sh               # leave the controller running
+# Load test with simulated nodes; set NODES and SERVICES to scale it.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 NODES=${NODES:-50} SERVICES=${SERVICES:-40} PER=${PER:-50}

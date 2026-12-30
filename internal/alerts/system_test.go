@@ -221,8 +221,7 @@ func TestSystemRulesAndDefaults(t *testing.T) {
 		t.Fatalf("restore: %d %v", n, err)
 	}
 
-	// Evaluate: disk 90% > 85, registry down, backup 30h > 26h, node w1 CPU 95%
-	// (memory/disk rules see the same fake samples, so w1 fires for them too).
+	// w1 also fires memory and disk rules: they see the same fake samples.
 	m.Evaluate(ctx)
 	now = now.Add(3 * time.Minute) // past forSeconds
 	m.Evaluate(ctx)

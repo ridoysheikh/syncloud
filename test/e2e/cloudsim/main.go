@@ -1,8 +1,4 @@
-// Command cloudsim is a fake cloud for end-to-end tests of provider-backed
-// node pools (§6.5). It implements SynCloud's webhook provider: "create"
-// starts a Docker-in-Docker node on the e2e network and runs what the
-// server's cloud-init would (the agent joins with the token from the user
-// data); "delete" removes it; "list" lists them.
+// Command cloudsim is a fake cloud of Docker-in-Docker nodes for node pool tests.
 package main
 
 import (

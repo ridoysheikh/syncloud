@@ -1,12 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of ports and domains (Phase 15c): labels and the
-# generated address, custom domains shared by path with prefix stripping,
-# redirects, public TCP and UDP ports through Traefik with firewall rules,
-# chosen ports with PROXY protocol and TLS options and the port table
-# (Phase 26), and the synctl commands.
-#
-#   test/e2e/ports.sh                         # run and clean up
-#   E2E_PREFIX=sc-prt KEEP=1 test/e2e/ports.sh # beside a kept cluster
+# End-to-end test of ports and domains.
 WITH_TRAEFIK=1
 WORKERS=${WORKERS-w1}
 CTL_FLAGS="--public-ports 20000-20001"

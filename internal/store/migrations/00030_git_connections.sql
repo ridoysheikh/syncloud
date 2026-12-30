@@ -1,5 +1,5 @@
 -- +goose Up
--- Git provider connections (§5.8): a GitHub App created from a manifest, or
+-- Git provider connections: a GitHub App created from a manifest, or
 -- an access token for GitHub, GitLab or Gitea/Forgejo. Keys and tokens are
 -- sealed with the master key.
 CREATE TABLE git_connections (

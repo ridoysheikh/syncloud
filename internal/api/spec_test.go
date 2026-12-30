@@ -39,7 +39,7 @@ func SpecOperations(t testing.TB) []SpecOperation {
 }
 
 // Every route must be documented, every documented operation must exist, and
-// the spec's auth requirements must match the routes (§5.1).
+// the spec's auth requirements must match the routes.
 func TestSpecMatchesRoutes(t *testing.T) {
 	routes := map[string]Route{}
 	for _, r := range (&Server{}).Routes() {

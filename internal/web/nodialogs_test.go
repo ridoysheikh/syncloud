@@ -39,7 +39,7 @@ func TestNoNativeDialogs(t *testing.T) {
 }
 
 // TestNoBareChoiceInputs keeps raw checkboxes and radio buttons out of the
-// dashboard (Phase 16b): choices are cards, chips, segmented controls or
+// dashboard: choices are cards, chips, segmented controls or
 // toggles from web/src/ui/choice.tsx and controls.tsx.
 func TestNoBareChoiceInputs(t *testing.T) {
 	bare := regexp.MustCompile(`type=["'{](checkbox|radio)`)

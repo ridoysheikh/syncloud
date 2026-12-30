@@ -279,9 +279,7 @@ func TestRegistryEntrypoint(t *testing.T) {
 	}
 }
 
-// A project with its own load-balancer nodes is served only by them: the
-// controller and edge pools leave it out, and those nodes serve nothing else
-// but the ACME challenges (D22).
+// A project with its own load balancers is served only by them.
 func TestProjectIngressScopes(t *testing.T) {
 	own := &ingress.Target{Nodes: []string{"lb1"}}
 	both := &ingress.Target{Default: true, Nodes: []string{"lb1"}}
@@ -341,7 +339,7 @@ func TestProjectIngressScopes(t *testing.T) {
 }
 
 // A protected route gets a bypass twin (without the limits) and a deny twin
-// (403) ranked right above it, and the body limit on every request (Phase 25).
+// (403) ranked right above it, and the body limit on every request.
 func TestProtectedRoutes(t *testing.T) {
 	p := &Provider{ControllerURL: "http://127.0.0.1:7070", BaseDomain: func() string { return "example.com" }, ProbeToken: "tok",
 		Middlewares: func() map[string]Middleware {
@@ -386,8 +384,8 @@ func TestProtectedRoutes(t *testing.T) {
 	}
 }
 
-// A public TCP port with TLS at the load balancer and PROXY protocol v2
-// (Phase 26); the default stays raw bytes without PROXY.
+// A public TCP port with TLS at the load balancer and PROXY protocol v2;
+// the default stays raw bytes without PROXY.
 func TestPublicTCPPortTLSAndProxyProtocol(t *testing.T) {
 	p := &Provider{
 		BaseDomain: func() string { return "example.com" },
@@ -417,7 +415,7 @@ func TestPublicTCPPortTLSAndProxyProtocol(t *testing.T) {
 	}
 }
 
-// Wildcard hosts (Phase 28): one label only, below every exact host.
+// Wildcard hosts: one label only, below every exact host.
 func TestWildcardHostRoutes(t *testing.T) {
 	p := &Provider{ControllerURL: "http://127.0.0.1:7070", BaseDomain: func() string { return "cloud.example.net" }, ProbeToken: "probe-secret",
 		ServiceRoutes: func() []ServiceRoute {

@@ -1,20 +1,6 @@
 #!/usr/bin/env bash
-# Install the SynCloud watchdog on a machine OUTSIDE the cluster it watches:
-# any other server, a home machine or a Raspberry Pi.
-#
-#   curl -fsSL https://github.com/ridoysheikh/syncloud/releases/latest/download/install-watchdog.sh |
-#     sudo bash -s -- --config BASE64
-#
-# The dashboard (Settings → Watchdog) writes that command for you.
-#
-#   --config BASE64       the configuration, base64-encoded JSON
-#   --config-file FILE    the configuration, from a file
-#   --version X.Y.Z       a release (default: the latest)
-#   --from-dir DIR        use the binary in DIR instead of downloading
-#   --uninstall           remove the watchdog and its configuration
-#
-# Without --config an installed configuration is kept, so running it again
-# upgrades the program.
+# Install the watchdog outside the cluster. Options: --config, --config-file,
+# --version, --from-dir, --uninstall
 set -euo pipefail
 
 RELEASE_URL=${SYNCLOUD_RELEASE_URL:-https://github.com/ridoysheikh/syncloud}

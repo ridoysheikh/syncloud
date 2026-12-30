@@ -1,13 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of S3 storage (§16) and the metrics explorer (§9.1): an S3
-# server (VersityGW; MinIO images are no longer freely pullable) deployed as
-# an ordinary service is registered as an S3 endpoint; buckets
-# are created, browsed, uploaded to, downloaded from and deleted from through
-# the API and synctl; a bucket bound to a service reaches its tasks as
-# environment variables with a new revision; PromQL runs over stored metrics.
-#
-#   test/e2e/storage.sh          # run and clean up
-#   KEEP=1 test/e2e/storage.sh   # leave the nodes running for inspection
+# End-to-end test of S3 storage and the metrics explorer.
 WITH_METRICS=1
 S3IMG=versity/versitygw:v1.8.0
 . "$(dirname "$0")/lib.sh"

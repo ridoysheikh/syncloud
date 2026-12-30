@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of IAM, multi-tenancy and quotas (§7): users, groups and
-# managed project policies scoping the API and lists, service accounts with
-# access keys, MFA, roles (sts), synctl login (device flow), the audit log,
-# quotas at admission, usage metering and Cloud Shell.
-#
-#   test/e2e/iam.sh          # run and clean up
-#   KEEP=1 test/e2e/iam.sh   # leave the nodes running for inspection
+# End-to-end test of IAM, multi-tenancy and quotas.
 CTL_FLAGS="--shell-image busybox:1.37 --shell-synctl /opt/sc/synctl ${CTL_FLAGS:-}"
 . "$(dirname "$0")/lib.sh"
 trap cleanup EXIT

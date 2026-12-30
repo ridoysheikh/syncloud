@@ -1,14 +1,5 @@
-// A person manages domains and certificates in a real browser (Phase 28):
-// connects Cloudflare, registers domains (with a provider and without),
-// points names at the cluster, requests wildcard certificates (DNS-01
-// written by SynCloud, and by hand with the TXT record checked live),
-// imports a provider's certificate, adds a certificate authority, chooses a
-// domain and subdomain for a service, and meets what a teammate without the
-// key-export permission sees. The outside world is domainsim: a Cloudflare,
-// a DNS server and an ACME CA that agree with each other.
-//
-//   test/e2e/domains.sh                       # in the Docker lab
-//   UI_URL=http://127.0.0.1:7071 SIM_URL=http://127.0.0.1:9102 ACME_DIRECTORY=http://127.0.0.1:9101/directory node domains.mjs
+// A person manages domains and certificates in a real browser against domainsim.
+// Run test/e2e/domains.sh.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";

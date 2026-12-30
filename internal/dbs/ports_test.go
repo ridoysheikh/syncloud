@@ -113,7 +113,7 @@ func TestPublicPortsAssignedAndFreed(t *testing.T) {
 	}
 }
 
-// Chosen database ports (Phase 26): kept when sent back, checked in the
+// Chosen database ports: kept when sent back, checked in the
 // port table, refused in the automatic range, back to automatic on ask.
 func TestChosenDatabasePorts(t *testing.T) {
 	ctx := context.Background()

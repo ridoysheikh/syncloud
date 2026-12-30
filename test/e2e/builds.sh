@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of Git builds (§5.8): connect a service to a repository on a
-# smart-HTTP Git server, BuildKit builds the commit as a privileged job run on
-# ctl-0 and pushes it to the private registry, auto-deploy rolls it out; a
-# signed webhook builds the next commit; a broken commit fails without
-# deploying; an older build is redeployed by hand.
+# End-to-end test of Git builds, deploys and webhooks.
 . "$(dirname "$0")/lib.sh"
 WITH_REGISTRY=1
 WITH_BUILDS=1

@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Cloud providers (§6.5): API credentials sealed with the master key.
+-- Cloud providers: API credentials sealed with the master key.
 CREATE TABLE cloud_providers (
     id         TEXT PRIMARY KEY,
     name       TEXT NOT NULL UNIQUE,

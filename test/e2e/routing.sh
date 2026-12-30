@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of routing extras and network visibility: Traefik
-# middleware presets (§5.7), the validated custom configuration, the
-# redacted raw config, central per-task probes (§5.6), IPAM, IP history and
-# internal DNS (§8.1–8.2), and node/mesh throughput (§8.4).
-#
-#   test/e2e/routing.sh          # run and clean up
-#   KEEP=1 test/e2e/routing.sh   # leave the nodes running for inspection
+# End-to-end test of routing extras and network visibility.
 WITH_TRAEFIK=1
 WITH_METRICS=1
 . "$(dirname "$0")/lib.sh"

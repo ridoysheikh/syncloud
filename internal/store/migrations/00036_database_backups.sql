@@ -1,5 +1,5 @@
 -- +goose Up
--- Base backup runs of PostgreSQL clusters (Phase 13c): one-shot WAL-G
+-- Base backup runs of PostgreSQL clusters: one-shot WAL-G
 -- tasks the controller starts on a member's node. The backups themselves
 -- live in S3; these rows are the schedule's memory and the run history.
 CREATE TABLE database_backups (

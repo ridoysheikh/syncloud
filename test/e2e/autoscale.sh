@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of target tracking autoscaling (§5.5) on the real system
-# tasks: requests per task through Traefik scale a service out and, once the
-# load stops, back in after its checks and cooldown; CPU scales a busy
-# service out to its maximum; the minimum is enforced right away. Every
-# change is recorded with its reason.
+# End-to-end test of target tracking autoscaling.
 . "$(dirname "$0")/lib.sh"
 WITH_REGISTRY=1
 WITH_TRAEFIK=1

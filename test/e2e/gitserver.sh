@@ -1,14 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of the built-in Git server (§5.8) with the controller's
-# real system tasks: Forgejo is off by default; turning it on starts the
-# system task, creates its administrator and connects it as "git"; a service
-# builds from one of its repositories with the webhook and commit statuses
-# set up automatically; it cannot be turned off while services use it;
-# turning it off removes the container and keeps the repositories, which are
-# back when it is turned on again.
-#
-#   test/e2e/gitserver.sh          # run and clean up
-#   KEEP=1 test/e2e/gitserver.sh   # leave the nodes running
+# End-to-end test of the built-in Git server.
 . "$(dirname "$0")/lib.sh"
 WITH_REGISTRY=1
 WITH_TRAEFIK=1

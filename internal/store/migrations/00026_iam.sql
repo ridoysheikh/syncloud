@@ -1,6 +1,6 @@
 -- +goose Up
 
--- IAM (§7): users beyond root (people and service accounts), groups,
+-- IAM: users beyond root (people and service accounts), groups,
 -- policies, roles, temporary credentials and MFA.
 ALTER TABLE users ADD COLUMN kind TEXT NOT NULL DEFAULT 'user';      -- user | service
 ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0;
@@ -57,7 +57,7 @@ CREATE TABLE iam_roles (
     created_at          INTEGER NOT NULL
 );
 
--- Temporary credentials (§7.1): role sessions (STS), device-login and Cloud
+-- Temporary credentials: role sessions (STS), device-login and Cloud
 -- Shell sessions. The key ID is SYNAS…; requests also carry the session
 -- token, of which only the hash is kept.
 CREATE TABLE temp_credentials (

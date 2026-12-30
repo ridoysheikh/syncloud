@@ -1,24 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of controller failover (Phase 30d): the leader (ctl), a
-# standby (s1), a witness (wt) and two workers.
-#
-#   1. the leader's server dies: a standby leads within 60 s, and a change
-#      confirmed just before is there;
-#   2. the old leader comes back: it follows, and does not lead;
-#   3. the leader is cut off: it stops by itself and another leads;
-#   4. two of the three voters die: nothing leads, services keep running, a
-#      server still pulls images, and one voter coming back is enough.
-#
-# The platform services run on both controllers, the registry's images are on
-# S3 outside the cluster, and the standby has a copy of the metrics and logs
-# (Phase 30g).
-#
-# Every scenario runs even when an earlier one fails.
-#
-#   test/e2e/failover.sh          # run and clean up
-#   KEEP=1 test/e2e/failover.sh   # leave the nodes running for inspection
-#   SOAK=24 test/e2e/failover.sh  # then 24 hours of changes with the leader
-#                                 # killed every 20 minutes (by hand only)
+# End-to-end test of controller failover. SOAK=24 adds a 24-hour soak.
 WITH_REGISTRY=1
 WITH_TRAEFIK=1
 WITH_METRICS=1
@@ -228,11 +209,8 @@ die "$LEAD"
 sleep 60
 if leads "$OTHER"; then bad "4: a single voter leads"; else ok "the one voter left does not lead"; fi
 [ "$(containers)" = "$BEFORE" ] && ok "the service's containers are untouched" || bad "4: containers changed: $BEFORE -> $(containers)"
-# Nothing leads: a server that never had the image still pulls it, and can
-# push nothing. Without a domain the registry asks for tokens at
-# localhost:8080, where only the leader's load balancer listens. With one, a
-# standby's load balancer passes that path to the standby itself: stand in for
-# it here.
+# Without a domain only the leader's balancer listens for tokens, so redirect to
+# the standby's own.
 token_route() { x "$E2E-$OTHER" iptables -t nat "$1" OUTPUT -p tcp -d 127.0.0.1 --dport 8080 -j REDIRECT --to-ports 7070; }
 token_route -A || bad "4: no stand-in for the load balancer on $OTHER"
 if pulled=$(x "$E2E-$OTHER" sh -c "echo '$KSEC' | docker login 127.0.0.1:5000 -u '$KID' --password-stdin && docker pull -q 127.0.0.1:5000/shop/app:v1" 2>&1); then

@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of services (§4, §5.2–5.3): placement across nodes, scaling,
-# rolling updates, replacement of crashed tasks, rollback and deletion.
-#
-#   test/e2e/services.sh          # run and clean up
-#   KEEP=1 test/e2e/services.sh   # leave the nodes running for inspection
+# End-to-end test of services: placement, scaling, updates and rollback.
 WITH_TRAEFIK=1
 . "$(dirname "$0")/lib.sh"
 trap cleanup EXIT
@@ -66,7 +62,7 @@ api "$SVC/domains" -d '{"host":"shop.example.test"}' >/dev/null 2>&1 && fail "du
 api -X DELETE "$SVC/domains/shop.example.test" >/dev/null
 echo "  ✓ custom domain routed through Traefik, listed in endpoints, removable"
 
-# Central health (§5.6): end-to-end checks through Traefik, uptime, incidents.
+# Central health: end-to-end checks through Traefik, uptime, incidents.
 HEALTH=localhost:7070/api/v1/health/services
 wait_for "web healthy with uptime" sh -c "docker exec $E2E-ctl curl -fs -b /tmp/jar $HEALTH | grep -o '\"service\":\"web\",\"state\":\"healthy\"[^}]*\"uptime24h\":100' >/dev/null"
 echo "  ✓ web is healthy with 100% uptime from end-to-end checks"

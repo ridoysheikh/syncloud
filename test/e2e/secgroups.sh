@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of security groups (§8.3): default project/environment
-# isolation on the same node and across nodes, a custom group attached to a
-# service, egress rules, job runs as members, the drop log, rule hit
-# counters, the preview and the reachability check.
-#
-#   test/e2e/secgroups.sh          # run and clean up
-#   KEEP=1 test/e2e/secgroups.sh   # leave the nodes running for inspection
+# End-to-end test of security groups.
 WITH_TRAEFIK=1
 . "$(dirname "$0")/lib.sh"
 trap cleanup EXIT

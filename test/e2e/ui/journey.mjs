@@ -1,11 +1,5 @@
-// A person uses the dashboard (Phase 26 and 27): signs in, makes a project,
-// starts a web service and a public TCP service with the new-service wizard,
-// meets a port that is taken, looks the port up, and deletes the service.
-// A teammate with a developer role does the same checks. Only what a person
-// can do in a browser; the lab is asked only to prove the services answer.
-//
-//   test/e2e/ui.sh                      # in the Docker lab (nodes, Traefik)
-//   UI_LAB=0 node journey.mjs           # against a dev controller: no tasks run
+// A person uses the dashboard: makes services and meets a taken port.
+// Run test/e2e/ui.sh; UI_LAB=0 uses a dev controller.
 import { BASE, E2E, env, launch, lab, person, rootApi, shot, step, until } from "./lib.mjs";
 
 const EMAIL = env("UI_EMAIL", "e2e@example.com");

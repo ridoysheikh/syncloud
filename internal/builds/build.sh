@@ -1,7 +1,4 @@
-# SynCloud build (§5.8), run as a job in the BuildKit image: fetch one commit,
-# skip it when no watched path changed, pick the builder (Dockerfile, then
-# Nixpacks, then a static site), build with BuildKit and push.
-# Everything comes from the environment; see buildSpec in builds.go.
+# Build one commit in the BuildKit image and push it; see buildSpec in builds.go.
 set -eu
 step() { printf '==> %s\n' "$*"; }
 

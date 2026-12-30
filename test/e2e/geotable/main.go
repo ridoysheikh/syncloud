@@ -1,6 +1,4 @@
-// Command geotable writes a location table for the test network, so the
-// global DNS test needs no download. Each argument is address=lat,lon; the
-// output is what the controller keeps in <data>/geodb/table.bin.
+// Command geotable writes a test location table from address=lat,lon arguments.
 package main
 
 import (

@@ -1,17 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of regions and zones (Phase 30b): four workers in two
-# regions with 80 ms between them.
-#
-#   1. the suggested labels put the near servers together;
-#   2. a project lives in the region with the most servers, and its services
-#      spread over that region's zones;
-#   3. a service in both regions has a task in each;
-#   4. requests stay with the nearest copy;
-#   5. a region that drops out has its tasks moved, the service says why, and
-#      one comes back when the region does.
-#
-#   test/e2e/regions.sh          # run and clean up
-#   KEEP=1 test/e2e/regions.sh   # leave the nodes running for inspection
+# End-to-end test of regions and zones.
 WORKERS="e1 e2 u1 u2"
 # The rebalancer moves a task only to a server with room: not left to how
 # busy this computer is.

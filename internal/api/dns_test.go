@@ -264,7 +264,7 @@ func TestChallengeServerSetupAndUse(t *testing.T) {
 	}
 }
 
-// "Keep it following the load balancers" (Phase 30c).
+// "Keep it following the load balancers".
 func TestFollowedNames(t *testing.T) {
 	var ds *dns.Service
 	e := newEnv(t, func(o *Options) { ds = o.DNS })

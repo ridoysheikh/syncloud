@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Registry notifications (§5.9): distribution posts every manifest push,
+-- Registry notifications: distribution posts every manifest push,
 -- pull and delete to the controller. Events are kept for 30 days; the
 -- per-image counters live on until the image is deleted.
 CREATE TABLE registry_events (

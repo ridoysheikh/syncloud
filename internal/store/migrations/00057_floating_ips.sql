@@ -1,5 +1,5 @@
 -- +goose Up
--- Addresses a person linked to a load balancer (Phase 30c). The provider
+-- Addresses a person linked to a load balancer. The provider
 -- moves them; SynCloud keeps which server should hold each one.
 CREATE TABLE floating_ips (
     id          TEXT PRIMARY KEY,

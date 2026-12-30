@@ -1,16 +1,5 @@
 #!/usr/bin/env bash
-# Cut a SynCloud release from this machine: check, test, build everything
-# locally into dist/, tag the commit and publish the files as a GitHub
-# release. GitHub only hosts the result; nothing is built there.
-#
-#   scripts/release.sh 0.1.0                # tests, build, tag, publish
-#   scripts/release.sh 0.2.0-rc.1           # a prerelease (the beta channel)
-#   scripts/release.sh 0.1.0 --dry-run      # tests and build only
-#
-# Options:
-#   --dry-run      build dist/ but do not tag or publish
-#   --skip-tests   skip go vet/test (the build still type-checks)
-#   --draft        publish as a draft release
+# Cut a release: scripts/release.sh X.Y.Z [--dry-run] [--skip-tests] [--draft]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -1,14 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of PostgreSQL configuration (Phase 13c2): a cluster
-# created with one add-on, custom parameters and a replica; a disabled
-# add-on cannot be installed, enabling it restarts the members one at a time
-# (replicas first) and then it installs; an installed add-on cannot be
-# disabled; a reload parameter applies without restarts, a restart parameter
-# restarts the members; synchronous replication shows on the Replication
-# endpoint; no member container is recreated along the way; the CLI.
-#
-#   test/e2e/postgres-config.sh          # run and clean up
-#   KEEP=1 test/e2e/postgres-config.sh   # leave the nodes running for inspection
+# End-to-end test of PostgreSQL configuration.
 WITH_POSTGRES=1
 . "$(dirname "$0")/lib.sh"
 trap cleanup EXIT

@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Shared setup for end-to-end tests: a controller node and two workers in
-# Docker-in-Docker containers on an isolated network. Source it, then call
-# setup_cluster. Helpers: x (docker exec), api (controller API as root),
-# mesh, fail.
+# Shared setup for end-to-end tests: source it, then call setup_cluster.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 # E2E_PREFIX names the network and nodes (default sc-e2e), so a test can
@@ -17,11 +14,8 @@ CTL_NETWORK=${CTL_NETWORK:-on}
 NODES=($E2E-ctl)
 for w in $WORKERS; do NODES+=("$E2E-$w"); done
 BIN=$(mktemp -d)
-# CACHE keeps large saved images between runs and for suites running side by
-# side; nodes see it read-only as /opt/cache.
-# NET_PREFIX (e.g. 10.213.77): the nodes get fixed addresses in that /24 and
-# keep them across a restart, as a server keeps its public address. Unset,
-# Docker may hand a restarted node another one.
+# CACHE holds saved images, read-only in nodes at /opt/cache. NET_PREFIX gives
+# nodes fixed addresses that survive restarts.
 NET_PREFIX=${NET_PREFIX:-}
 CACHE=${E2E_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/syncloud-e2e}
 mkdir -p "$CACHE"
@@ -109,10 +103,7 @@ if [ "${WITH_TRAEFIK:-0}" = 1 ]; then
 fi
 
 if [ "${WITH_POSTGRES:-0}" = 1 ]; then
-  # PG_VERSIONS: the major versions whose images the nodes get (the first
-  # one is $PG_IMAGE); the platform etcd runs from the default version's.
-  # Releases load these into the registry; the tests hand the local builds
-  # to the nodes and name them with --postgres-image.
+  # PG_VERSIONS: images given to the nodes, the first being $PG_IMAGE.
   PG_IMAGES=() PG_FLAG=""
   for v in ${PG_VERSIONS:-18}; do
     img=syncloud-postgres:$(sed -n "s/.*PostgresTag$v *= *\"\(.*\)\"/\1/p" internal/system/manifest.go)
@@ -222,7 +213,7 @@ start_domainsim() {
 }
 
 # start_traefik runs Traefik on the controller node like the system task does,
-# polling the controller's dynamic config (§5.7).
+# polling the controller's dynamic config.
 start_traefik() {
   x $E2E-ctl docker load -q -i /opt/sc/traefik.tar >/dev/null
   local tok; tok=$(x $E2E-ctl cat /data/traefik.token)
@@ -233,7 +224,7 @@ start_traefik() {
 }
 
 # start_registry runs the private registry on the controller node like the
-# system task: token auth against the controller (§5.9).
+# system task: token auth against the controller.
 start_registry() {
   x $E2E-ctl docker load -q -i /opt/sc/registry.tar >/dev/null
   # Host networking on loopback, like the system task, so notifications

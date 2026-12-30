@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of alerts (§9) on the real system tasks: channels (a test
-# notification), a metric rule on the 5xx rate that fires and resolves, a
-# log rule, a service health rule, a failed deployment and a node that
-# stops reporting. Notifications go to a webhook sink, as JSON and in
-# Slack's format.
+# End-to-end test of alerts and their channels.
 . "$(dirname "$0")/lib.sh"
 WITH_REGISTRY=1
 WITH_TRAEFIK=1

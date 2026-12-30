@@ -1,13 +1,6 @@
 #!/usr/bin/env bash
-# A PostgreSQL database loses its data and the platform etcd, as on a wiped
-# server whose controller was restored (Phase 29a): the database must not
-# start again empty, nothing in its backup archive may change, and a restore
-# from that archive brings the rows back.
-#
-#   test/e2e/pg-wipe.sh          # run and clean up
-#   KEEP=1 test/e2e/pg-wipe.sh   # leave the nodes running for inspection
-#
-# The wipe happens inside the test's own Docker-in-Docker nodes only.
+# A wiped PostgreSQL database must not start empty or touch its archive. The wipe
+# stays inside the test's own nodes.
 WITH_POSTGRES=1
 WORKERS=w1
 S3IMG=versity/versitygw:v1.8.0

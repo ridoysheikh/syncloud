@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Cursor pages (§14) walk a history list newest first without gaps or
+// Cursor pages walk a history list newest first without gaps or
 // repeats, also when rows share a timestamp.
 func TestCursorPages(t *testing.T) {
 	s := openTest(t)

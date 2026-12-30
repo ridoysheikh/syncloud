@@ -254,7 +254,7 @@ func TestUnfollowStops(t *testing.T) {
 	}
 }
 
-// A standby controller changes nothing outside the cluster (Phase 29c).
+// A standby controller changes nothing outside the cluster.
 func TestStandbyFollowsNothing(t *testing.T) {
 	ctx := context.Background()
 	mem := NewMem("example.com")

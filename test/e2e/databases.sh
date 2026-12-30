@@ -1,13 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of managed Valkey (Phase 12): members on distinct nodes,
-# Sentinel, read-write and read-only endpoints from a task, a standalone
-# database behind its access list, the public TLS endpoint through Traefik
-# (allow-list, following a failover), the explorer and console, failover
-# when the primary stops answering, memory and replica autoscaling, and
-# deletion with volume cleanup.
-#
-#   test/e2e/databases.sh          # run and clean up
-#   KEEP=1 test/e2e/databases.sh   # leave the nodes running for inspection
+# End-to-end test of managed Valkey.
 . "$(dirname "$0")/lib.sh"
 WITH_METRICS=1
 WITH_TRAEFIK=1
@@ -75,9 +67,9 @@ echo "== public endpoint (TLS through Traefik, routed by SNI)"
 api -X PUT "$DB/network" -d '{"access":["environment:shop/production"],"public":{"enabled":true}}' | py '
 p=d["public"]; assert p["enabled"] and p["available"] and p["host"]=="cache.db.e2e.test" and p["readHost"]=="cache-ro.db.e2e.test", p
 assert d["network"]["public"]["allow"]==["0.0.0.0/0","::/0"], d["network"]'
-# Its own ports (Phase 18): the first two of the automatic range.
+# Its own ports: the first two of the automatic range.
 api "$DB/credentials" | py 'assert d["publicUrl"].startswith("rediss://default:") and d["publicUrl"].endswith("@cache.db.e2e.test:21000") and d["publicReadUrl"].endswith("@cache-ro.db.e2e.test:21001"), d'
-# Ports of the user's choice (Phase 26): kept in the port table, refused when
+# Ports of the user's choice: kept in the port table, refused when
 # reserved, taken or in the automatic range, and back to automatic on ask.
 NET_='"access":["environment:shop/production"]'
 api -X PUT "$DB/network" -d "{$NET_,\"public\":{\"enabled\":true,\"port\":16379,\"readPort\":16380}}" | py 'p=d["public"]; assert p["port"]==16379 and p["readPort"]==16380 and p["portMode"]=="chosen" and p["readPortMode"]=="chosen", p'

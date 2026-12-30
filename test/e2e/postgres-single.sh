@@ -1,12 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of PostgreSQL on one node outside the private network,
-# like single-node development: no discovery DNS, so the platform etcd and
-# Patroni find each other through Docker network aliases. The etcd member
-# starts, a cluster comes up and takes writes, and a changed etcd spec
-# (another image) rolls out to the running member.
-#
-#   test/e2e/postgres-single.sh          # run and clean up
-#   KEEP=1 test/e2e/postgres-single.sh   # leave the node running for inspection
+# End-to-end test of PostgreSQL on a single node outside the private network.
 WITH_POSTGRES=1
 WORKERS=
 CTL_NETWORK=off

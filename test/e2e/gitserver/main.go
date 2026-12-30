@@ -1,7 +1,4 @@
-// Command gitserver serves bare repositories over Git's smart HTTP protocol
-// (git http-backend) for the builds end-to-end test.
-//
-//	gitserver -root /srv/git -listen :3000
+// Command gitserver serves bare repositories over smart HTTP for the builds test.
 package main
 
 import (

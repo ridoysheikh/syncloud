@@ -1,17 +1,6 @@
 #!/usr/bin/env bash
-# Real-user test of domains and certificates (Phase 28): a person in a real
-# browser (Chrome) connects Cloudflare, registers domains, points names at
-# the cluster, requests wildcard certificates, imports a provider's
-# certificate, adds an authority and chooses a domain for a service
-# (test/e2e/ui/domains.mjs). The outside world is domainsim: a fake
-# Cloudflare, DNS server and ACME CA that agree with each other. It runs a
-# dev controller on this machine, so it needs no Docker.
-#
-#   test/e2e/domains.sh                   # run and clean up
-#   KEEP=1 test/e2e/domains.sh            # leave the controller and simulator running
-#   UI_SHOTS=./shots test/e2e/domains.sh  # where the screenshots go (default /tmp/syncloud-ui-shots)
-#
-# Needs Go, Node, Chrome (CHROME_PATH if it is not in the usual place) and openssl.
+# Browser test of domains and certificates against domainsim; needs no Docker.
+# UI_SHOTS sets the screenshot folder, CHROME_PATH the browser.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 fail() { echo "FAIL: $*" >&2; exit 1; }

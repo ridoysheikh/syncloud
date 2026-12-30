@@ -1,5 +1,4 @@
-// Agent <-> controller protocol (plan §12). The agent dials out once and keeps
-// a single bidirectional stream; commands and telemetry share it.
+// Agent <-> controller protocol: one bidirectional stream the agent dials.
 syntax = "proto3";
 
 package syncloud.agent.v1;
@@ -96,8 +95,8 @@ message GeoTable {
   bytes data = 4;
 }
 
-// DNSZones are the subdomains delegated to the cluster's load balancers
-// (Phase 30e). Sent to the name servers, which answer for them on their own.
+// DNSZones are the subdomains delegated to the cluster's load balancers.
+// Sent to the name servers, which answer for them on their own.
 message DNSZones {
   message NameServer {
     string host = 1;
@@ -142,7 +141,7 @@ message Voters {
 }
 
 // ProbeRequest asks the agent to open TLS to a load balancer's public
-// address (Phase 30c); the agent answers with one ProbeReply.
+// address; the agent answers with one ProbeReply.
 message ProbeRequest {
   string request_id = 1;
   string address = 2;
@@ -181,7 +180,7 @@ message DockerReply {
   bytes payload = 3; // JSON
 }
 
-// UpgradeAgent streams a new agent binary in chunks (§5.0.1, §6.2). After
+// UpgradeAgent streams a new agent binary in chunks. After
 // the last chunk checks out against sha256 the agent replaces itself; a guard
 // restores the old binary if the new one does not reconnect.
 message UpgradeAgent {
@@ -200,8 +199,7 @@ message UpgradeResult {
   string error = 2;
 }
 
-// PullImage asks a node to pull an image ahead of a deployment (§5.9
-// pre-pull), so new tasks start without waiting for the download.
+// PullImage pre-pulls an image before a deployment.
 message PullImage {
   string image = 1;
   string registry_auth = 2; // X-Registry-Auth (short-lived)
@@ -212,7 +210,7 @@ message Hello {
   string agent_version = 1;
   NodeInfo info = 2;
   // Every SynCloud-managed container on the node, so the controller can
-  // reconcile after a reconnect (§6.3).
+  // reconcile after a reconnect.
   repeated TaskStatus tasks = 3;
   // The database and platform etcd volumes on the node, so a recovery knows
   // where data survived. reports_volumes is false when the agent could not
@@ -221,8 +219,7 @@ message Hello {
   bool reports_volumes = 5;
   // What this agent can do that older ones cannot, such as "edge-cache".
   repeated string features = 6;
-  // The month of the location table it holds, so it is not sent again
-  // (Phase 30e).
+  // The month of the location table it holds, so it is not sent again.
   string geo_version = 7;
 }
 
@@ -235,13 +232,13 @@ message NodeInfo {
   uint64 memory_bytes = 6;
   uint64 disk_bytes = 7;      // root filesystem size
   string docker_version = 8;  // empty when Docker is unavailable
-  // Private networking (§8). The key is generated on the node.
+  // Private networking. The key is generated on the node.
   string wireguard_public_key = 9;
   // advertise_address is the address peers use to reach this node's
   // WireGuard port (--advertise-address). Empty: the controller uses the
   // address the node connects from.
   string advertise_address = 10;
-  // Where the provider's metadata says the server is (Phase 30b); "" unknown.
+  // Where the provider's metadata says the server is; "" unknown.
   string region = 11;
   string zone = 12;
   string provider = 13;
@@ -274,7 +271,7 @@ message GatewayEndpoint {
 message Heartbeat {
   NodeMetrics metrics = 1;
   NetworkStatus network = 2;
-  repeated TaskMetrics tasks = 3; // samples taken since the last heartbeat (§9.1)
+  repeated TaskMetrics tasks = 3; // samples taken since the last heartbeat
 }
 
 // TaskMetrics is one resource sample of a task's container. Byte counters
@@ -338,15 +335,15 @@ message TaskSpec {
   // (Docker's soft limit; 0 = none). Applied in place like cpu_shares.
   int64 memory_reservation_bytes = 24;
   repeated string extra_hosts = 13; // "name:ip" or "name:host-gateway"
-  bool system = 14;             // platform component (§5.0): never evicted by users
-  repeated string dns_servers = 15; // the node's discovery DNS (§8.1)
+  bool system = 14;             // platform component: never evicted by users
+  repeated string dns_servers = 15; // the node's discovery DNS
   repeated string dns_search = 16;  // e.g. production.shop.syncloud.internal
-  HealthCheck health = 17;      // probed by the agent (§5.6); unset = no check
-  bool privileged = 19;         // only for platform builds (BuildKit, §5.8); never user-settable
+  HealthCheck health = 17;      // probed by the agent; unset = no check
+  bool privileged = 19;         // only for platform builds (BuildKit); never user-settable
   string registry_auth = 18;    // X-Registry-Auth for the pull (short-lived; not part of the spec hash)
   repeated string entrypoint = 20; // overrides the image ENTRYPOINT when set
-  // registry_ca is a certificate to trust for the image's registry, when the
-  // platform registry only has a self-signed one (§5.9; not part of the spec hash).
+  // registry_ca trusts the platform registry's self-signed certificate; not part of
+  // the spec hash.
   string registry_ca = 21;
   // network_aliases are names the container answers to on its Docker
   // network, so peers on the same node resolve them without the discovery
@@ -430,7 +427,7 @@ message TaskEvent {
   int64 at_unix_ms = 5;
 }
 
-// NetworkConfig is this node's view of the WireGuard mesh (§8). It is sent
+// NetworkConfig is this node's view of the WireGuard mesh. It is sent
 // after Welcome and again whenever a node joins, leaves or changes address.
 message NetworkConfig {
   uint64 generation = 1;
@@ -440,13 +437,12 @@ message NetworkConfig {
   repeated Peer peers = 5;
   string mesh_cidr = 6;         // 10.90.0.0/16
   string container_cidr = 7;    // 10.91.0.0/16
-  string service_cidr = 8;      // 10.92.0.0/16 (VIPs, §8.6)
-  Firewall firewall = 9;        // host firewall (§8.3); unset = no host firewall
+  string service_cidr = 8;      // 10.92.0.0/16 (VIPs)
+  Firewall firewall = 9;        // host firewall; unset = no host firewall
   // The controller's URL on the private network, where a node's edge cache
-  // fetches Traefik's configuration (Phase 30a).
+  // fetches Traefik's configuration.
   string edge_upstream = 10;
-  // Floating IPs this node holds; it sets them on its public interface
-  // (Phase 30c).
+  // Floating IPs this node holds; it sets them on its public interface.
   repeated string extra_addresses = 11;
 }
 
@@ -460,7 +456,7 @@ message Firewall {
   // A config whose firewall differs from the last confirmed one must be
   // confirmed (ConfirmNetwork) within this many seconds, or the agent rolls back.
   uint32 confirm_timeout_seconds = 3;
-  // Sources dropped on public interfaces before anything else (Phase 24).
+  // Sources dropped on public interfaces before anything else.
   repeated FirewallBlock blocks = 4;
   // Per-source limits on ports, checked before the accept rules.
   repeated FirewallGuard guards = 5;
@@ -496,7 +492,7 @@ message FirewallRule {
 }
 
 // SavedNetwork is what a node keeps on disk to work without the controller
-// after a reboot (Phase 30a). The controller never sees it.
+// after a reboot. The controller never sees it.
 message SavedNetwork {
   NetworkConfig network = 1;
   Discovery discovery = 2;
@@ -504,8 +500,7 @@ message SavedNetwork {
   DNSZones dns_zones = 4;
 }
 
-// ConfirmNetwork tells the agent the controller still hears it after it
-// applied this generation (commit-confirm, §8.3).
+// ConfirmNetwork confirms the controller still hears the agent (commit-confirm).
 message ConfirmNetwork {
   uint64 generation = 1;
 }
@@ -525,10 +520,10 @@ message NetworkStatus {
   repeated PeerStatus peers = 4;
   bool firewall_pending = 5;    // applied, waiting for ConfirmNetwork
   uint64 drift_corrections = 6; // times the managed ruleset was changed by hand and restored
-  repeated RuleCounter counters = 7; // per firewall rule, cumulative since the agent started (§8.3)
+  repeated RuleCounter counters = 7; // per firewall rule, cumulative since the agent started
   repeated DropFlow drops = 8;       // flows dropped since the last heartbeat
   string security_error = 9;         // why security groups are not enforced on this node
-  repeated Listener listeners = 10;  // listening sockets, sent about once a minute (Phase 24)
+  repeated Listener listeners = 10;  // listening sockets, sent about once a minute
   bool listeners_sent = 11;          // listeners is set in this heartbeat (it may be empty)
 }
 
@@ -576,7 +571,7 @@ message CertificateIssued {
   string certificate = 1;       // PEM; the previous certificate stays valid until the agent reconnects with this one
 }
 
-// LogBatch carries container output (§9.2). Labels (project, service, …) are
+// LogBatch carries container output. Labels (project, service, …) are
 // added by the controller from the task ID.
 message LogBatch {
   repeated LogLine lines = 1;
@@ -590,7 +585,7 @@ message LogLine {
   string line = 4;
 }
 
-// Discovery is the cluster's service directory (§8.1, §8.6): DNS records and
+// Discovery is the cluster's service directory: DNS records and
 // virtual IPs with their backends. Sent in full whenever it changes.
 message Discovery {
   uint64 generation = 1;
@@ -599,7 +594,7 @@ message Discovery {
   SecurityPolicy security = 4;  // unset: security groups are off
 }
 
-// SecurityPolicy is the compiled form of every security group (§8.3):
+// SecurityPolicy is the compiled form of every security group:
 // sets of task IPs and allow rules between them. Each agent enforces the
 // rules for traffic to and from its local containers.
 message SecurityPolicy {
@@ -611,10 +606,8 @@ message SecurityPolicy {
 message SecuritySet {
   string name = 1;              // nftables set name
   repeated string ips = 2;      // known members on every node
-  // Local containers join when their labels match one of these, so new
-  // tasks are classified before the controller hears of them:
-  // "svc:<service ID>", "env:<project>/<env>", "proj:<project>",
-  // "standalone:<project>[/<env>]" (job runs without a service).
+  // Containers join on matching labels before the controller knows them: svc:, env:,
+  // proj: or standalone:.
   repeated string match = 3;
 }
 
@@ -646,7 +639,7 @@ message VirtualPort {
   // Lets the agent move the backends itself while the controller is away.
   LeaderCheck leader = 4;
   bool replicas = 5;            // the backends are the replicas, not the primary
-  // Every copy, when backends holds only the nearest (Phase 30b): the agent
+  // Every copy, when backends holds only the nearest: the agent
   // uses them while the controller is away, as nobody else would widen them.
   repeated string all_backends = 6;
 }
@@ -659,8 +652,7 @@ message LeaderCheck {
   string password = 4;
 }
 
-// Interactive exec into a task container (§10, kubectl exec). Sessions are
-// multiplexed on the agent stream by session_id.
+// Interactive exec into a task container, multiplexed by session_id.
 message ExecInput {
   string session_id = 1;
   oneof msg {
@@ -694,10 +686,8 @@ message ExecOutput {
   string error = 5;             // could not start
 }
 
-// HealthCheck is probed by the agent against the task's IP (§5.6, layer 1).
-// The task is "starting" until the first success, "unhealthy" after
-// `retries` consecutive failures (failures during the start period do not
-// count), and "healthy" again after one success.
+// The task is "starting" until the first success, and "unhealthy" after `retries`
+// failures in a row, not counting the start period.
 message HealthCheck {
   string type = 1;              // http | tcp | cmd
   string path = 2;              // http: request path

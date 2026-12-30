@@ -1,6 +1,4 @@
-// hello is a tiny API for testing a SynCloud cluster end to end: it reports
-// which task answered, counts requests, uses S3 when bound and can burn CPU
-// to trigger autoscaling.
+// hello is a tiny API for testing a cluster end to end.
 package main
 
 import (

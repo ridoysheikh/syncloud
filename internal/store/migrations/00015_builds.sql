@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Git sources and builds (§5.8). One source per service.
+-- Git sources and builds. One source per service.
 CREATE TABLE git_sources (
     id              TEXT PRIMARY KEY,
     service_id      TEXT NOT NULL UNIQUE REFERENCES services(id) ON DELETE CASCADE,

@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Target tracking autoscaling (§5.5): one policy per service.
+-- Target tracking autoscaling: one policy per service.
 CREATE TABLE autoscaling_policies (
     service_id         TEXT PRIMARY KEY REFERENCES services(id) ON DELETE CASCADE,
     enabled            INTEGER NOT NULL DEFAULT 1,

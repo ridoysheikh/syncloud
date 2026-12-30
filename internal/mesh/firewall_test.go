@@ -11,8 +11,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// A project's load balancers open HTTP, HTTPS and its public ports; the
-// controller and edge pools no longer open them (D22).
+// A project's load balancers open its ports; the shared ones no longer do.
 func TestFirewallProjectIngress(t *testing.T) {
 	own := &ingress.Target{Nodes: []string{"lb1"}}
 	opts := Options{
@@ -53,10 +52,7 @@ func TestFirewallProjectIngress(t *testing.T) {
 	}
 }
 
-// A worker that serves no public port still gets everything it needs to be a
-// node: address assignment, the mesh, replies, pings and the agent's own DNS
-// for its tasks. Only SSH is open to the world (added by the host firewall);
-// 53, 80 and 443 are not, because nothing on a worker listens there.
+// A worker without public ports still gets all it needs, but no 53, 80 or 443.
 func TestWorkerKeepsWhatItNeeds(t *testing.T) {
 	opts := Options{ControllerDNSPorts: []string{"53"}, IsEdge: func(string) bool { return false }, IsIngress: func(string) bool { return false }}
 	self := store.NodeNetwork{NodeID: "n-w", NodeName: "w1", MeshIndex: 2, SubnetIndex: 2}

@@ -1,5 +1,5 @@
 -- +goose Up
--- Managed Valkey databases (Phase 12): a database lives in a project
+-- Managed Valkey databases: a database lives in a project
 -- environment and shares its DNS namespace with services. Its passwords are
 -- sealed with the master key; spec and state are JSON.
 CREATE TABLE databases (

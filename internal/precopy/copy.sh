@@ -1,12 +1,6 @@
 #!/bin/sh
-# Builds a copy of a database from the recovery storage and keeps it current
-# (Phase 29e): the latest base backup, then PostgreSQL in standby mode,
-# replaying the archive. It reads the storage and writes nothing to it.
-# Progress lines:
-#   copied <KiB>     while the base backup is fetched
-#   replayed <lsn>   while the archive is replayed
-# TERM stops it cleanly (exit 0): the data directory is then a replica's, and
-# the database's own server promotes it.
+# Copies a database from the recovery storage, read-only, and keeps replaying.
+# Prints "copied <KiB>" and "replayed <lsn>". TERM stops it cleanly.
 set -u
 umask 077
 data=/data/pgdata

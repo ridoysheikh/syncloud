@@ -1,16 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of data across regions (Phase 30f): two workers in eu, one
-# in us and one in ap with the controller, 100 ms between regions.
-#
-#   1. a PostgreSQL database with its home in eu and a further replica in us:
-#      the copies and the platform etcd spread as asked;
-#   2. the primary freezes: the replica at home takes over;
-#   3. eu drops out: the us replica takes over, url follows, and the writes
-#      it never received are counted;
-#   4. eu returns: its members are replicas again.
-#
-#   test/e2e/dataregions.sh          # run and clean up
-#   KEEP=1 test/e2e/dataregions.sh   # leave the nodes running for inspection
+# End-to-end test of database failover across regions.
 WORKERS="e1 e2 u1 a1"
 . "$(dirname "$0")/lib.sh"
 WITH_POSTGRES=1

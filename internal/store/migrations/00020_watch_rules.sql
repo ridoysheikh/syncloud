@@ -1,9 +1,7 @@
 -- +goose Up
 
--- Watch rules (§5.8): a branch pattern ("main", "release/*"), an optional
--- tag pattern ("v*"), path filters for monorepos, the builder (auto =
--- Dockerfile, then Nixpacks, then static) and the last seen commit of every
--- matching ref.
+-- Watch rules: branch and tag patterns, path filters, the builder and the last
+-- seen commit of every matching ref.
 ALTER TABLE git_sources ADD COLUMN tags TEXT NOT NULL DEFAULT '';
 ALTER TABLE git_sources ADD COLUMN paths TEXT NOT NULL DEFAULT '[]';
 ALTER TABLE git_sources ADD COLUMN builder TEXT NOT NULL DEFAULT 'auto';

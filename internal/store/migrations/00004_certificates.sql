@@ -1,6 +1,6 @@
 -- +goose Up
 
--- TLS certificates for public hostnames (§5.0.2, §5.7). Keys are sealed with
+-- TLS certificates for public hostnames. Keys are sealed with
 -- the master key. A self-signed placeholder is stored until ACME succeeds.
 CREATE TABLE certificates (
     host            TEXT PRIMARY KEY,

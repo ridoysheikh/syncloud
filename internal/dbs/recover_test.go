@@ -15,10 +15,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// A member that was sent to its node and then stopped must be sent again: the
-// agent starts the existing container, or reports that it is running when the
-// controller's view is out of date. Every send touches updated_at, which is
-// what these tests watch (no agent is connected).
+// A stopped member must be sent again. Every send touches updated_at, which these
+// tests watch (no agent is connected).
 var recoverCases = []struct {
 	name      string
 	state     string

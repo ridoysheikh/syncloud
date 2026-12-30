@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of traffic insights (§5.7) with the controller's real
-# system tasks: requests through Traefik become per-service request rates,
-# error rates and latency (Traefik metrics scraped into VictoriaMetrics) and
-# request lines (its access log, in VictoriaLogs); the traffic map shows the
-# tasks that answered.
+# End-to-end test of traffic insights.
 . "$(dirname "$0")/lib.sh"
 WITH_REGISTRY=1
 WITH_TRAEFIK=1

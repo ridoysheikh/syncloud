@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of node pools, cluster autoscaling and edge nodes (§6.5,
-# §8.5): an edge pool runs a Traefik replica that keeps serving while the
-# controller is down; a provider-backed pool (a fake cloud, test/e2e/cloudsim)
-# adds a server when tasks cannot be placed and removes it when idle.
-#
-#   test/e2e/pools.sh          # run and clean up
-#   KEEP=1 test/e2e/pools.sh   # leave the nodes running for inspection
+# End-to-end test of node pools, cluster autoscaling and edge nodes.
 WITH_TRAEFIK=1
 . "$(dirname "$0")/lib.sh"
 SIM_PID=""

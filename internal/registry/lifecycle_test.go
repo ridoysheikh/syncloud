@@ -56,10 +56,7 @@ func TestEvaluate(t *testing.T) {
 		t.Errorf("latest should be v4's image, decided by rule 10: %+v", got["latest"])
 	}
 
-	// The build scenario: every build pushes a commit id and a branch tag.
-	// The next build moves the branch tag, leaving the old image with its id
-	// alone; a rule on the branch tag must still reach it, and keepLast must
-	// count builds, not tags.
+	// A branch tag rule must still reach older builds; keepLast counts builds.
 	builds := []Image{
 		{Tag: "aaaaaaaaaaaa", Digest: "sha256:a", Created: ago(50)},
 		{Tag: "bbbbbbbbbbbb", Digest: "sha256:b", Created: ago(40)},

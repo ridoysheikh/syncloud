@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# Chaos test (Phase 9): a worker freezes (host crash or network loss) and
-# comes back; the controller is killed; the private network between two
-# workers is partitioned and healed. The service keeps its task count,
-# nothing is rescheduled without cause, and stale tasks are cleaned up.
-#
-#   test/e2e/chaos.sh          # run and clean up
-#   KEEP=1 test/e2e/chaos.sh   # leave the nodes running for inspection
+# Chaos test: frozen worker, killed controller and partitioned network.
 . "$(dirname "$0")/lib.sh"
 setup_cluster
 wait_mesh

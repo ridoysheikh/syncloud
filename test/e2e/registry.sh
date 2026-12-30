@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of the private registry (§5.9, §5.10): docker login with an
-# access key, push, browse through the API, deploy "@registry/…" (the node
-# pulls with a token minted by the controller), delete a tag.
+# End-to-end test of the private registry.
 . "$(dirname "$0")/lib.sh"
 WITH_REGISTRY=1
 CTL_FLAGS="--registry-pull-host 127.0.0.1:5000"

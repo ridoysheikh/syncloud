@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Stable virtual IPs for services (§8.6): an index into 10.92.0.0/16,
+-- Stable virtual IPs for services: an index into 10.92.0.0/16,
 -- released with the same cool-down as node addresses.
 ALTER TABLE services ADD COLUMN vip_index INTEGER;
 CREATE UNIQUE INDEX services_vip ON services (vip_index);

@@ -1,6 +1,6 @@
 package cloud
 
-// Provider load balancers, against a fake of each API (Phase 30c).
+// Provider load balancers, against a fake of each API.
 
 import (
 	"context"

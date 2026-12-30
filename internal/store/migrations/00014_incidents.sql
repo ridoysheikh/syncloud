@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Service incidents (§5.6): opened when a service turns degraded or down,
+-- Service incidents: opened when a service turns degraded or down,
 -- closed on recovery. Only transitions are stored.
 CREATE TABLE incidents (
     id          TEXT PRIMARY KEY,

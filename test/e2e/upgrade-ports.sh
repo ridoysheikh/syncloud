@@ -1,17 +1,6 @@
 #!/usr/bin/env bash
-# End-to-end test of an operator upgrading a running cluster to this build
-# from the previous release (Phase 26's promise: nothing changes for what
-# exists). The previous release (a git worktree of its tag) builds and runs
-# the cluster; services with public TCP and UDP ports are made through its
-# API. Then this build's controller replaces the old one, with the old agents
-# still running, and the operator checks that: the services keep serving and
-# nothing was rescheduled, Traefik is handed the same routes, the same ports
-# and addresses show, the host firewall opens the same ports, the port table
-# is filled, and the new abilities (a chosen port) work on the old data.
-#
-#   test/e2e/upgrade-ports.sh                    # from the latest release tag
-#   OLD_REF=v0.3.7 test/e2e/upgrade-ports.sh     # from a given tag or commit
-#   KEEP=1 test/e2e/upgrade-ports.sh             # leave the nodes running
+# Upgrades a cluster from the previous release (or OLD_REF); nothing may change
+# for what exists.
 NEW_ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OLD_REF=${OLD_REF:-$(git -C "$NEW_ROOT" describe --tags --abbrev=0)}
 export E2E_PREFIX=${E2E_PREFIX:-sc-up}

@@ -1,5 +1,5 @@
 -- +goose Up
--- A provider's load balancers linked to ours (Phase 30c). Their targets are
+-- A provider's load balancers linked to ours. Their targets are
 -- kept equal to the healthy servers; what the provider last said is kept, so
 -- a restart does not change what Traefik trusts.
 CREATE TABLE cloud_balancers (

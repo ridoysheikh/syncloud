@@ -1,5 +1,5 @@
 -- +goose Up
--- Ports and domains (Phase 15c).
+-- Ports and domains.
 
 -- How each port of a service is reached, outside its revisions (changing
 -- it does not redeploy). No row: the defaults (generated address on,

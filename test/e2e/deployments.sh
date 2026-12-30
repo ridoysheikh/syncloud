@@ -1,12 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of deployment history and actions (Phase 15a): triggers,
-# change summaries and timelines, pre-deploy hooks on the timeline,
-# redeploy, rollback with and without hooks, cancelling a deployment that
-# waits on its hooks and one that is rolling out, the project-wide listing,
-# and the synctl commands.
-#
-#   test/e2e/deployments.sh                         # run and clean up
-#   E2E_PREFIX=sc-dep KEEP=1 test/e2e/deployments.sh # beside a kept cluster
+# End-to-end test of deployment history and actions.
 WORKERS=${WORKERS-w1}
 . "$(dirname "$0")/lib.sh"
 trap cleanup EXIT

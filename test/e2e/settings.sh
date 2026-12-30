@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of project settings (Phase 15d): the deploy lock and the
-# auto-deploy switch per environment, cloning an environment (services,
-# shared variables, jobs, security groups), and deleting an environment and
-# a project with everything in them; and the synctl commands.
-#
-#   test/e2e/settings.sh                          # run and clean up
-#   E2E_PREFIX=sc-set KEEP=1 test/e2e/settings.sh  # beside a kept cluster
+# End-to-end test of project settings.
 WORKERS=${WORKERS-w1}
 . "$(dirname "$0")/lib.sh"
 trap cleanup EXIT

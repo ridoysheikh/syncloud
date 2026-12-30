@@ -1,5 +1,5 @@
 -- +goose Up
--- S3 endpoints (§16): any S3-compatible provider, registered once for the
+-- S3 endpoints: any S3-compatible provider, registered once for the
 -- cluster. The secret key is sealed with the master key.
 CREATE TABLE s3_endpoints (
     id            TEXT PRIMARY KEY,

@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Which task or job run held which container address, and when (§8.2).
+-- Which task or job run held which container address, and when.
 -- Kept 30 days.
 CREATE TABLE ip_history (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,

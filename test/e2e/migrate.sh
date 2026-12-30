@@ -1,15 +1,5 @@
 #!/usr/bin/env bash
-# Planned move to a new server (Phase 29d). A cluster with databases on the
-# controller's server (one of them with a replica on a worker), the built-in
-# Git server and services, while an application writes all the time.
-# A move is cancelled: the old cluster carries on. Then it is moved: every
-# write that was acknowledged is on the new server, under the same names and
-# passwords, the replica took over, the worker follows, new backups are made
-# and the old controller writes nothing. The database that has to move is
-# copied while the old cluster still runs, and the copy is what runs after.
-#
-#   test/e2e/migrate.sh          # run and clean up
-#   KEEP=1 test/e2e/migrate.sh   # leave the nodes running for inspection
+# End-to-end test of a planned move to a new server, with writes running.
 WITH_POSTGRES=1
 WITH_REGISTRY=1
 WITH_TRAEFIK=1

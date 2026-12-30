@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of deployments (§5.4, §5.6): health-gated rollouts,
-# replacement of unhealthy tasks, and the circuit breaker's automatic rollback.
-#
-#   test/e2e/deploy.sh          # run and clean up
-#   KEEP=1 test/e2e/deploy.sh   # leave the nodes running for inspection
+# End-to-end test of rollouts, task replacement and automatic rollback.
 . "$(dirname "$0")/lib.sh"
 trap cleanup EXIT
 setup_cluster

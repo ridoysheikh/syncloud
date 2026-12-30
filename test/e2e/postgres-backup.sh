@@ -1,15 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of PostgreSQL backups and point-in-time recovery (Phase
-# 13c): an S3 server (VersityGW; MinIO images are no longer freely
-# pullable) deployed as a service is the S3 endpoint; a cluster with
-# backups archives its WAL and takes a scheduled base backup; rows are
-# written before and after a noted moment; a restore to that moment into a
-# new cluster has exactly the rows from before it, and the source is
-# untouched; a manual backup runs; a new replica clones from WAL-G; a
-# target outside the window is refused.
-#
-#   test/e2e/postgres-backup.sh          # run and clean up
-#   KEEP=1 test/e2e/postgres-backup.sh   # leave the nodes running for inspection
+# End-to-end test of PostgreSQL backups and point-in-time recovery.
 WITH_POSTGRES=1
 S3IMG=versity/versitygw:v1.8.0
 . "$(dirname "$0")/lib.sh"

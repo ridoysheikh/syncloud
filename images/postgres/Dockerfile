@@ -1,10 +1,5 @@
-# SynCloud managed PostgreSQL (Phase 13): one image for every role of a
-# cluster — Patroni-managed Postgres, PgBouncer and WAL-G.
-#
-# Base: official Postgres (Debian bookworm, PGDG) with pg_duckdb; one image
-# per major version (PG_MAJOR: 17 or 18). Extensions are permissively
-# licensed; TimescaleDB is the Apache-only ("oss") build, which may be
-# offered as a database service.
+# One image per PostgreSQL major, for every role: Patroni, PgBouncer and WAL-G.
+# Extensions are permissive; TimescaleDB is the Apache build, fit for a service.
 ARG PG_MAJOR=18
 FROM pgduckdb/pgduckdb:${PG_MAJOR}-v1.1.1
 ARG PG_MAJOR
@@ -49,12 +44,8 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*; \
     mkdir -p /data /etc/syncloud; chown -R postgres:postgres /data /etc/syncloud
 
-# `app` is not a superuser, so CREATE EXTENSION would fail for every extension
-# PostgreSQL doesn't mark "trusted" (vector, PostGIS, pg_cron, ...). Trusting
-# the platform's list lets the database's owner run CREATE EXTENSION in the
-# console or any client, as with a hosted database's master user. Anything not
-# on this list stays superuser-only. Keep in step with pgExtensionAllowList in
-# internal/dbs/pgprivs.go (a test checks it).
+# `app` is not a superuser, so trusting these lets the database owner CREATE
+# EXTENSION. Keep in step with pgExtensionAllowList (a test checks it).
 ARG TRUSTED_EXTENSIONS="vector timescaledb pg_duckdb postgis postgis_topology postgis_raster postgis_tiger_geocoder pg_partman pg_cron hypopg pg_stat_statements pg_trgm pgcrypto hstore btree_gin btree_gist postgres_fdw uuid-ossp tablefunc citext ltree fuzzystrmatch unaccent intarray cube earthdistance pg_buffercache pgstattuple pg_prewarm amcheck dblink tsm_system_rows tsm_system_time isn seg bloom pg_visibility plpgsql"
 RUN set -eu; \
     dir=/usr/share/postgresql/${PG_MAJOR}/extension; \

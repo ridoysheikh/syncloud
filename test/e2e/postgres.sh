@@ -1,13 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of managed PostgreSQL (Phase 13a): the platform etcd,
-# a Patroni cluster with members on distinct nodes, the read-write and
-# read-only endpoints from a task, failover when the primary freezes (the
-# old primary rejoins as a replica), a switchover from the API, failover
-# while the controller is down (through the multi-host HA URL), and
-# deletion with volume cleanup.
-#
-#   test/e2e/postgres.sh          # run and clean up
-#   KEEP=1 test/e2e/postgres.sh   # leave the nodes running for inspection
+# End-to-end test of managed PostgreSQL and its failover.
 . "$(dirname "$0")/lib.sh"
 WITH_POSTGRES=1
 trap cleanup EXIT

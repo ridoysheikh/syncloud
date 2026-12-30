@@ -191,10 +191,8 @@ func TestStripDynamicAndCounters(t *testing.T) {
 	}
 }
 
-// Ports a task publishes on its node's IP are DNATed by Docker to the
-// container, so the input chain never sees them: each port's rule, with its
-// allowed clients, must be in the forward chain before the seal and security
-// groups. A published port without a rule stays closed.
+// A published port's rule must be in the forward chain before the seal and
+// security groups; one without a rule stays closed.
 func TestRenderPublishedPorts(t *testing.T) {
 	cfg := &agentv1.NetworkConfig{ContainerSubnet: "10.91.2.0/24", MeshCidr: "10.90.0.0/16", ContainerCidr: "10.91.0.0/16", ServiceCidr: "10.92.0.0/16"}
 	fw := &agentv1.Firewall{SealForward: true, Rules: []*agentv1.FirewallRule{

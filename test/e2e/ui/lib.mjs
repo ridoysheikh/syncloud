@@ -1,5 +1,4 @@
-// Helpers for the browser tests: a real Chrome, readable steps, and the
-// lab's containers (docker exec) for what only the lab can see.
+// Browser test helpers: a real Chrome, readable steps and the lab's containers.
 import { chromium } from "playwright-core";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";

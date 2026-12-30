@@ -1,15 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of global DNS (Phase 30e): two regions 80 ms apart, a
-# subdomain handed to a load balancer in each, a real recursive resolver per
-# region and a visitor (test/e2e/lbclient) asking for a page every second.
-#
-#   1. each region's resolver is sent to its own region;
-#   2. the visitor's region and the controller stop together: the page loads
-#      again from the other region within 45 seconds, and then keeps loading;
-#   3. the region returns to the answers.
-#
-#   test/e2e/globaldns.sh          # run and clean up
-#   KEEP=1 test/e2e/globaldns.sh   # leave the nodes running for inspection
+# End-to-end test of global DNS across two regions.
 WITH_TRAEFIK=1
 WORKERS="e1 u1"
 . "$(dirname "$0")/lib.sh"

@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Lifecycle policy per registry repository (§5.10): rules as JSON.
+-- Lifecycle policy per registry repository: rules as JSON.
 CREATE TABLE registry_lifecycle (
     repository TEXT PRIMARY KEY,
     rules      TEXT NOT NULL,

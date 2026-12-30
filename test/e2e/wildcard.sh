@@ -1,12 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test of wildcard hosts on services (Phase 28): *.example.com and
-# *.sub.example.com route through real Traefik on real nodes, one label each;
-# an exact host beats a wildcard; the apex and deeper names are not matched;
-# a path on a wildcard works; platform names and grants are enforced; and
-# services the wildcard does not cover keep working as before.
-#
-#   test/e2e/wildcard.sh          # run and clean up
-#   KEEP=1 test/e2e/wildcard.sh   # leave the nodes running for inspection
+# End-to-end test of wildcard hosts.
 export E2E_PREFIX=${E2E_PREFIX:-sc-wc}
 WITH_TRAEFIK=1
 WORKERS=${WORKERS-w1}

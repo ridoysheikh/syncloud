@@ -1,11 +1,5 @@
 #!/bin/sh
-# Starts one role of a SynCloud PostgreSQL cluster. The controller renders
-# every configuration file and passes it base64-encoded in the environment,
-# so this script holds no logic of its own.
-#
-#   patroni    Postgres managed by Patroni   ($PATRONI_CONFIG_B64)
-#   pgbouncer  connection pooler              ($PGBOUNCER_INI_B64, $PGBOUNCER_USERS_B64)
-#   anything else runs as given (wal-g, psql, …)
+# Starts one role; the controller renders all config into the environment.
 set -eu
 umask 077
 write() { # file, base64 content

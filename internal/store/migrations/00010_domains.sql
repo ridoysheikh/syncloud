@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Custom domains routed to a service port (§5.7).
+-- Custom domains routed to a service port.
 CREATE TABLE domains (
     id         TEXT PRIMARY KEY,
     service_id TEXT NOT NULL REFERENCES services(id) ON DELETE CASCADE,
