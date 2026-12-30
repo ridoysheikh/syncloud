@@ -28,3 +28,6 @@ node_modules/
 *.log
 .env
 /test/e2e/ui/node_modules/
+
+# local rules for Claude Code
+/CLAUDE.md
