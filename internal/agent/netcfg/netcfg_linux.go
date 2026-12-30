@@ -83,7 +83,16 @@ func (m *Manager) apply(ctx context.Context, cfg *agentv1.NetworkConfig) (string
 	if err := netlink.AddrReplace(link, &netlink.Addr{IPNet: ipnet(addr)}); err != nil {
 		return mode, fmt.Errorf("set address: %w", err)
 	}
+	port := int(cfg.GetListenPort())
+	if err := reservePort(reservedPortsFile, port); err != nil {
+		m.log.Warn("reserve the mesh port", "port", port, "err", err)
+	}
 	if err := netlink.LinkSetUp(link); err != nil {
+		if errors.Is(err, unix.EADDRINUSE) {
+			if who := udpHolder("/proc", port); who != "" {
+				return mode, fmt.Errorf("link up: UDP port %d is in use by %s: %w", port, who, err)
+			}
+		}
 		return mode, fmt.Errorf("link up: %w", err)
 	}
 	// Remote container subnets go through WireGuard; the local /24 is more
@@ -147,6 +156,11 @@ func (m *Manager) apply(ctx context.Context, cfg *agentv1.NetworkConfig) (string
 	m.countMu.Unlock()
 	m.openInUFW(ctx, cfg)
 	m.ensureProbe(addr.Addr())
+	// A failure here must not hold back the rest of the network; it is tried
+	// again with the next apply.
+	if err := m.applyExtra(cfg.GetExtraAddresses()); err != nil {
+		m.log.Warn("floating IPs", "err", err)
+	}
 	return mode, nil
 }
 

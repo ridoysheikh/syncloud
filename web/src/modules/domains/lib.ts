@@ -1,3 +1,4 @@
+import type { ProviderType } from "./providers";
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/lib/api";
@@ -20,6 +21,7 @@ export interface Domain {
   mode: "managed" | "manual";
   providerId?: string;
   provider?: string;
+  providerType?: ProviderType;
   nameServers?: string[];
   wildcardPolicy: "on" | "off";
   authorityId?: string;
@@ -35,7 +37,7 @@ export interface Domain {
 export interface DnsProvider {
   id: string;
   name: string;
-  type: "cloudflare";
+  type: ProviderType;
   status: "ok" | "error";
   lastError?: string;
   domains: number;
@@ -68,6 +70,17 @@ export interface PlanStep {
   record: DnsRecord;
   detail?: string;
   needsConfirm?: boolean;
+}
+
+/** A name whose records hold only the load balancers that answer. */
+export interface FollowedName {
+  name: string;
+  project?: string;
+  addresses: string[];
+  out: string[];
+  byHand: string[];
+  error?: string;
+  checkedAt?: string;
 }
 
 export interface PointResult {
@@ -114,6 +127,8 @@ export interface ChallengeRoute {
     managed: boolean;
   };
   note?: string;
+  /** The CNAME points at an older challenge zone, which keeps working; this is the name under the delegated subdomain. */
+  newer?: string;
 }
 
 export interface Order {
@@ -259,6 +274,8 @@ export interface ChallengeServer {
   records: number;
   /** The zone is `_acme-challenge.<ip>.sslip.io`, which sslip.io delegates to the controller (false: an older zone under one of your domains). */
   sslip: boolean;
+  /** The challenge zone under the delegated subdomain (global DNS), which new CNAMEs use. */
+  delegated?: string;
   domains: string[];
 }
 

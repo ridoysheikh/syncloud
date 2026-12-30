@@ -96,6 +96,8 @@ type Config struct {
 	HTTPAddr, HTTPSAddr string
 	// VictoriaMetricsURL stores check samples for 7d/30d uptime ("" disables).
 	VictoriaMetricsURL string
+	// Import writes samples there, and to any copy (nil: VictoriaMetricsURL).
+	Import func(ctx context.Context, text string) error
 	// ProbeToken marks probes so Traefik keeps them out of the services'
 	// traffic (traefik.Provider.ProbeToken).
 	ProbeToken string
@@ -437,6 +439,10 @@ func (m *Monitor) push(ctx context.Context, sv store.Service, c Check) {
 	lbl := fmt.Sprintf(`{service_id=%q,project=%q,environment=%q,service=%q}`, sv.ID, sv.Project, sv.Environment, sv.Name)
 	body := fmt.Sprintf("syncloud_uptime_up%s %d %d\nsyncloud_uptime_latency_seconds%s %f %d\n",
 		lbl, up, c.At.UnixMilli(), lbl, c.LatencyMs/1000, c.At.UnixMilli())
+	if m.cfg.Import != nil {
+		_ = m.cfg.Import(ctx, body)
+		return
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, m.cfg.VictoriaMetricsURL+"/api/v1/import/prometheus", bytes.NewBufferString(body))
 	if err != nil {
 		return

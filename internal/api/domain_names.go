@@ -35,12 +35,7 @@ func (s *Server) handleListDomainNames(w http.ResponseWriter, r *http.Request) {
 		s.dnsError(w, "list domain names", err)
 		return
 	}
-	shared := []string{}
-	if s.detector != nil {
-		if ip, err := s.detector.PublicIP(ctx); err == nil {
-			shared = []string{ip}
-		}
-	}
+	shared := nonNil(s.ingressAddresses(ctx, ""))
 	targets := func(project string) []string {
 		if s.ingress != nil && project != "" && len(s.ingress.Nodes(project)) > 0 {
 			return nonNil(s.ingress.Expected(ctx, project))

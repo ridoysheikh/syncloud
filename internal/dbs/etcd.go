@@ -59,17 +59,21 @@ const etcdVolumePrefix = "syncloud-etcd-"
 func etcdVolume(ord int) string { return etcdVolumePrefix + etcdName(ord) }
 
 // etcdTaskSpec runs one etcd member from the PostgreSQL image.
-func etcdTaskSpec(image string, mb store.EtcdMember, dns, search []string) *agentv1.TaskSpec {
+func etcdTaskSpec(image string, mb store.EtcdMember, beat time.Duration, dns, search []string) *agentv1.TaskSpec {
 	name := etcdName(mb.Ordinal)
 	state := "existing"
 	if mb.NewCluster {
 		state = "new"
 	}
+	var timings []string
+	if beat > 0 {
+		timings = []string{fmt.Sprintf("--heartbeat-interval=%d", beat.Milliseconds()), fmt.Sprintf("--election-timeout=%d", etcdElection*beat.Milliseconds())}
+	}
 	return &agentv1.TaskSpec{
 		TaskId: mb.ID, Name: "syncloud-etcd-" + name, Image: image, NetworkMode: workload.Network,
 		Restart: agentv1.RestartPolicy_RESTART_POLICY_UNLESS_STOPPED,
 		Mounts:  []*agentv1.Mount{{Type: agentv1.Mount_TYPE_VOLUME, Source: etcdVolume(mb.Ordinal), Target: "/data"}},
-		Command: []string{"etcd",
+		Command: append([]string{"etcd",
 			"--name=" + name, "--data-dir=/data/etcd",
 			fmt.Sprintf("--listen-client-urls=http://0.0.0.0:%d", etcdClientPort),
 			fmt.Sprintf("--advertise-client-urls=http://%s:%d", EtcdHost(mb.Ordinal), etcdClientPort),
@@ -78,7 +82,7 @@ func etcdTaskSpec(image string, mb store.EtcdMember, dns, search []string) *agen
 			"--initial-cluster=" + mb.Cluster, "--initial-cluster-state=" + state,
 			"--initial-cluster-token=syncloud-etcd",
 			"--auto-compaction-retention=1h", "--quota-backend-bytes=1073741824",
-		},
+		}, timings...),
 		Env:              map[string]string{"ETCD_SELF": EtcdHost(mb.Ordinal)},
 		NetworkAliases:   []string{EtcdHost(mb.Ordinal)},
 		MemoryLimitBytes: 256 << 20,
@@ -123,6 +127,7 @@ func (m *Manager) reconcileEtcd(ctx context.Context) {
 		return
 	}
 	now := m.now().UTC()
+	tuned := m.loadEtcdBeat(ctx)
 	// What etcd lists (it needs a quorum to answer): nil while it does not.
 	list, lerr := m.etcdList(ctx)
 	m.mu.Lock()
@@ -139,12 +144,15 @@ func (m *Manager) reconcileEtcd(ctx context.Context) {
 			return // one change at a time
 		}
 		m.etcdPromote(ctx, members, list)
+		if !hasLearner(list) {
+			m.retuneEtcd(ctx, members, now)
+		}
 	}
 
 	// Replace a member whose node is gone for good, if the rest keep quorum.
 	for _, mb := range members {
 		n, ok := m.nodes.Get(mb.NodeID)
-		gone := !ok || (n.Status == store.NodeNotReady && now.Sub(n.StatusAt) > etcdLostAfter)
+		gone := !ok || (n.Status == store.NodeNotReady && now.Sub(n.StatusAt) > etcdLostAfter && !m.nodes.Held(mb.NodeID))
 		if !gone || len(members) == 1 {
 			continue
 		}
@@ -170,8 +178,14 @@ func (m *Manager) reconcileEtcd(ctx context.Context) {
 		used = append(used, m.nodeName(x.NodeID))
 	}
 	placeNode := func() string {
-		ws := workload.Spec{Resources: workload.Resources{CPU: 0.05, Memory: 128}, Placement: workload.Placement{Strategy: "spread"}}.Avoiding(used)
-		nodeID, why := m.wl.PlaceSpec(ctx, ws)
+		ws := workload.Spec{Resources: workload.Resources{CPU: 0.05, Memory: 128}, Placement: workload.Placement{Strategy: "spread"}}
+		var nodeID, why string
+		// A region without a member first, then a zone without one.
+		for _, avoid := range etcdAvoid(m.nodes.List(), used) {
+			if nodeID, why = m.wl.PlaceSpec(ctx, ws.Avoiding(avoid)); nodeID != "" {
+				break
+			}
+		}
 		if nodeID == "" {
 			m.etcdNote("cannot place an etcd member: " + why)
 		}
@@ -262,6 +276,11 @@ func (m *Manager) reconcileEtcd(ctx context.Context) {
 			if (x.ID != mb.ID && x.State != store.TaskRunning) || now.Sub(x.UpdatedAt) < 15*time.Second {
 				others = false
 			}
+		}
+		// Once timings have been changed, only an etcd that answers is
+		// restarted member by member.
+		if tuned && list == nil {
+			break
 		}
 		if n, ok := m.nodes.Get(mb.NodeID); others && ok && n.Connected {
 			m.log.Info("updating an etcd member", "member", etcdName(mb.Ordinal))
@@ -503,7 +522,7 @@ func (m *Manager) etcdSpec(mb store.EtcdMember) *agentv1.TaskSpec {
 	if m.DNS != nil {
 		dns, search = m.DNS(mb.NodeID, "", "")
 	}
-	return etcdTaskSpec(m.pgImage(pgDefaultVersion), mb, dns, search)
+	return etcdTaskSpec(m.pgImage(pgDefaultVersion), mb, time.Duration(m.etcdBeat.Load()), dns, search)
 }
 
 func (m *Manager) etcdSend(ctx context.Context, mb *store.EtcdMember) {

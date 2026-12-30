@@ -16,10 +16,13 @@ import { ChoiceField, Segmented } from "@/ui/choice";
 import { NodeLink } from "@/entities/nodes";
 import { cn, stack } from "@/ui/cn";
 import { useLazyList } from "@/ui/paging";
+import { FloatingIpsPanel, ProviderBalancersPanel } from "@/modules/compute/LinkedPanels";
 import { confirmAction } from "@/ui/dialogs";
 import { Select } from "@/ui/select";
 
 interface PoolSpec {
+  regionLabel?: string;
+  zoneLabel?: string;
   region?: string;
   type?: string;
   image?: string;
@@ -63,6 +66,7 @@ const useProviders = () =>
 /** Compute › Node pools (§6.5): manual and provider-backed pools, cluster autoscaling. */
 export function NodePoolsPage() {
   const { data: pools = [], isLoading, error } = usePools();
+  const { data: providers = [] } = useProviders();
   const lazy = useLazyList(pools);
   return (
     <div className={cn("flex flex-col", stack)}>
@@ -83,6 +87,8 @@ export function NodePoolsPage() {
         <PoolPanel key={p.id || "default"} pool={p} />
       ))}
       {lazy.more}
+      <FloatingIpsPanel providers={providers} />
+      <ProviderBalancersPanel providers={providers} />
       <ProvidersPanel />
     </div>
   );
@@ -208,6 +214,21 @@ function PoolPanel({ pool: p }: { pool: Pool }) {
   );
 }
 
+/** Accounts that need more than one token. They only move floating IPs. */
+const accountFields: Record<string, { key: string; label: string; secret?: boolean; placeholder?: string }[]> = {
+  aws: [
+    { key: "accessKeyId", label: "Access key ID", placeholder: "AKIA…" },
+    { key: "secretKey", label: "Secret access key", secret: true },
+    { key: "region", label: "Region", placeholder: "eu-central-1" },
+  ],
+  contabo: [
+    { key: "clientId", label: "Client ID" },
+    { key: "clientSecret", label: "Client secret", secret: true },
+    { key: "username", label: "API user" },
+    { key: "password", label: "API password", secret: true },
+  ],
+};
+
 function ProvidersPanel() {
   const qc = useQueryClient();
   const { data: providers = [] } = useProviders();
@@ -215,12 +236,15 @@ function ProvidersPanel() {
   const [type, setType] = useState("hetzner");
   const [token, setToken] = useState("");
   const [url, setUrl] = useState("");
+  const [extra, setExtra] = useState<Record<string, string>>({});
+  const fields = accountFields[type];
   const add = useMutation({
-    mutationFn: () => api("POST", "/cloud-providers", { name, type, config: { token, url } }),
+    mutationFn: () => api("POST", "/cloud-providers", { name, type, config: fields ? extra : { token, url } }),
     onSuccess: () => {
       setName("");
       setToken("");
       setUrl("");
+      setExtra({});
       void qc.invalidateQueries({ queryKey: ["cloud-providers"] });
     },
   });
@@ -249,13 +273,36 @@ function ProvidersPanel() {
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="hcloud" className="h-7 w-36" />
           </Field>
           <Field label="Type">
-            <Select value={type} onChange={setType} size="sm" className="w-full w-36">
+            <Select
+              value={type}
+              onChange={(v) => {
+                setType(v);
+                setExtra({});
+              }}
+              size="sm"
+              className="w-full w-44"
+            >
               <option value="hetzner">Hetzner Cloud</option>
               <option value="digitalocean">DigitalOcean</option>
               <option value="webhook">Webhook</option>
+              <option value="aws">AWS (floating IPs)</option>
+              <option value="contabo">Contabo (floating IPs)</option>
             </Select>
           </Field>
-          {type === "webhook" ? (
+          {fields ? (
+            fields.map((f) => (
+              <Field key={f.key} label={f.label}>
+                <Input
+                  type={f.secret ? "password" : "text"}
+                  value={extra[f.key] ?? ""}
+                  onChange={(e) => setExtra({ ...extra, [f.key]: e.target.value })}
+                  placeholder={f.placeholder}
+                  className="h-7 w-56"
+                  autoComplete="off"
+                />
+              </Field>
+            ))
+          ) : type === "webhook" ? (
             <Field label="URL">
               <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://provision.example.com/hook" className="h-7 w-80" />
             </Field>
@@ -268,7 +315,10 @@ function ProvidersPanel() {
             <Plus className="size-3.5" /> Add
           </Button>
         </div>
-        <span className="text-faint">Tokens are sealed with the master key and never shown again. Servers carry the label syncloud-pool.</span>
+        {type === "contabo" && <span className="text-warn">Contabo support follows its published API and has not been tried with a real account yet.</span>}
+        <span className="text-faint">
+          Tokens are sealed with the master key and never shown again. Servers carry the label syncloud-pool. AWS and Contabo accounts only move floating IPs.
+        </span>
         {(add.error || del.error) && <Alert>{errText(add.error ?? del.error, "Failed")}</Alert>}
       </div>
     </Panel>
@@ -306,7 +356,7 @@ export function NodePoolPage() {
   const back = () => navigate({ to: "/compute/node-pools" as string });
   const save = useMutation({
     mutationFn: () => {
-      const body = { name, role, provider, min, max, spec: provider ? spec : { autoscale: false } };
+      const body = { name, role, provider, min, max, spec: provider ? spec : { autoscale: false, regionLabel: spec.regionLabel, zoneLabel: spec.zoneLabel } };
       return isNew ? api("POST", "/node-pools", body) : api("PUT", `/node-pools/${ref}`, body);
     },
     onSuccess: () => {
@@ -357,12 +407,27 @@ export function NodePoolPage() {
             <Field label="Servers" hint={provider ? "created through the provider" : "nodes join with a command"}>
               <Select value={provider} onChange={setProvider} className="w-full">
                 <option value="">manual (join by hand)</option>
-                {providers.map((p) => (
+                {providers
+                  .filter((p) => !accountFields[p.type])
+                  .map((p) => (
                   <option key={p.id} value={p.name}>
                     {p.name} ({p.type})
                   </option>
                 ))}
               </Select>
+            </Field>
+          </div>
+        </FormSection>
+        <FormSection
+          title="Place"
+          description="Where this pool's servers are, for spreading services and using the nearest copy. A label set on a node wins."
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field label="Region label">
+              <Input value={spec.regionLabel ?? ""} onChange={(e) => patch({ regionLabel: e.target.value })} placeholder="eu-central" />
+            </Field>
+            <Field label="Zone label">
+              <Input value={spec.zoneLabel ?? ""} onChange={(e) => patch({ zoneLabel: e.target.value })} placeholder="contabo-nbg" />
             </Field>
           </div>
         </FormSection>

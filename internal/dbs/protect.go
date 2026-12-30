@@ -253,7 +253,7 @@ func valkeyProtection(m *Manager, d store.Database, spec Spec, now time.Time, it
 	switch {
 	case r.stale(s):
 		it.Reason = "no snapshot in the current storage yet"
-	case r.At != nil && now.Sub(*r.At) <= 2*time.Duration(settings.EveryHours)*time.Hour+time.Hour:
+	case r.At != nil && now.Sub(*r.sure()) <= 2*time.Duration(settings.EveryHours)*time.Hour+time.Hour:
 		it.State = dr.StateProtected
 		return
 	default:

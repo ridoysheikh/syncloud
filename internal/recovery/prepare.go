@@ -434,5 +434,8 @@ func Sanitize(ctx context.Context, st *store.Store) error {
 	if err := st.AbandonCreatingPoolServers(ctx, "being created when the restored backup was made: check it at the provider", time.Now().UTC()); err != nil {
 		return fmt.Errorf("forget cloud servers being created: %w", err)
 	}
+	if err := st.ResetControllers(ctx, time.Now()); err != nil {
+		return fmt.Errorf("forget the old standby controllers: %w", err)
+	}
 	return nil
 }

@@ -192,6 +192,31 @@ function CnameCard({
             renewal after it needs nobody.
           </p>
         ))}
+      {route.newer && (
+        <Alert tone="info">
+          <div className="flex flex-col gap-1.5">
+            <span>
+              This CNAME points at the older challenge zone and keeps working.
+              The name under your delegated subdomain is:
+            </span>
+            <CopyBox value={route.newer} />
+            {c.managed && (
+              <div>
+                <Button
+                  disabled={make.isPending}
+                  onClick={async () =>
+                    (await confirmAction(
+                      `Point ${c.name} at ${route.newer} instead?`,
+                    )) && make.mutate(true)
+                  }
+                >
+                  Change to the new name
+                </Button>
+              </div>
+            )}
+          </div>
+        </Alert>
+      )}
       {conflict && (
         <Alert tone="warn">
           <div className="flex flex-col gap-1.5">
@@ -468,8 +493,8 @@ export function ChallengeTab({ d }: { d: Domain }) {
             </dd>
             <dt className="text-fg font-medium">Provider</dt>
             <dd>
-              The domain is connected to Cloudflare. Fully automatic, nothing
-              for you to do. Needs a token that can edit DNS.
+              The domain is connected to a DNS provider. Fully automatic,
+              nothing for you to do. Needs a credential that can edit DNS.
             </dd>
             <dt className="text-fg font-medium">Another domain</dt>
             <dd>

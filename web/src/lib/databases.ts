@@ -17,6 +17,14 @@ export interface DatabaseSpec {
   persistence: "aof" | "rdb" | "none";
   evictionPolicy: string;
   nodes?: string[];
+  /** Left out: the project's home region. */
+  homeRegion?: string;
+  /** Further regions for further replicas. */
+  regions?: string[];
+  /** Left out: on. */
+  failoverAcrossRegions?: boolean;
+  /** 0 or left out: wait for a lost server; else restore elsewhere after it. */
+  restoreAfterMinutes?: number;
   autoscaling: { cpuTarget: number; memoryHigh: number };
   /** Valkey only; left out: the recovery storage with the defaults. */
   backup?: ValkeyBackupSpec;
@@ -108,6 +116,10 @@ export interface DatabaseMember {
   kind: "data" | "sentinel";
   node: string;
   nodeId: string;
+  region?: string;
+  zone?: string;
+  /** The region the settings put this copy in, when a server there is free. */
+  moveTo?: string;
   state: string;
   ip: string;
   role: "primary" | "replica" | "sentinel" | "";
@@ -192,6 +204,8 @@ export interface Database {
   status: string;
   /** The primary and its replicas run on one node (a one-server cluster). */
   sameNode?: boolean;
+  /** Why a copy in another region could not take over. */
+  regionNote?: string;
   health: DatabaseHealth;
   deleting: boolean;
   host: string;

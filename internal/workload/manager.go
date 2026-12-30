@@ -50,14 +50,16 @@ type Manager struct {
 	// ServiceHeld reports whether a recovery holds a service, and why.
 	ServiceHeld func(ctx context.Context, serviceID string) (string, bool)
 	// Paused reports whether a move stops a service's tasks; may be nil.
-	Paused   func(serviceID string) bool
-	st       *store.Store
-	gw       *agentgw.Gateway
-	nodes    *nodes.Registry
-	netReady NetworkReady
-	bus      *events.Bus
-	log      *slog.Logger
-	now      func() time.Time
+	Paused func(serviceID string) bool
+	// ControllerNode is the leading controller's server ("": ctl-0).
+	ControllerNode string
+	st             *store.Store
+	gw             *agentgw.Gateway
+	nodes          *nodes.Registry
+	netReady       NetworkReady
+	bus            *events.Bus
+	log            *slog.Logger
+	now            func() time.Time
 	// OnChange runs after a reconcile that changed tasks or services (routes, certificates).
 	OnChange func()
 	// OnTaskChange runs whenever a task's state changes (service directory).
@@ -122,7 +124,7 @@ type Manager struct {
 
 	queue    chan string
 	mu       sync.Mutex
-	queued   map[string]bool
+	queued   map[string]time.Time   // service -> waiting to be reconciled since
 	specs    map[string]Spec        // "<service>:<revision>" -> spec (immutable)
 	failures map[string][]time.Time // service -> recent task failures
 	routes   routeCache
@@ -136,7 +138,7 @@ func NewManager(st *store.Store, gw *agentgw.Gateway, reg *nodes.Registry, netRe
 	}
 	return &Manager{
 		st: st, gw: gw, nodes: reg, netReady: netReady, bus: bus, log: log, now: time.Now,
-		queue: make(chan string, 1024), queued: map[string]bool{}, specs: map[string]Spec{}, failures: map[string][]time.Time{},
+		queue: make(chan string, 1024), queued: map[string]time.Time{}, specs: map[string]Spec{}, failures: map[string][]time.Time{},
 		imageKick: make(chan struct{}, 1),
 	}
 }
@@ -148,19 +150,36 @@ func (m *Manager) Hooks() agentgw.Hooks {
 // Enqueue schedules a reconcile of one service.
 func (m *Manager) Enqueue(serviceID string) {
 	m.mu.Lock()
-	if m.queued[serviceID] {
+	if _, ok := m.queued[serviceID]; ok {
 		m.mu.Unlock()
 		return
 	}
-	m.queued[serviceID] = true
+	m.queued[serviceID] = m.now()
 	m.mu.Unlock()
 	select {
 	case m.queue <- serviceID:
 	default: // full: the periodic resync catches up
-		m.mu.Lock()
-		delete(m.queued, serviceID)
-		m.mu.Unlock()
+		m.dequeue(serviceID)
 	}
+}
+
+// dequeue notes that a service no longer waits.
+func (m *Manager) dequeue(serviceID string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.queued, serviceID)
+}
+
+// Stalled is how long the service waiting longest has waited for a reconcile
+// (0 = none waits). It grows only when the reconcilers stop working.
+func (m *Manager) Stalled() time.Duration {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out time.Duration
+	for _, since := range m.queued {
+		out = max(out, m.now().Sub(since))
+	}
+	return out
 }
 
 // EnqueueAll schedules every service.
@@ -190,9 +209,7 @@ func (m *Manager) Run(ctx context.Context) {
 				case <-ctx.Done():
 					return
 				case id := <-m.queue:
-					m.mu.Lock()
-					delete(m.queued, id)
-					m.mu.Unlock()
+					m.dequeue(id)
 					m.serialize(id, func() { m.reconcile(ctx, id) })
 				}
 			}
@@ -293,7 +310,7 @@ func (m *Manager) reconcile(ctx context.Context, serviceID string) {
 		m.log.Error("load task definition", "service", serviceID, "err", err)
 		return
 	}
-	spec = spec.WithProjectNodes(m.projectNodes(ctx, sv.Project))
+	spec = m.withProject(ctx, spec, sv.Project)
 	tasks, err := m.st.ServiceTasks(ctx, sv.ID, 0)
 	if err != nil {
 		m.log.Error("load tasks", "service", serviceID, "err", err)
@@ -324,7 +341,7 @@ func (m *Manager) reconcile(ctx context.Context, serviceID string) {
 		}
 		node, ok := m.nodes.Get(t.NodeID)
 		switch {
-		case t.NodeID == "" || !ok || node.Status == store.NodeNotReady:
+		case t.NodeID == "" || !ok || (node.Status == store.NodeNotReady && !m.nodes.Held(t.NodeID)):
 			// The node is gone or unreachable: replace the task elsewhere.
 			if hasDep && t.Revision == dep.ToRev {
 				m.deploymentLog(ctx, dep.ID, m.taskEntry(t, "task-lost", "warn", "its node is gone or not ready; replacing the task on another node", now.UTC()))
@@ -508,6 +525,10 @@ func (m *Manager) reconcile(ctx context.Context, serviceID string) {
 			}
 			changed = true
 		}
+	}
+
+	if status == "" {
+		status = m.regionStatus(ctx, sv, spec, current)
 	}
 
 	if sv.Deleting && len(current)+len(old) == 0 {
@@ -702,7 +723,7 @@ func (m *Manager) place(ctx context.Context, spec Spec, serviceID string, rev in
 	if err != nil {
 		return "", err.Error()
 	}
-	return Place(cands, spec.Resources, spec.Placement.Strategy)
+	return PlaceIn(cands, spec.Resources, spec.Placement.Strategy, spec.Wanted())
 }
 
 // candidates is every node as Place sees it for a task of spec.
@@ -786,8 +807,17 @@ func (m *Manager) candidates(ctx context.Context, spec Spec, serviceID string, r
 			ran[t.NodeID] = true
 		}
 	}
+	list := m.nodes.List()
+	// The service's tasks per region and zone, to spread over them.
+	regionRuns, zoneRuns := map[string]int{}, map[[2]string]int{}
+	for _, n := range list {
+		if u := used[n.ID]; u != nil {
+			regionRuns[n.Region] += u.svc
+			zoneRuns[[2]string{n.Region, n.Zone}] += u.svc
+		}
+	}
 	var cands []Candidate
-	for _, n := range m.nodes.List() {
+	for _, n := range list {
 		cpu, mem := Allocatable(n.Info.CPUCores, n.Info.MemoryBytes)
 		c := Candidate{ID: n.ID, Name: n.Name, CPU: cpu, MemoryMiB: mem, Eligible: true}
 		u := used[n.ID]
@@ -795,6 +825,8 @@ func (m *Manager) candidates(ctx context.Context, spec Spec, serviceID string, r
 			u = &usage{}
 		}
 		c.ReservedCPU, c.ReservedMemory, c.ServiceRuns, c.TotalRuns = u.cpu, u.mem, u.svc, u.all
+		c.Region, c.Zone = n.Region, n.Zone
+		c.RegionRuns, c.ZoneRuns = regionRuns[n.Region], zoneRuns[[2]string{n.Region, n.Zone}]
 		if mt := n.Metrics; mt != nil && mt.MemoryTotalBytes > 0 {
 			c.UsedMemory = int(mt.MemoryUsedBytes>>20) + u.starting
 			c.CPULoad = mt.CPUPercent / 100 * float64(n.Info.CPUCores)
@@ -804,7 +836,7 @@ func (m *Manager) candidates(ctx context.Context, spec Spec, serviceID string, r
 		switch {
 		case n.Status != store.NodeReady || !n.Connected:
 			c.Eligible, c.Why = false, "not ready"
-		case !takesTasks(n.Name, n.Schedulable, n.Draining, spec.Placement, platform):
+		case !takesTasks(m.controllerNode(), n.Name, n.Schedulable, n.Draining, spec.Placement, platform):
 			c.Eligible, c.Why = false, "not schedulable"
 		case n.Info.DockerVersion == "":
 			c.Eligible, c.Why = false, "without Docker"
@@ -929,20 +961,28 @@ type DeployHooks interface {
 // takesTasks reports whether a node accepts a new task: schedulable nodes
 // do; the controller node also takes platform tasks, and tasks that name it
 // explicitly even when it runs no general workloads (unless draining).
-func takesTasks(name string, schedulable, draining bool, p Placement, platform bool) bool {
+func takesTasks(controller, name string, schedulable, draining bool, p Placement, platform bool) bool {
 	if schedulable {
 		return true
 	}
-	return name == mesh.ControllerNode && (platform || p.Names(name) && !draining)
+	return name == controller && (platform || p.Names(name) && !draining)
 }
 
-// projectNodes is the project's allowed nodes (none = any).
-func (m *Manager) projectNodes(ctx context.Context, project string) []string {
+func (m *Manager) controllerNode() string {
+	if m.ControllerNode != "" {
+		return m.ControllerNode
+	}
+	return mesh.ControllerNode
+}
+
+// withProject applies what a project says about placement: its allowed
+// nodes and its home region.
+func (m *Manager) withProject(ctx context.Context, spec Spec, project string) Spec {
 	p, err := m.st.ProjectByName(ctx, project)
 	if err != nil {
-		return nil
+		return spec
 	}
-	return p.Nodes
+	return spec.WithProjectNodes(p.Nodes).WithHomeRegion(p.HomeRegion)
 }
 
 // RestrictToEnvironment limits spec to the allowed nodes of the
@@ -956,7 +996,7 @@ func (m *Manager) RestrictToEnvironment(ctx context.Context, envID string, spec 
 	if err != nil {
 		return spec
 	}
-	return spec.WithProjectNodes(p.Nodes)
+	return spec.WithProjectNodes(p.Nodes).WithHomeRegion(p.HomeRegion)
 }
 
 // FreeMemory is the memory, in MiB, each node can still give: what is

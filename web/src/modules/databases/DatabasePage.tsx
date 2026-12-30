@@ -184,6 +184,7 @@ export function DatabasePage() {
         </Alert>
       )}
       {d.status && <Alert tone="warn">{d.status}</Alert>}
+      {d.regionNote && <Alert tone="info">{d.regionNote}</Alert>}
       {d.sameNode && (
         <Alert tone="info">
           The primary and its replicas share one node, because the cluster has
@@ -314,7 +315,7 @@ function Overview({ d, path }: { d: Database; path: string }) {
         />
       </div>
       <Connection d={d} path={path} />
-      <Members d={d} />
+      <Members d={d} path={path} />
     </>
   );
 }
@@ -397,7 +398,7 @@ function PgOverview({ d, path }: { d: Database; path: string }) {
         />
       </div>
       <Connection d={d} path={path} />
-      <Members d={d} />
+      <Members d={d} path={path} />
     </>
   );
 }
@@ -804,7 +805,14 @@ function PublicPortsField({
   );
 }
 
-function Members({ d }: { d: Database }) {
+function Members({ d, path }: { d: Database; path: string }) {
+  const qc = useQueryClient();
+  const move = useMutation({
+    mutationFn: (member: string) =>
+      api("POST", `${path}/members/${member}/replace`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["databases"] }),
+  });
+  const placed = d.members.some((m) => m.region);
   const roleTone = {
     primary: "ok",
     replica: "info",
@@ -829,6 +837,37 @@ function Members({ d }: { d: Database }) {
       header: "Node",
       cell: (m) => <NodeLink name={m.node} />,
     },
+    ...(placed
+      ? ([
+          {
+            header: "Region",
+            cell: (m) => (
+              <span className="flex items-center gap-2">
+                <span className="text-muted">
+                  {[m.region, m.zone].filter(Boolean).join(" · ") || "—"}
+                </span>
+                {m.moveTo && (
+                  <Button
+                    disabled={move.isPending}
+                    onClick={async () =>
+                      (await confirmDialog({
+                        title: `Move ${m.name} to ${m.moveTo}?`,
+                        message:
+                          m.kind === "data"
+                            ? "Its data is deleted here and copied again from the primary. Until it has caught up there is one copy fewer, and strict synchronous writes wait if it was the only synchronous one."
+                            : "The sentinel stops and starts in the other region.",
+                        tone: "danger",
+                      })) && move.mutate(m.name)
+                    }
+                  >
+                    Move to {m.moveTo}
+                  </Button>
+                )}
+              </span>
+            ),
+          },
+        ] as Column<DatabaseMember>[])
+      : []),
     {
       header: "State",
       cell: (m) => <TaskState state={m.state} compact />,
@@ -890,6 +929,7 @@ function Members({ d }: { d: Database }) {
         )}
         rowKey={(m) => m.id}
       />
+      {move.error && <Alert>{errText(move.error)}</Alert>}
       {d.members.some((m) => m.error) && (
         <div className="border-line border-t py-1.5 pl-1 text-xs">
           {d.members
@@ -1065,6 +1105,8 @@ function Autoscaling({ d, path }: { d: Database; path: string }) {
           persistence: d.spec.persistence,
           eviction: d.spec.evictionPolicy,
           nodes: d.spec.nodes ?? [],
+          // Regions left out of an update stay; the home region does not.
+          homeRegion: d.spec.homeRegion,
         }),
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["databases"] }),
@@ -1160,6 +1202,10 @@ function Settings({ d, path }: { d: Database; path: string }) {
       eviction: d.spec.evictionPolicy,
       nodes: d.spec.nodes ?? [],
       memoryMode: memoryModeOf(d.spec),
+      homeRegion: d.spec.homeRegion ?? "",
+      regions: d.spec.regions ?? [],
+      failoverAcrossRegions: d.spec.failoverAcrossRegions ?? true,
+      restoreAfterMinutes: d.spec.restoreAfterMinutes ?? 0,
     }),
     [d.spec],
   );

@@ -175,6 +175,12 @@ func (a *app) alertRulesCmd() *cobra.Command {
 						cond = fmt.Sprintf("log %q level=%v %v %v", r["text"], orDash(fmt.Sprint(r["level"])), r["op"], r["threshold"])
 					case "node_overload":
 						cond = fmt.Sprintf("node %v > %v%%", r["metric"], r["threshold"])
+					case "standby":
+						cond = "a standby controller is behind or missing"
+					case "availability":
+						cond = "a new weak point would cause an outage"
+					case "lb_failover":
+						cond = "a followed name or floating IP cannot fail over"
 					case "controller_disk":
 						cond = fmt.Sprintf("controller disk > %v%%", r["threshold"])
 					case "backup":

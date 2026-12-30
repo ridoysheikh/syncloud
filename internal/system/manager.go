@@ -3,6 +3,7 @@ package system
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -43,16 +44,28 @@ type Manager struct {
 	log   *slog.Logger
 	specs []*agentv1.TaskSpec
 	cfg   Config
+	local string // Config.Node
+
+	// Deliver sends a message to a node (tests; nil = the gateway).
+	Deliver func(nodeID string, msg *agentv1.ConnectResponse) error
 
 	mu     sync.Mutex
 	nodeID string // ctl-0 when connected
 	tasks  map[string]*TaskView
+	peers  map[string]*peerState // other control servers, by node name
+}
+
+// peerState is what another control server's agent reported.
+type peerState struct {
+	id        string
+	connected bool
+	tasks     map[string]*agentv1.TaskStatus
 }
 
 func NewManager(gw *agentgw.Gateway, bus *events.Bus, log *slog.Logger, cfg Config) *Manager {
-	m := &Manager{gw: gw, bus: bus, log: log, specs: Specs(cfg), cfg: cfg, tasks: map[string]*TaskView{}}
+	m := &Manager{gw: gw, bus: bus, log: log, specs: Specs(cfg), cfg: cfg, local: cfg.Node, tasks: map[string]*TaskView{}, peers: map[string]*peerState{}}
 	for _, c := range Components {
-		m.tasks[c.TaskID] = &TaskView{TaskID: c.TaskID, Name: c.Name, Description: c.Description, Node: LocalNode, State: "pending"}
+		m.tasks[c.TaskID] = &TaskView{TaskID: c.TaskID, Name: c.Name, Description: c.Description, Node: m.node(), State: "pending"}
 	}
 	for _, s := range m.specs {
 		m.tasks[s.TaskId].Image = s.Image
@@ -60,14 +73,28 @@ func NewManager(gw *agentgw.Gateway, bus *events.Bus, log *slog.Logger, cfg Conf
 	return m
 }
 
+// node is where the system tasks run: the leading controller's server. It is
+// set once, before any agent connects.
+func (m *Manager) node() string {
+	if m.local != "" {
+		return m.local
+	}
+	return LocalNode
+}
+
 // Hooks returns the gateway hooks the manager needs.
 func (m *Manager) Hooks() agentgw.Hooks {
-	return agentgw.Hooks{OnConnect: m.onConnect, OnTaskStatus: m.onTaskStatus}
+	return agentgw.Hooks{OnConnect: m.onConnect, OnTaskStatus: m.onTaskStatus, OnDisconnect: m.onDisconnect}
 }
 
 func (m *Manager) onConnect(c agentgw.Conn) {
 	node, snapshot := c.Node, c.Hello.GetTasks()
-	if node.Name != LocalNode {
+	if node.Name != m.node() {
+		for _, id := range m.strays(node.Name, snapshot) {
+			m.log.Info("removing a system task this server no longer runs", "node", node.Name, "task", id)
+			m.stop(node.ID, id)
+		}
+		m.connectPeer(node, snapshot)
 		return
 	}
 	m.mu.Lock()
@@ -84,16 +111,105 @@ func (m *Manager) onConnect(c agentgw.Conn) {
 		} else if strings.HasPrefix(s.TaskId, TaskIDPrefix) {
 			// A component dropped from this release: remove it.
 			m.log.Info("removing obsolete system task", "task", s.TaskId)
-			m.send(node.ID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_StopTask{StopTask: &agentv1.StopTask{
-				TaskId: s.TaskId, TimeoutSeconds: 15, Remove: true,
-			}}})
+			m.stop(node.ID, s.TaskId)
 		}
 	}
 	m.applyAll(node.ID)
 }
 
+// connectPeer sends another control server the tasks it runs beside the
+// leader.
+func (m *Manager) connectPeer(node store.Node, snapshot []*agentv1.TaskStatus) {
+	m.mu.Lock()
+	if !slices.Contains(m.cfg.Peers, node.Name) {
+		m.mu.Unlock()
+		return
+	}
+	p := m.peers[node.Name]
+	if p == nil {
+		p = &peerState{}
+		m.peers[node.Name] = p
+	}
+	p.id, p.connected, p.tasks = node.ID, true, map[string]*agentv1.TaskStatus{}
+	for _, s := range snapshot {
+		p.tasks[s.TaskId] = s
+	}
+	specs := PeerSpecs(m.cfg)
+	m.mu.Unlock()
+	m.apply(node.ID, specs)
+}
+
+func (m *Manager) onDisconnect(node store.Node) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if p := m.peers[node.Name]; p != nil {
+		p.connected = false
+	}
+}
+
+// Replica is a system task's copy on one control server.
+type Replica struct {
+	Node        string
+	Connected   bool
+	State       string
+	ContainerID string
+}
+
+// Replicas lists a task on every control server that should run it, the
+// leader first.
+func (m *Manager) Replicas(id string) []Replica {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Replica
+	if t := m.tasks[id]; t != nil {
+		out = append(out, Replica{Node: m.node(), Connected: m.nodeID != "", State: t.State, ContainerID: t.ContainerID})
+	}
+	if !slices.ContainsFunc(PeerSpecs(m.cfg), func(s *agentv1.TaskSpec) bool { return s.TaskId == id }) {
+		return out
+	}
+	for _, name := range m.cfg.Peers {
+		r := Replica{Node: name, State: "pending"}
+		if p := m.peers[name]; p != nil {
+			r.Connected = p.connected
+			if s := p.tasks[id]; s != nil {
+				r.State, r.ContainerID = stateName(s.State), s.ContainerId
+			}
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// strays are the control plane's containers on a server that does not run
+// them: they were left there before a takeover or a change of storage.
+func (m *Manager) strays(node string, tasks []*agentv1.TaskStatus) []string {
+	if node == m.node() {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	wanted := map[string]bool{}
+	if slices.Contains(m.cfg.Peers, node) {
+		for _, s := range PeerSpecs(m.cfg) {
+			wanted[s.TaskId] = true
+		}
+	}
+	var out []string
+	for _, t := range tasks {
+		if _, ok := m.tasks[t.GetTaskId()]; ok && !wanted[t.GetTaskId()] {
+			out = append(out, t.GetTaskId())
+		}
+	}
+	return out
+}
+
 func (m *Manager) onTaskStatus(node store.Node, s *agentv1.TaskStatus) {
-	if node.Name != LocalNode {
+	if node.Name != m.node() {
+		m.mu.Lock()
+		if p := m.peers[node.Name]; p != nil {
+			p.tasks[s.TaskId] = s
+		}
+		m.mu.Unlock()
 		return
 	}
 	m.mu.Lock()
@@ -149,15 +265,50 @@ func (m *Manager) SetConfig(cfg Config) {
 			}
 		}
 	}
+	var peerOff []string
+	after := PeerSpecs(cfg)
+	for _, s := range PeerSpecs(m.cfg) {
+		if !slices.ContainsFunc(after, func(a *agentv1.TaskSpec) bool { return a.TaskId == s.TaskId }) {
+			peerOff = append(peerOff, s.TaskId)
+		}
+	}
 	m.cfg = cfg
 	m.specs = specs
 	id := m.nodeID
+	peers := m.connectedPeers()
 	m.mu.Unlock()
 	if id != "" {
 		for _, t := range off {
-			m.send(id, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_StopTask{StopTask: &agentv1.StopTask{TaskId: t, TimeoutSeconds: 15, Remove: true}}})
+			m.stop(id, t)
 		}
 		m.applyAll(id)
+	}
+	for _, p := range peers {
+		for _, t := range peerOff {
+			m.stop(p, t)
+		}
+		m.apply(p, after)
+	}
+}
+
+// connectedPeers are the other control servers' node IDs; m.mu is held.
+func (m *Manager) connectedPeers() []string {
+	var out []string
+	for _, p := range m.peers {
+		if p.connected {
+			out = append(out, p.id)
+		}
+	}
+	return out
+}
+
+// applyPeers re-sends the other control servers their tasks.
+func (m *Manager) applyPeers() {
+	m.mu.Lock()
+	specs, peers := PeerSpecs(m.cfg), m.connectedPeers()
+	m.mu.Unlock()
+	for _, p := range peers {
+		m.apply(p, specs)
 	}
 }
 
@@ -167,14 +318,24 @@ func (m *Manager) currentSpecs() []*agentv1.TaskSpec {
 	return m.specs
 }
 
-func (m *Manager) applyAll(nodeID string) {
-	for _, s := range m.currentSpecs() {
+func (m *Manager) applyAll(nodeID string) { m.apply(nodeID, m.currentSpecs()) }
+
+func (m *Manager) stop(nodeID, taskID string) {
+	m.send(nodeID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_StopTask{StopTask: &agentv1.StopTask{TaskId: taskID, TimeoutSeconds: 15, Remove: true}}})
+}
+
+func (m *Manager) apply(nodeID string, specs []*agentv1.TaskSpec) {
+	for _, s := range specs {
 		m.send(nodeID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_RunTask{RunTask: &agentv1.RunTask{Spec: s}}})
 	}
 }
 
 func (m *Manager) send(nodeID string, msg *agentv1.ConnectResponse) {
-	if err := m.gw.Send(nodeID, msg); err != nil {
+	deliver := m.Deliver
+	if deliver == nil {
+		deliver = m.gw.Send
+	}
+	if err := deliver(nodeID, msg); err != nil {
 		m.log.Warn("send to node", "node", nodeID, "err", err)
 	}
 }
@@ -194,6 +355,7 @@ func (m *Manager) Run(ctx context.Context) {
 			if id != "" {
 				m.applyAll(id)
 			}
+			m.applyPeers()
 		}
 	}
 }
@@ -244,6 +406,7 @@ func (m *Manager) SetRegistryReadOnly(ro bool) {
 	if id != "" {
 		m.applyAll(id)
 	}
+	m.applyPeers()
 }
 
 // NodeID is the controller node's ID ("" until it connects).

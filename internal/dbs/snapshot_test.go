@@ -2,6 +2,7 @@ package dbs
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 	"time"
 
@@ -45,11 +46,10 @@ func TestSnapshotCodec(t *testing.T) {
 }
 
 func TestSnapshotNamesAndRetention(t *testing.T) {
-	names := []string{"snap-20261129T000000Z.svk", "snap-20261128T180000Z.svk", "snap-20261129T060000Z.svk", "other.txt"}
-	keep, drop := snapshotsToKeep(names, 2)
-	if len(keep) != 2 || keep[0] != "snap-20261129T060000Z.svk" || keep[1] != "snap-20261129T000000Z.svk" ||
-		len(drop) != 1 || drop[0] != "snap-20261128T180000Z.svk" {
-		t.Errorf("keep %v drop %v", keep, drop)
+	names := []string{"snap-20261129T000000Z.svk", "snap-20261128T180000Z.svk", "snap-20261129T060000Z.svk", "snap-20261128T120000Z.svk", "other.txt"}
+	// The newest, then one older one; the rest and nothing else go.
+	if drop := pruneSnapshots(names, 1, 6*time.Hour); !slices.Equal(drop, []string{"snap-20261128T180000Z.svk", "snap-20261128T120000Z.svk"}) {
+		t.Errorf("drop %v", drop)
 	}
 }
 
@@ -68,13 +68,13 @@ func TestSnapshotDue(t *testing.T) {
 		"taken 1 h ago":         {aof, snapRecord{At: ago(time.Hour), Store: &here}, false},
 		"taken 7 h ago":         {aof, snapRecord{At: ago(7 * time.Hour), Store: &here}, true},
 		"the storage changed":   {aof, snapRecord{At: ago(time.Hour), Store: &elsewhere}, true},
-		"failed 10 min ago":     {aof, snapRecord{TriedAt: ago(10 * time.Minute), Error: "boom"}, false},
-		"failed 2 h ago":        {aof, snapRecord{TriedAt: ago(2 * time.Hour), Error: "boom"}, true},
+		"failed 10 min ago":     {aof, snapRecord{TriedAt: ago(10 * time.Minute), Error: "boom", Failures: 3}, false},
+		"failed 2 h ago":        {aof, snapRecord{TriedAt: ago(2 * time.Hour), Error: "boom", Failures: 3}, true},
 		"memory only (a cache)": {Spec{Persistence: "none"}, snapRecord{}, false},
 		"being restored":        {aof, snapRecord{Restore: &SnapshotRestoreState{}}, false},
 		"restored":              {aof, snapRecord{Restore: &SnapshotRestoreState{Done: true}}, true},
 	} {
-		if got := snapshotDue(c.spec, c.r, here, now); got != c.due {
+		if got := snapshotDue(c.spec, c.r, here, now, ""); got != c.due {
 			t.Errorf("%s: %v", name, got)
 		}
 	}

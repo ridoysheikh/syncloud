@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -33,7 +34,7 @@ func (a moveDatabases) Position(ctx context.Context, id string) (string, error) 
 }
 
 func (a moveDatabases) node(ctx context.Context) (string, error) {
-	n, err := a.st.NodeByName(ctx, LocalNodeName)
+	n, err := a.st.NodeByName(ctx, leaderNode)
 	if err != nil {
 		return "", fmt.Errorf("find this server's node: %w", err)
 	}
@@ -41,8 +42,9 @@ func (a moveDatabases) node(ctx context.Context) (string, error) {
 }
 
 func (a moveDatabases) MoveList(ctx context.Context) ([]move.Database, error) {
+	// Before this server has joined, no database can be on it (node is "").
 	node, err := a.node(ctx)
-	if err != nil {
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return nil, err
 	}
 	list, err := a.m.MoveList(ctx, node)
@@ -266,12 +268,21 @@ func (c moveCluster) Facts(ctx context.Context) (move.Facts, error) {
 		f.Standby = reason
 	}
 	f.Recovering = c.recovering()
+	controllers, err := c.st.ListControllers(ctx)
+	if err != nil {
+		return f, err
+	}
+	for _, n := range c.nodes() {
+		if n.Name != leaderNode && slices.ContainsFunc(controllers, func(x store.Controller) bool { return x.NodeID == n.ID }) {
+			f.Controllers = append(f.Controllers, n.Name)
+		}
+	}
 	volumes := c.volumes()
 	for _, n := range c.nodes() {
 		switch {
 		case !n.Connected || n.Status != store.NodeReady:
 			f.Offline = append(f.Offline, n.Name)
-		case n.Name != LocalNodeName:
+		case n.Name != leaderNode:
 			// An agent that can follow the controller also lists its volumes.
 			if _, ok := volumes[n.ID]; !ok {
 				f.Outdated = append(f.Outdated, n.Name)

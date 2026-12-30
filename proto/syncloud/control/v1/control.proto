@@ -1,0 +1,69 @@
+// The connection between controllers: the leader keeps each standby's copy of
+// its state up to date. It runs on the agent gateway, with the node's client
+// certificate, and only for nodes the leader lists as standbys.
+syntax = "proto3";
+
+package syncloud.control.v1;
+
+option go_package = "github.com/ridoysheikh/syncloud/internal/gen/syncloud/control/v1;controlv1";
+
+service ControlService {
+  rpc Follow(stream FollowRequest) returns (stream FollowResponse);
+}
+
+// Position is a place in the leader's write-ahead log (internal/replica).
+message Position {
+  uint64 generation = 1;
+  int64 offset = 2;
+}
+
+message FollowRequest {
+  message Hello {
+    // The state files the standby already has: name to SHA-256.
+    map<string, bytes> files = 1;
+    // The release the standby runs.
+    string version = 2;
+  }
+  message Ack {
+    Position position = 1;
+  }
+  oneof kind {
+    Hello hello = 1; // the first message
+    Ack ack = 2;
+  }
+}
+
+message FollowResponse {
+  // A part of a full copy of the database.
+  message Copy {
+    bytes data = 1;
+  }
+  // The full copy is complete and stands at position.
+  message Copied {
+    Position position = 1;
+  }
+  // What follows from. Large data comes in parts: more says another follows.
+  message Chunk {
+    Position from = 1;
+    bytes data = 2;
+    bool checkpoint = 3;
+    bytes sum = 4;
+    bool more = 5;
+  }
+  // A key, certificate or settings file.
+  message File {
+    string name = 1;
+    bytes data = 2;
+  }
+  // Run this release: the leader has it, or is about to.
+  message Upgrade {
+    string version = 1;
+  }
+  oneof kind {
+    Upgrade upgrade = 5;
+    Copy copy = 1;
+    Copied copied = 2;
+    Chunk chunk = 3;
+    File file = 4;
+  }
+}

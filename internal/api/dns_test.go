@@ -1,10 +1,13 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/ridoysheikh/syncloud/internal/dns"
 )
 
 func TestDomainsAndScopedRecordKeys(t *testing.T) {
@@ -258,5 +261,44 @@ func TestChallengeServerSetupAndUse(t *testing.T) {
 	// Switching it off.
 	if resp, srv := e.do(t, "PUT", "/api/v1/domains/challenge-server", map[string]any{"enabled": false}, nil); resp.StatusCode != 200 || srv["enabled"] != false {
 		t.Fatalf("%d %v", resp.StatusCode, srv)
+	}
+}
+
+// "Keep it following the load balancers" (Phase 30c).
+func TestFollowedNames(t *testing.T) {
+	var ds *dns.Service
+	e := newEnv(t, func(o *Options) { ds = o.DNS })
+	e.setupRoot(t)
+	_, p := e.do(t, "POST", "/api/v1/dns/providers", map[string]string{"name": "cf", "token": "secret-token"}, nil)
+	e.do(t, "POST", "/api/v1/domains", map[string]any{"name": "example.com", "provider": p["id"]}, nil)
+	ds.Balancers = func(context.Context, string) []string { return []string{"203.0.113.1", "203.0.113.2"} }
+	point := "/api/v1/domains/example.com/records/point"
+
+	if resp, body := e.do(t, "POST", point, map[string]any{"name": "shop", "follow": true, "targets": []string{"203.0.113.9"}}, nil); resp.StatusCode != 400 {
+		t.Fatalf("a followed name holds the load balancer's own addresses: %d %v", resp.StatusCode, body)
+	}
+	if resp, body := e.do(t, "POST", point, map[string]any{"name": "shop", "follow": true}, nil); resp.StatusCode != 200 {
+		t.Fatalf("follow: %d %v", resp.StatusCode, body)
+	}
+	resp, list := e.do(t, "GET", "/api/v1/domains/example.com/follows", nil, nil)
+	items, _ := list["items"].([]any)
+	if resp.StatusCode != 200 || len(items) != 1 {
+		t.Fatalf("follows: %d %v", resp.StatusCode, list)
+	}
+	got := items[0].(map[string]any)
+	if got["name"] != "shop.example.com" || len(got["addresses"].([]any)) != 2 {
+		t.Fatalf("follow: %v", got)
+	}
+	// Pointing it at chosen addresses stops the following, or it would be undone.
+	e.do(t, "POST", point, map[string]any{"name": "shop", "targets": []string{"203.0.113.9"}}, nil)
+	if _, list := e.do(t, "GET", "/api/v1/domains/example.com/follows", nil, nil); len(list["items"].([]any)) != 0 {
+		t.Fatalf("still following: %v", list)
+	}
+	e.do(t, "POST", point, map[string]any{"name": "shop", "follow": true}, nil)
+	if resp, _ := e.do(t, "DELETE", "/api/v1/domains/example.com/follows/shop.example.com", nil, nil); resp.StatusCode != 204 {
+		t.Fatalf("unfollow: %d", resp.StatusCode)
+	}
+	if resp, _ := e.do(t, "DELETE", "/api/v1/domains/example.com/follows/shop.example.com", nil, nil); resp.StatusCode != 404 {
+		t.Fatalf("unfollow twice: %d", resp.StatusCode)
 	}
 }

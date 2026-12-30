@@ -20,6 +20,50 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 	})
 }
 
+// confirmed holds back the answer to a change until a standby controller has
+// it (Phase 30d): what was reported as done must not vanish with this server.
+func (s *Server) confirmed(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.confirm == nil || r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
+			next.ServeHTTP(w, r)
+			return
+		}
+		cw := &confirmWriter{ResponseWriter: w, confirm: func() { s.confirm(r.Context()) }}
+		next.ServeHTTP(cw, r)
+		cw.answer(http.StatusOK) // a handler that wrote nothing
+	})
+}
+
+// confirmWriter confirms once, before the first byte of a successful answer.
+type confirmWriter struct {
+	http.ResponseWriter
+	confirm  func()
+	answered bool
+}
+
+func (w *confirmWriter) answer(status int) {
+	if w.answered || status < 200 {
+		return
+	}
+	w.answered = true
+	if status < 400 {
+		w.confirm()
+	}
+}
+
+func (w *confirmWriter) WriteHeader(code int) {
+	w.answer(code)
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *confirmWriter) Write(b []byte) (int, error) {
+	w.answer(http.StatusOK)
+	return w.ResponseWriter.Write(b)
+}
+
+// Unwrap lets http.ResponseController reach the real writer.
+func (w *confirmWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 type statusRecorder struct {
 	http.ResponseWriter
 	status int

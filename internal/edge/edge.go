@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ridoysheikh/syncloud/internal/agent/edgecache"
+	"github.com/ridoysheikh/syncloud/internal/agent/spechash"
 	"github.com/ridoysheikh/syncloud/internal/agentgw"
 	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
 	"github.com/ridoysheikh/syncloud/internal/mesh"
@@ -24,7 +26,7 @@ import (
 )
 
 // TaskID is the edge Traefik's task ID on every edge node.
-const TaskID = "sys-edge-traefik"
+const TaskID = edgecache.TaskID
 
 // AdminPort is Traefik's ping and metrics port on the node's mesh address.
 const AdminPort = "8082"
@@ -81,11 +83,26 @@ type Manager struct {
 	health map[string]*Health
 	state  map[string]string // node ID -> container state
 	ports  map[string]bool   // nodes running the port proxy
+	cached map[string]bool   // node names whose agent serves edgecache.Addr
+
+	// A changed command restarts an edge's Traefik, so the serving edges are
+	// changed one at a time (rollout.go).
+	sent     map[string]hashes // what each node was last told to run
+	running  map[string]hashes // what each node says is running
+	answered map[string]bool   // whether each node's Traefik answered last
+	rolling  string            // the node being changed
+
+	send   func(nodeID string, msg *agentv1.ConnectResponse) error
+	meshIP func(ctx context.Context, nodeID string) string
 }
 
 func New(st *store.Store, gw *agentgw.Gateway, ms *metrics.Store, names metrics.ServiceNames, cfg Config, log *slog.Logger) *Manager {
-	return &Manager{st: st, gw: gw, metrics: ms, names: names, cfg: cfg, log: log, http: &http.Client{Timeout: 3 * time.Second},
-		health: map[string]*Health{}, state: map[string]string{}, ports: map[string]bool{}}
+	m := &Manager{st: st, gw: gw, metrics: ms, names: names, cfg: cfg, log: log, http: &http.Client{Timeout: 3 * time.Second},
+		health: map[string]*Health{}, state: map[string]string{}, ports: map[string]bool{}, cached: map[string]bool{},
+		sent: map[string]hashes{}, running: map[string]hashes{}, answered: map[string]bool{}}
+	m.meshIP = m.nodeMeshIP
+	m.send = func(nodeID string, msg *agentv1.ConnectResponse) error { return m.gw.Send(nodeID, msg) }
+	return m
 }
 
 func (m *Manager) isEdge(nodeID string) bool {
@@ -97,12 +114,23 @@ func (m *Manager) isEdge(nodeID string) bool {
 	return false
 }
 
-func (m *Manager) meshIP(ctx context.Context, nodeID string) string {
+func (m *Manager) nodeMeshIP(ctx context.Context, nodeID string) string {
 	nn, err := m.st.NodeNetwork(ctx, nodeID)
 	if err != nil {
 		return ""
 	}
 	return mesh.MeshAddr(nn.MeshIndex).String()
+}
+
+// configURL is where a node's Traefik reads its configuration: the agent's
+// copy when it keeps one, else the controller.
+func (m *Manager) configURL(nodeName string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.cached[nodeName] {
+		return "http://" + edgecache.Addr + "/internal/traefik/config"
+	}
+	return m.cfg.ControllerURL() + "/internal/traefik/config"
 }
 
 // Spec is the edge Traefik for one node.
@@ -123,7 +151,7 @@ func (m *Manager) Spec(nodeName, meshIP string) *agentv1.TaskSpec {
 			"--metrics.prometheus.addRoutersLabels=true",
 			"--metrics.prometheus.addServicesLabels=true",
 			"--metrics.prometheus.buckets=0.002,0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10",
-			"--providers.http.endpoint=" + m.cfg.ControllerURL() + "/internal/traefik/config?edge=" + nodeName,
+			"--providers.http.endpoint=" + m.configURL(nodeName) + "?edge=" + nodeName,
 			"--providers.http.pollInterval=2s",
 			fmt.Sprintf("--providers.http.headers.%s=%s", m.cfg.TokenHeader, m.cfg.TraefikToken),
 			"--accesslog=true",
@@ -145,7 +173,7 @@ func (m *Manager) PortsSpec(nodeName string) *agentv1.TaskSpec {
 	}
 	return &agentv1.TaskSpec{
 		TaskId: traefik.EdgePortsTaskID, Name: "syncloud-edge-ports", Image: m.cfg.Image,
-		Command: traefik.PortsCommand(eps, m.cfg.ControllerURL()+"/internal/traefik/config?ports=1&edge="+nodeName,
+		Command: traefik.PortsCommand(eps, m.configURL(nodeName)+"?ports=1&edge="+nodeName,
 			m.cfg.TokenHeader, m.cfg.TraefikToken, m.settings()),
 		NetworkMode: "host",
 		System:      true,
@@ -183,6 +211,7 @@ func (m *Manager) Refresh(ctx context.Context) {
 func (m *Manager) Hooks() agentgw.Hooks {
 	return agentgw.Hooks{
 		OnConnect: func(c agentgw.Conn) {
+			m.hello(c)
 			has := false
 			for _, t := range c.Hello.GetTasks() {
 				has = has || t.GetTaskId() == TaskID
@@ -200,6 +229,7 @@ func (m *Manager) Hooks() agentgw.Hooks {
 			}
 		},
 		OnTaskStatus: func(node store.Node, s *agentv1.TaskStatus) {
+			m.noteRunning(node.ID, s)
 			if s.GetTaskId() != TaskID {
 				return
 			}
@@ -219,29 +249,41 @@ func (m *Manager) apply(ctx context.Context, nodeID, name string) {
 	if ip == "" {
 		return // not on the private network yet
 	}
-	m.run(nodeID, m.Spec(name, ip))
-	if s := m.PortsSpec(name); s != nil {
-		m.mu.Lock()
-		m.ports[nodeID] = true
-		m.mu.Unlock()
-		m.run(nodeID, s)
+	main, ports := m.Spec(name, ip), m.PortsSpec(name)
+	h := hashes{main: spechash.Of(main)}
+	if ports != nil {
+		h.ports = spechash.Of(ports)
+	}
+	if !m.mayChange(nodeID, h) {
+		return
+	}
+	if err := m.run(nodeID, main); err != nil {
+		m.abandon(nodeID) // not connected: it holds nothing up
 		return
 	}
 	m.mu.Lock()
+	m.sent[nodeID] = h
 	had := m.ports[nodeID]
-	delete(m.ports, nodeID)
+	if ports != nil {
+		m.ports[nodeID] = true
+	} else {
+		delete(m.ports, nodeID)
+	}
 	m.mu.Unlock()
-	if had {
+	switch {
+	case ports != nil:
+		_ = m.run(nodeID, ports)
+	case had:
 		m.remove(nodeID, traefik.EdgePortsTaskID)
 	}
 }
 
-func (m *Manager) run(nodeID string, s *agentv1.TaskSpec) {
-	_ = m.gw.Send(nodeID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_RunTask{RunTask: &agentv1.RunTask{Spec: s}}})
+func (m *Manager) run(nodeID string, s *agentv1.TaskSpec) error {
+	return m.send(nodeID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_RunTask{RunTask: &agentv1.RunTask{Spec: s}}})
 }
 
 func (m *Manager) remove(nodeID, taskID string) {
-	_ = m.gw.Send(nodeID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_StopTask{StopTask: &agentv1.StopTask{TaskId: taskID, TimeoutSeconds: 10, Remove: true}}})
+	_ = m.send(nodeID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_StopTask{StopTask: &agentv1.StopTask{TaskId: taskID, TimeoutSeconds: 10, Remove: true}}})
 }
 
 func (m *Manager) stop(nodeID string) {
@@ -251,6 +293,12 @@ func (m *Manager) stop(nodeID string) {
 	delete(m.ports, nodeID)
 	delete(m.health, nodeID)
 	delete(m.state, nodeID)
+	delete(m.sent, nodeID)
+	delete(m.running, nodeID)
+	delete(m.answered, nodeID)
+	if m.rolling == nodeID {
+		m.rolling = ""
+	}
 	m.mu.Unlock()
 }
 
@@ -298,6 +346,7 @@ func (m *Manager) Run(ctx context.Context) {
 			} else if m.metrics != nil {
 				_ = m.metrics.ScrapeTraefikOnce(ctx, "http://"+net.JoinHostPort(ip, AdminPort)+"/metrics", v.Name, m.names)
 			}
+			m.settle(v.ID, h.State == "healthy")
 			m.mu.Lock()
 			m.health[v.ID] = h
 			m.mu.Unlock()

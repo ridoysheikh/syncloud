@@ -62,6 +62,10 @@ type Status struct {
 	LastError     string     `json:"lastError"`
 	LastObject    string     `json:"lastObject"`
 	LastSize      int64      `json:"lastSize"`
+	// LastScheduledAt is the last backup that was not only for a change, and
+	// BackedUpChange the newest audited change in a backup (changes.go).
+	LastScheduledAt *time.Time `json:"lastScheduledAt,omitempty"`
+	BackedUpChange  int64      `json:"backedUpChange,omitempty"`
 }
 
 type Object struct {
@@ -77,6 +81,9 @@ type Creds struct {
 }
 
 type Manager struct {
+	// Alone reports that no standby keeps a copy of this controller, so
+	// changes are backed up soon (changes.go); nil: alone.
+	Alone func() bool
 	// Drill: this controller is a recovery rehearsal and writes nothing.
 	Drill func() bool
 	// HoldPrune holds back removing old backups (a recovery is running).
@@ -503,7 +510,7 @@ func (m *Manager) Run(ctx context.Context) {
 			pending = true
 		}
 		m.mu.Lock()
-		cfg, last, checked := m.cfg, m.status.LastRunAt, m.ownerChecked
+		cfg, checked := m.cfg, m.ownerChecked
 		m.mu.Unlock()
 		if cfg == nil {
 			pending = false
@@ -514,12 +521,12 @@ func (m *Manager) Run(ctx context.Context) {
 				m.log.Warn("check who owns the recovery storage", "err", err)
 			}
 		}
-		due := last == nil || m.now().Sub(*last) >= time.Duration(cfg.IntervalMinutes)*time.Minute
-		if !due && !(pending && kickDelay(m.now(), last) == 0) {
+		k := m.due(ctx, pending)
+		if k == dueNot {
 			continue
 		}
-		pending = false
-		if _, err := m.RunNow(ctx); err != nil {
+		pending = pending && k == dueChange // a kick still wants its own
+		if _, err := m.run1(ctx, k == dueChange); err != nil {
 			m.log.Warn("backup failed", "err", err)
 		}
 	}
@@ -529,7 +536,10 @@ func (m *Manager) Run(ctx context.Context) {
 var ErrNotConfigured = errors.New("backups are not configured")
 
 // RunNow uploads a backup and applies retention.
-func (m *Manager) RunNow(ctx context.Context) (Object, error) {
+func (m *Manager) RunNow(ctx context.Context) (Object, error) { return m.run1(ctx, false) }
+
+// run1 takes a backup; change marks one taken only because something changed.
+func (m *Manager) run1(ctx context.Context, change bool) (Object, error) {
 	m.run.Lock()
 	defer m.run.Unlock()
 	m.mu.Lock()
@@ -542,6 +552,12 @@ func (m *Manager) RunNow(ctx context.Context) (Object, error) {
 	if _, err := m.CheckOwner(ctx); err != nil {
 		m.log.Warn("check who owns the recovery storage", "err", err)
 	}
+	// Read before the copy: what changes while it is made goes into the next.
+	changed, cerr := m.st.LastChange(ctx)
+	if cerr != nil {
+		m.log.Warn("read the last change", "err", cerr)
+	}
+	name := backupName(start, change)
 	var cfg Config
 	var obj Object
 	err := StandbyError(m.Standby) // nothing is uploaded or removed
@@ -549,7 +565,7 @@ func (m *Manager) RunNow(ctx context.Context) (Object, error) {
 		cfg, err = m.live(ctx)
 	}
 	if err == nil {
-		obj, err = m.upload(ctx, cfg, start)
+		obj, err = m.upload(ctx, cfg, start, name)
 	}
 	// The entered key was refused, but a registered connection to the same
 	// S3 has the current one (rotated there): use it, and keep it if it works.
@@ -558,7 +574,7 @@ func (m *Manager) RunNow(ctx context.Context) (Object, error) {
 			alt := cfg
 			alt.EndpointID, alt.EndpointName = cr.ID, cr.Name
 			alt.Endpoint, alt.Region, alt.AccessKeyID, alt.SecretAccessKey, alt.PathStyle = cr.URL, cr.Region, cr.AccessKeyID, cr.SecretAccessKey, cr.PathStyle
-			if o, aerr := m.upload(ctx, alt, start); aerr == nil {
+			if o, aerr := m.upload(ctx, alt, start, name); aerr == nil {
 				obj, err = o, nil
 				if uerr := m.useConnection(ctx, cr); uerr != nil {
 					m.log.Warn("backups: keep using the S3 connection", "err", uerr)
@@ -568,6 +584,12 @@ func (m *Manager) RunNow(ctx context.Context) (Object, error) {
 	}
 	m.mu.Lock()
 	m.status.LastRunAt = &start
+	if !change {
+		m.status.LastScheduledAt = &start
+	}
+	if err == nil && cerr == nil {
+		m.status.BackedUpChange = changed
+	}
 	if err != nil {
 		m.status.LastError = err.Error()
 	} else {
@@ -591,7 +613,7 @@ func (m *Manager) RunNow(ctx context.Context) (Object, error) {
 	return obj, err
 }
 
-func (m *Manager) upload(ctx context.Context, cfg Config, at time.Time) (Object, error) {
+func (m *Manager) upload(ctx context.Context, cfg Config, at time.Time, name string) (Object, error) {
 	var buf bytes.Buffer
 	if err := CreateWith(ctx, m.st, m.box, m.dataDir, m.HostFiles, &buf); err != nil {
 		return Object{}, err
@@ -600,7 +622,6 @@ func (m *Manager) upload(ctx context.Context, cfg Config, at time.Time) (Object,
 	if err != nil {
 		return Object{}, err
 	}
-	name := "syncloud-" + at.Format("20060102T150405Z") + Ext
 	key := objectKey(cfg, name)
 	uctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
@@ -646,12 +667,21 @@ func (m *Manager) prune(ctx context.Context, cl *minio.Client, cfg Config) error
 
 // keepBackups picks the backups to keep from objs (newest first): the newest
 // retain, and the newest of each of the last days UTC days (today included).
+// Those made for changes are counted apart, so that a busy hour leaves the
+// history as long as it was.
 func keepBackups(objs []Object, retain, days int, now time.Time) map[string]bool {
 	keep := map[string]bool{}
 	today := now.UTC().Truncate(24 * time.Hour)
 	seen := map[time.Time]bool{}
-	for i, o := range objs {
-		if i < retain {
+	i, changes := -1, 0
+	for _, o := range objs {
+		if isChangeBackup(o.Name) {
+			if changes++; changes <= keepChanges {
+				keep[o.Name] = true
+			}
+			continue
+		}
+		if i++; i < retain {
 			keep[o.Name] = true
 		}
 		day := o.CreatedAt.UTC().Truncate(24 * time.Hour)

@@ -15,6 +15,11 @@
 #   --skip-docker       do not install Docker if it is missing
 #   --force             continue when preflight checks fail
 #
+# Make a server that joined as a worker a standby controller. Add it first
+# (Settings → Controllers, or synctl controllers add NODE), then run the
+# command shown there on that server.
+#   --standby
+#
 # Recover a lost cluster onto this server, from its backups in S3. The S3
 # secret and the recovery key are asked for; nothing else is needed.
 #   --restore               recover instead of a fresh install
@@ -52,7 +57,7 @@ ENV_FILE=/etc/syncloud/controller.env
 API=http://127.0.0.1:7070
 
 VERSION=latest FROM_DIR="" BASE_DOMAIN="" PUBLIC_IP="" ACME_EMAIL="" SKIP_DOCKER=0 FORCE=0 UNINSTALL=0 PURGE=0
-RESTORE=0 RECOVER_ARGS=() MOVE_FROM="" MOVE_ARGS=()
+RESTORE=0 RECOVER_ARGS=() MOVE_FROM="" MOVE_ARGS=() STANDBY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --version) VERSION="$2"; shift 2 ;;
@@ -65,6 +70,7 @@ while [ $# -gt 0 ]; do
     --uninstall) UNINSTALL=1; shift ;;
     --purge) PURGE=1; shift ;;
     --restore) RESTORE=1; shift ;;
+    --standby) STANDBY=1; shift ;;
     --s3-endpoint|--s3-bucket|--s3-prefix|--s3-access-key-id|--s3-secret-key-file|--recovery-key-file|--restore-file)
       [ $# -ge 2 ] || { echo "$1 needs a value" >&2; exit 2; }
       RECOVER_ARGS+=("$1" "$2"); shift 2 ;;
@@ -156,7 +162,12 @@ if [ "${disk_gb:-0}" -ge 20 ]; then ok "free disk in /var/lib: ${disk_gb} GB"
 elif [ "${disk_gb:-0}" -ge 10 ]; then warn "free disk in /var/lib: ${disk_gb} GB (works; 40 GB recommended for images and builds)"
 else bad "free disk in /var/lib: ${disk_gb:-?} GB (minimum 10 GB, 40 GB recommended)"; fi
 
-for port in 80 443; do
+if [ "$STANDBY" -eq 1 ]; then
+  [ -f "$AGENT_DIR/agent.json" ] || die "this server has not joined the cluster: add it under Compute → Nodes first"
+  [ -f "$DATA_DIR/syncloud.db" ] && die "$DATA_DIR holds a controller's data: a standby starts empty"
+fi
+# A standby's ports 80 and 443 are its load balancer's already.
+[ "$STANDBY" -eq 1 ] || for port in 80 443; do
   holder=$(ss -Hltnp "sport = :$port" 2>/dev/null | grep -o 'users:(("[^"]*' | cut -d'"' -f2 | head -1 || true)
   if [ -z "$holder" ]; then
     ok "port $port/tcp is free"
@@ -256,7 +267,8 @@ else
   ok "checksums verified"
 fi
 install -m 0755 "$tmp/syncloud-controller" "$BIN_DIR/syncloud-controller"
-install -m 0755 "$tmp/syncloud-agent" "$BIN_DIR/syncloud-agent"
+# A standby's agent runs already, and the controller upgrades it.
+[ "$STANDBY" -eq 1 ] || install -m 0755 "$tmp/syncloud-agent" "$BIN_DIR/syncloud-agent"
 ok "installed $("$BIN_DIR/syncloud-controller" version) to $BIN_DIR"
 
 # Binaries for workers (join.sh) and synctl, served by the controller.
@@ -337,7 +349,7 @@ NoNewPrivileges=true
 WantedBy=multi-user.target
 UNIT
 
-cat > /etc/systemd/system/syncloud-agent.service <<'UNIT'
+[ "$STANDBY" -eq 1 ] || cat > /etc/systemd/system/syncloud-agent.service <<'UNIT'
 [Unit]
 Description=SynCloud agent
 After=network-online.target docker.service
@@ -354,6 +366,18 @@ LimitNOFILE=65536
 WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
+if [ "$STANDBY" -eq 1 ]; then
+  "$BIN_DIR/syncloud-controller" become-standby --data-dir "$DATA_DIR" --agent-data-dir "$AGENT_DIR" >/dev/null
+  systemctl enable --now syncloud-controller >/dev/null 2>&1
+  systemctl restart syncloud-controller
+  sleep 5
+  systemctl is-active --quiet syncloud-controller || die "the standby did not start: journalctl -u syncloud-controller"
+  bold "This server is a standby controller"
+  echo "  It copies the leader's data now. Follow it under Settings → Controllers,"
+  echo "  or with: synctl controllers list"
+  echo "  It holds every secret of the cluster: guard it like the first server."
+  exit 0
+fi
 systemctl enable --now syncloud-controller >/dev/null 2>&1
 systemctl restart syncloud-controller
 

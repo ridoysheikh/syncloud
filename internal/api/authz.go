@@ -25,7 +25,8 @@ var tagPrefix = map[string]string{
 	"traefik": "traefik", "traffic": "traffic", "quotas": "quota", "usage": "usage", "audit": "audit", "sts": "sts", "shell": "shell",
 	"docs": "docs", "nodepools": "nodepool", "storage": "s3",
 	"integrations": "integration", "gitserver": "gitserver", "databases": "database",
-	"domains": "domain", "dns": "dns", "certificates": "certificate",
+	"domains": "domain", "dns": "dns", "certificates": "certificate", "controllers": "controller",
+	"globaldns": "globaldns",
 }
 
 type opInfo struct{ id, tag string }
@@ -80,6 +81,8 @@ var selfService = map[string]bool{
 	"iam:ListMyPermissions": true, "sts:AssumeRole": true, "auth:ApproveDevice": true, "docs:ListCommands": true,
 	"shell:StartShell": true, "shell:GetShell": true, "shell:StopShell": true, "shell:ExecShell": true,
 	"database:ListDatabaseEngines": true,
+	// Each finding is checked on its own resource by the handler.
+	"readiness:GetReadiness": true,
 }
 
 // listOps are global listings: allowed when some policy grants the action
@@ -95,6 +98,8 @@ var listOps = map[string]bool{
 	"database:CreateDatabase": true,
 	"domain:ListDomains":      true, "dns:ListDnsProviders": true, "certificate:ListCertificateAuthorities": true,
 	"settings:ListCertificates": true,
+	// The handler checks what the finding is about.
+	"readiness:AcceptRisk": true, "readiness:UnacceptRisk": true,
 }
 
 // scopedOps act on one record or certificate whose name is in the request:

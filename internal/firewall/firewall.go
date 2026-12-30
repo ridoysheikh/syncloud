@@ -198,11 +198,14 @@ func RenderWith(cfg *agentv1.NetworkConfig, fw *agentv1.Firewall, svcs []*agentv
 	chain postrouting {
 		type nat hook postrouting priority srcnat + 10; policy accept;
 		meta mark & %[7]s == %[7]s masquerade comment "VIP hairpin"
+		# A service address called by the host itself (the proxy on a public
+		# port) carries the server's public address, which the mesh would drop.
+		ct original ip daddr %[6]s ip saddr != { %[11]s, %[1]s } oifname "%[2]s" masquerade comment "VIP from the host"
 		# No NAT inside the private network; masquerade to the internet.
 		ip saddr %[4]s ip daddr != { %[5]s } oifname != "%[3]s" masquerade
 	}
 }
-`, cfg.GetContainerCidr(), Interface, Bridge, cfg.GetContainerSubnet(), internal, cfg.GetServiceCidr(), hairpinMark, secForward, seal, published)
+`, cfg.GetContainerCidr(), Interface, Bridge, cfg.GetContainerSubnet(), internal, cfg.GetServiceCidr(), hairpinMark, secForward, seal, published, cfg.GetMeshCidr())
 	return b.String(), nil
 }
 

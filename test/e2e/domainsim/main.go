@@ -334,7 +334,12 @@ func answers(qn string, qtype uint16, owner string, depth int) (out []mdns.RR, f
 			continue
 		}
 		found = true
+		// The record's own TTL (1 is Cloudflare's "automatic"), so a visitor
+		// that caches sees what a real resolver would.
 		hdr := mdns.RR_Header{Name: owner, Class: mdns.ClassINET, Ttl: 60}
+		if r.TTL > 1 {
+			hdr.Ttl = uint32(r.TTL)
+		}
 		var rr mdns.RR
 		switch {
 		case r.Type == "A" && qtype == mdns.TypeA:

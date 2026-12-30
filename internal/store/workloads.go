@@ -22,6 +22,9 @@ type Project struct {
 	CreatedAt      time.Time `json:"createdAt"`
 	// Deleting: the project goes once its environments are gone (15d).
 	Deleting bool `json:"deleting"`
+	// HomeRegion is where the project's services run (Phase 30b; "" = no
+	// preference).
+	HomeRegion string `json:"homeRegion"`
 	// IngressNodes serve the project's public traffic, by name, in order
 	// (empty = the controller and edge pools, D22). IngressMove is the
 	// previous ingress, still serving while DNS moves.
@@ -151,8 +154,8 @@ func (s *Store) CreateProject(ctx context.Context, p Project, env Environment) e
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO projects (id, name, description, created_at) VALUES (?, ?, ?, ?)`,
-		p.ID, p.Name, p.Description, p.CreatedAt.Unix()); isUnique(err) {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO projects (id, name, description, home_region, created_at) VALUES (?, ?, ?, ?, ?)`,
+		p.ID, p.Name, p.Description, p.HomeRegion, p.CreatedAt.Unix()); isUnique(err) {
 		return ErrNameTaken
 	} else if err != nil {
 		return err
@@ -168,7 +171,7 @@ func (s *Store) CreateProject(ctx context.Context, p Project, env Environment) e
 }
 
 func (s *Store) ListProjects(ctx context.Context) ([]Project, error) {
-	rows, err := s.R.QueryContext(ctx, `SELECT id, name, description, nodes, rollback_window, created_at, deleting, ingress_nodes, ingress_move FROM projects ORDER BY name`)
+	rows, err := s.R.QueryContext(ctx, `SELECT id, name, description, nodes, rollback_window, created_at, deleting, ingress_nodes, ingress_move, home_region FROM projects ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +181,7 @@ func (s *Store) ListProjects(ctx context.Context) ([]Project, error) {
 		var p Project
 		var at int64
 		var nodes, ingress, move string
-		if err := rows.Scan(&p.ID, &p.Name, &p.Description, &nodes, &p.RollbackWindow, &at, &p.Deleting, &ingress, &move); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Description, &nodes, &p.RollbackWindow, &at, &p.Deleting, &ingress, &move, &p.HomeRegion); err != nil {
 			return nil, err
 		}
 		p.Nodes = parseNodes(nodes)
@@ -201,7 +204,7 @@ func (s *Store) project(ctx context.Context, where string, arg any) (Project, er
 	var p Project
 	var at int64
 	var nodes, ingress, move string
-	err := s.R.QueryRowContext(ctx, `SELECT id, name, description, nodes, rollback_window, created_at, deleting, ingress_nodes, ingress_move FROM projects WHERE `+where, arg).Scan(&p.ID, &p.Name, &p.Description, &nodes, &p.RollbackWindow, &at, &p.Deleting, &ingress, &move)
+	err := s.R.QueryRowContext(ctx, `SELECT id, name, description, nodes, rollback_window, created_at, deleting, ingress_nodes, ingress_move, home_region FROM projects WHERE `+where, arg).Scan(&p.ID, &p.Name, &p.Description, &nodes, &p.RollbackWindow, &at, &p.Deleting, &ingress, &move, &p.HomeRegion)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, ErrNotFound
 	}
@@ -218,6 +221,18 @@ const MaxRollbackWindow = 50
 // UpdateProjectSettings sets a project's description and rollback window.
 func (s *Store) UpdateProjectSettings(ctx context.Context, id, description string, rollbackWindow int) error {
 	res, err := s.W.ExecContext(ctx, `UPDATE projects SET description = ?, rollback_window = ? WHERE id = ?`, description, rollbackWindow, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// SetProjectHomeRegion sets where the project's services run ("" = anywhere).
+func (s *Store) SetProjectHomeRegion(ctx context.Context, id, region string) error {
+	res, err := s.W.ExecContext(ctx, `UPDATE projects SET home_region = ? WHERE id = ?`, region, id)
 	if err != nil {
 		return err
 	}

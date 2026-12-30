@@ -61,6 +61,16 @@ type Spec struct {
 	EvictionPolicy string `json:"evictionPolicy"`
 	// Nodes limits members to these nodes, within the project's allowed nodes.
 	Nodes []string `json:"nodes,omitempty"`
+	// HomeRegion is where the primary and a replica live ("": the project's
+	// home region), and Regions where further replicas go.
+	HomeRegion string   `json:"homeRegion,omitempty"`
+	Regions    []string `json:"regions,omitempty"`
+	// FailoverAcrossRegions lets a copy in another region take over when the
+	// home region has none left (on unless set to false).
+	FailoverAcrossRegions *bool `json:"failoverAcrossRegions,omitempty"`
+	// RestoreAfterMinutes restores a database whose servers are all lost on
+	// another one, after this long (0: wait for them; at least 10).
+	RestoreAfterMinutes *int `json:"restoreAfterMinutes,omitempty"`
 	// Autoscaling settings.
 	Autoscaling Autoscaling `json:"autoscaling"`
 	// Backup says where and how often a Valkey database is copied; left
@@ -162,6 +172,17 @@ func (s *Spec) Normalize() error {
 }
 
 func (s *Spec) normalizeNodes() error {
+	if n := s.RestoreAfterMinutes; n != nil && (*n < 0 || (*n > 0 && *n < elsewhereLeast) || *n > 7*24*60) {
+		return fmt.Errorf("restoreAfterMinutes is 0 (wait) or %d to %d", elsewhereLeast, 7*24*60)
+	}
+	s.HomeRegion = strings.TrimSpace(s.HomeRegion)
+	for _, r := range append([]string{s.HomeRegion}, s.Regions...) {
+		if len(r) > 63 || strings.ContainsAny(r, " /,\t\n") {
+			return fmt.Errorf("%q is not a region name", r)
+		}
+	}
+	slices.Sort(s.Regions)
+	s.Regions = slices.DeleteFunc(slices.Compact(s.Regions), func(r string) bool { return r == "" || r == s.HomeRegion })
 	for _, n := range s.Nodes {
 		if !workload.ValidNodeName(n) {
 			return fmt.Errorf("nodes: %q is not a node name", n)
@@ -186,6 +207,9 @@ type State struct {
 	Primary int `json:"primary"`
 	// LimitMiB is the container memory limit the members were created with.
 	LimitMiB int `json:"limitMiB"`
+	// Home is the region the primary was first in, kept for a database with
+	// none set (place.go).
+	Home string `json:"home,omitempty"`
 	// Bootstrapped: the PostgreSQL app user and database exist.
 	Bootstrapped bool `json:"bootstrapped,omitempty"`
 	// Initialized: a PostgreSQL primary has run at least once (Phase 29a).

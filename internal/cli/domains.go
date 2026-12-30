@@ -229,7 +229,7 @@ func (a *app) dnsCmd() *cobra.Command {
 	dc := &cobra.Command{Use: "dns", Short: "DNS providers, the records of registered domains, and lookups"}
 
 	// ── providers ──
-	pc := &cobra.Command{Use: "providers", Aliases: []string{"provider"}, Short: "DNS providers (Cloudflare) SynCloud writes records through"}
+	pc := &cobra.Command{Use: "providers", Aliases: []string{"provider"}, Short: "DNS providers SynCloud writes records through"}
 	type prov struct {
 		ID, Name, Type, Status, LastError string
 		Domains                           int
@@ -266,7 +266,13 @@ func (a *app) dnsCmd() *cobra.Command {
 	})
 	var ptype, token string
 	padd := &cobra.Command{
-		Use: "add NAME", Short: "Connect a provider with an API token (Cloudflare: Zone:Zone:Read and Zone:DNS:Edit on the chosen zones)", Args: cobra.ExactArgs(1),
+		Use: "add NAME", Short: "Connect a provider with its token (--type cloudflare, route53, digitalocean, hetzner or webhook)",
+		Long: `The token is what the provider type needs:
+  cloudflare    an API token with Zone:Zone:Read and Zone:DNS:Edit
+  digitalocean  an API token with the domain scopes
+  hetzner       a read/write token of the Hetzner Console project holding the zones
+  route53       ACCESS_KEY_ID:SECRET_ACCESS_KEY of a user allowed to read and change the hosted zones
+  webhook       "URL SECRET": your own endpoint and the secret its requests are signed with`, Args: cobra.ExactArgs(1),
 		Annotations: op("createDnsProvider"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if token == "" {
@@ -283,7 +289,7 @@ func (a *app) dnsCmd() *cobra.Command {
 			return nil
 		},
 	}
-	padd.Flags().StringVar(&ptype, "type", "cloudflare", "provider type")
+	padd.Flags().StringVar(&ptype, "type", "cloudflare", "cloudflare, route53, digitalocean, hetzner or webhook")
 	padd.Flags().StringVar(&token, "token", "", "the provider's API token")
 	var newToken string
 	pupd := &cobra.Command{
@@ -446,7 +452,7 @@ func (a *app) dnsCmd() *cobra.Command {
 	// ── point, cleanup, lookup ──
 	var ptargets []string
 	var pproject string
-	var pplan, preplace bool
+	var pplan, preplace, pfollow bool
 	var pproxied bool
 	point := &cobra.Command{
 		Use: "point DOMAIN NAME", Short: "Make NAME reach the cluster: reconcile its A/AAAA records, with no duplicates", Args: cobra.ExactArgs(2),
@@ -463,7 +469,7 @@ by hand are printed.`,
 			if preplace {
 				q.Set("replace", "conflicts")
 			}
-			b := map[string]any{"name": args[1], "targets": ptargets, "project": pproject}
+			b := map[string]any{"name": args[1], "targets": ptargets, "project": pproject, "follow": pfollow}
 			if cmd.Flags().Changed("proxied") {
 				b["proxied"] = pproxied
 			}
@@ -505,6 +511,37 @@ by hand are printed.`,
 	point.Flags().BoolVar(&pplan, "plan", false, "only show what would change")
 	point.Flags().BoolVar(&preplace, "replace", false, "also remove records SynCloud did not create that are in the way")
 	point.Flags().BoolVar(&pproxied, "proxied", false, "proxy through the provider")
+	point.Flags().BoolVar(&pfollow, "follow", false, "keep the name equal to the load balancers that answer (dead ones are taken out)")
+
+	following := &cobra.Command{
+		Use: "following DOMAIN", Short: "Names that follow the load balancers", Args: cobra.ExactArgs(1), Annotations: op("listFollowedNames"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			var out struct {
+				Items []struct {
+					Name      string   `json:"name"`
+					Project   string   `json:"project,omitempty"`
+					Addresses []string `json:"addresses"`
+					Out       []string `json:"out"`
+					ByHand    []string `json:"byHand"`
+					Error     string   `json:"error,omitempty"`
+				} `json:"items"`
+			}
+			if err := a.do(cmd, "GET", "/api/v1/domains/"+url.PathEscape(args[0])+"/follows", nil, &out); err != nil {
+				return err
+			}
+			rows := make([][]string, 0, len(out.Items))
+			for _, f := range out.Items {
+				rows = append(rows, []string{f.Name, orDash(strings.Join(f.Addresses, ", ")), orDash(strings.Join(f.Out, ", ")), orDash(strings.Join(f.ByHand, ", ")), orDash(f.Error)})
+			}
+			return a.printer().table(out.Items, []string{"NAME", "ADDRESSES", "OUT", "MADE BY HAND", "PROBLEM"}, rows)
+		},
+	}
+	unfollow := &cobra.Command{
+		Use: "unfollow DOMAIN NAME", Short: "Stop a name following the load balancers (its records stay)", Args: cobra.ExactArgs(2), Annotations: op("unfollowName"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return a.do(cmd, "DELETE", "/api/v1/domains/"+url.PathEscape(args[0])+"/follows/"+url.PathEscape(args[1]), nil, nil)
+		},
+	}
 
 	var apply bool
 	cleanup := &cobra.Command{
@@ -650,7 +687,7 @@ by hand are printed.`,
 	delegate.Flags().StringVar(&dName, "name", "", "a name under the domain, or *.name (default: the domain)")
 	delegate.Flags().BoolVar(&dReplace, "replace", false, "also remove records SynCloud did not create that are in the way")
 
-	dc.AddCommand(pc, rc, names, point, cleanup, lookup, challenge, delegate, a.challengeServerCmd())
+	dc.AddCommand(pc, rc, names, point, following, unfollow, cleanup, lookup, challenge, delegate, a.challengeServerCmd())
 	return dc
 }
 

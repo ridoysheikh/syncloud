@@ -72,11 +72,12 @@ Open the dashboard URL. The setup page asks for:
 
 The root account bypasses permission checks. For daily work, create normal users under **IAM** ([Access control](../guides/access-control.md)).
 
-## Three things to do next
+## Four things to do next
 
 1. **Settings → Backups:** add an S3 destination. The header shows a warning until backups run ([Backup and restore](../operations/backup-restore.md)).
 2. **Settings → Email:** add an SMTP server. Built-in alerts (node offline, overload, database failover, failing backups…) email the root account once it is set ([Alerts](../guides/monitoring.md#alerts)).
 3. **Compute → Nodes → Add node:** join your other servers ([Add nodes](add-nodes.md)).
+4. **Settings → Watchdog:** give a heartbeat address, or install the watchdog on a machine outside the cluster. Alerts come from the controller, so a dead platform sends none ([When the whole platform dies](../guides/monitoring.md#when-the-whole-platform-dies)).
 
 A single server works too: the controller is also a node. By default it doesn't take general workloads, but a project can be [allowed to use it](../operations/nodes-and-pools.md#which-nodes-a-project-may-use).
 

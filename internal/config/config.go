@@ -16,6 +16,10 @@ type Controller struct {
 	DataDir string
 	// Listen is the address the API and dashboard listen on.
 	Listen string
+	// AgentDataDir is the state of the agent on this server: with standby
+	// controllers it says who this server is. HAListen is the port they vote on.
+	AgentDataDir string
+	HAPort       int
 	// AgentListen is where the agent gateway (gRPC, mTLS) listens.
 	AgentListen string
 	// AgentProxyListen is the gateway's loopback port for connections
@@ -106,6 +110,8 @@ func LoadController(args []string) (Controller, error) {
 	c := Controller{}
 	fs.StringVar(&c.DataDir, "data-dir", env("SYNCLOUD_DATA_DIR", "/var/lib/syncloud"), "directory for controller state")
 	fs.StringVar(&c.Listen, "listen", env("SYNCLOUD_LISTEN", "127.0.0.1:7070"), "API and dashboard listen address")
+	fs.StringVar(&c.AgentDataDir, "agent-data-dir", env("SYNCLOUD_AGENT_DATA_DIR", "/var/lib/syncloud-agent"), "this server's agent state (used with standby controllers)")
+	fs.IntVar(&c.HAPort, "ha-port", 7445, "port standby controllers vote on, over the private network (7444 is every agent's)")
 	fs.StringVar(&c.AgentListen, "agent-listen", env("SYNCLOUD_AGENT_LISTEN", "127.0.0.1:7443"), "agent gateway listen address")
 	fs.StringVar(&c.AgentProxyListen, "agent-proxy-listen", env("SYNCLOUD_AGENT_PROXY_LISTEN", "127.0.0.1:7444"), "agent gateway port for agent.<domain>:443 through Traefik (loopback; empty = off)")
 	fs.StringVar(&c.AgentAdvertise, "agent-advertise", env("SYNCLOUD_AGENT_ADVERTISE", ""), "agent gateway address for nodes (default: --agent-listen)")

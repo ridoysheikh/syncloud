@@ -398,7 +398,7 @@ func (s *Server) handlePutTraefikSettings(w http.ResponseWriter, r *http.Request
 		s.internalError(w, "reload Traefik settings", err)
 		return
 	}
-	restart := !slices.Equal(before, in.StaticArgs())
+	restart := !slices.Equal(before, s.traefikExtras.Settings().StaticArgs())
 	if restart && s.onTraefikSettings != nil {
 		s.onTraefikSettings()
 	}

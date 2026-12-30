@@ -3,10 +3,12 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { Cpu, Server, Trash2 } from "lucide-react";
+import { useControllerRoles } from "@/lib/controllers";
 import {
   bytes,
   CONTROLLER_NODE,
   pct,
+  placeLabel,
   since,
   statusLabel,
   statusTone,
@@ -48,12 +50,14 @@ export function NodeDot({ node }: { node: Node }) {
   );
 }
 
-/** The "controller" tag next to the controller's own agent. */
+/** The tag next to a server that is a controller. */
 export function ControllerTag({ name }: { name: string }) {
-  if (name !== CONTROLLER_NODE) return null;
+  const roles = useControllerRoles();
+  const role = roles.get(name) ?? (roles.size === 0 && name === CONTROLLER_NODE ? "leader" : undefined);
+  if (!role) return null;
   return (
     <span className="text-faint text-[10px] font-normal uppercase">
-      controller
+      {{ leader: "controller", standby: "standby controller", witness: "witness" }[role]}
     </span>
   );
 }
@@ -154,6 +158,7 @@ function NodeCardBody({ node }: { node: Node }) {
         <CardRow k="System">
           {[node.info.os, node.info.arch].filter(Boolean).join(" · ") || "—"}
         </CardRow>
+        {placeLabel(node) && <CardRow k="Place">{placeLabel(node)}</CardRow>}
         <CardRow k="Agent">
           <span className="font-mono">{node.info.agentVersion || "—"}</span>
         </CardRow>
@@ -323,6 +328,10 @@ export function NodesTable({
       ),
     },
     { header: "Status", cell: (n) => <NodeStatus node={n} /> },
+    // Shown once any node has a region or zone.
+    ...(!compact && nodes.some((n) => placeLabel(n))
+      ? [{ header: "Place", cell: (n: Node) => <span className="text-muted">{placeLabel(n) || "—"}</span> }]
+      : []),
     {
       header: "CPU",
       cell: (n) =>

@@ -125,6 +125,12 @@ func (s *Server) handleDeleteNode(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// A standby or witness leaves that role first: removing it outright
+	// could take away the majority the leader needs.
+	if role, err := s.store.ControllerRole(r.Context(), id); err == nil && role != "" {
+		writeError(w, http.StatusConflict, CodeConflict, fmt.Sprintf("%s is a %s controller: remove it under Controllers first", name, role))
+		return
+	}
 	if err := s.store.DeleteNode(r.Context(), id); errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, CodeNotFound, "no such node")
 		return

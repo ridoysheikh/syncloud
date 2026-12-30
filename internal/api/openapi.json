@@ -1275,6 +1275,75 @@
         }
       }
     },
+    "/api/v1/nodes/{id}/labels": {
+      "put": {
+        "operationId": "setNodeLabels",
+        "tags": [
+          "nodes"
+        ],
+        "summary": "Set where a node is (region and zone); empty values fall back to the pool's label or the provider's metadata",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "region": {
+                    "type": "string"
+                  },
+                  "zone": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Node"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/nodes/place-suggestions": {
+      "get": {
+        "operationId": "suggestNodePlaces",
+        "tags": [
+          "nodes"
+        ],
+        "summary": "Regions and zones suggested from the round trips between nodes, for the nodes that lack one",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/nodes/{id}/schedulable": {
       "put": {
         "operationId": "setNodeSchedulable",
@@ -1468,6 +1537,10 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 50
+                  },
+                  "homeRegion": {
+                    "type": "string",
+                    "description": "where the project's services run; \"\" = no preference"
                   }
                 }
               }
@@ -2106,6 +2179,46 @@
             "schema": {
               "type": "string"
             }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Requested"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/databases/{database}/members/{member}/replace": {
+      "post": {
+        "operationId": "replaceDatabaseMember",
+        "tags": [
+          "databases"
+        ],
+        "summary": "Remove a replica or sentinel and place it afresh where the settings say",
+        "description": "A replica is copied again from the primary, so the database has one copy fewer until it has caught up. The primary is never removed.",
+        "parameters": [
+          {
+            "name": "database",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "member",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "the member's name (m1, s0) or ID"
           }
         ],
         "responses": {
@@ -13146,6 +13259,479 @@
         }
       }
     },
+    "/api/v1/cloud-providers/{id}/addresses": {
+      "get": {
+        "operationId": "listProviderAddresses",
+        "tags": [
+          "nodepools"
+        ],
+        "summary": "Addresses a provider can move between its servers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "ip": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "scope": {
+                            "type": "string"
+                          },
+                          "linked": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/floating-ips": {
+      "get": {
+        "operationId": "listFloatingIps",
+        "tags": [
+          "nodepools"
+        ],
+        "summary": "Floating IPs linked to load balancers",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "provider": {
+                            "type": "string"
+                          },
+                          "providerId": {
+                            "type": "string"
+                          },
+                          "providerType": {
+                            "type": "string"
+                          },
+                          "ip": {
+                            "type": "string"
+                          },
+                          "project": {
+                            "type": "string"
+                          },
+                          "configure": {
+                            "type": "boolean"
+                          },
+                          "holder": {
+                            "type": "string"
+                          },
+                          "movedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "error": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "linkFloatingIp",
+        "tags": [
+          "nodepools"
+        ],
+        "summary": "Link a provider's address to a load balancer",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string",
+                    "description": "The provider's ID of the address, or the IP"
+                  },
+                  "project": {
+                    "type": "string",
+                    "description": "A project with its own load balancer; empty for the default one"
+                  }
+                },
+                "required": [
+                  "provider",
+                  "address"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "providerId": {
+                      "type": "string"
+                    },
+                    "providerType": {
+                      "type": "string"
+                    },
+                    "ip": {
+                      "type": "string"
+                    },
+                    "project": {
+                      "type": "string"
+                    },
+                    "configure": {
+                      "type": "boolean"
+                    },
+                    "holder": {
+                      "type": "string"
+                    },
+                    "movedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/floating-ips/{id}": {
+      "delete": {
+        "operationId": "unlinkFloatingIp",
+        "tags": [
+          "nodepools"
+        ],
+        "summary": "Stop keeping an address on a healthy load balancer; it stays where it is",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/cloud-providers/{id}/load-balancers": {
+      "get": {
+        "operationId": "listProviderLoadBalancers",
+        "tags": [
+          "nodepools"
+        ],
+        "summary": "A provider's own load balancers (Hetzner and DigitalOcean)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "ips": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "proxyProtocol": {
+                            "type": "boolean"
+                          },
+                          "linked": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/provider-balancers": {
+      "get": {
+        "operationId": "listProviderBalancers",
+        "tags": [
+          "nodepools"
+        ],
+        "summary": "Provider load balancers whose targets SynCloud keeps",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "provider": {
+                            "type": "string"
+                          },
+                          "providerId": {
+                            "type": "string"
+                          },
+                          "balancerId": {
+                            "type": "string"
+                          },
+                          "project": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "ips": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "proxyProtocol": {
+                            "type": "boolean"
+                          },
+                          "error": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "linkProviderBalancer",
+        "tags": [
+          "nodepools"
+        ],
+        "summary": "Keep a provider load balancer's targets equal to the healthy load balancers",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  },
+                  "balancer": {
+                    "type": "string",
+                    "description": "The provider's ID of the load balancer, or its name"
+                  },
+                  "project": {
+                    "type": "string",
+                    "description": "A project with its own load balancer; empty for the default one"
+                  }
+                },
+                "required": [
+                  "provider",
+                  "balancer"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "providerId": {
+                      "type": "string"
+                    },
+                    "balancerId": {
+                      "type": "string"
+                    },
+                    "project": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "ips": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "proxyProtocol": {
+                      "type": "boolean"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/provider-balancers/{id}": {
+      "delete": {
+        "operationId": "unlinkProviderBalancer",
+        "tags": [
+          "nodepools"
+        ],
+        "summary": "Stop keeping its targets; they stay as they are",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/cloud-providers": {
       "get": {
         "operationId": "listCloudProviders",
@@ -13220,7 +13806,8 @@
                     "type": "string"
                   },
                   "type": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "hetzner, digitalocean, webhook, or aws and contabo (floating IPs only)"
                   },
                   "config": {
                     "type": "object",
@@ -13229,6 +13816,32 @@
                         "type": "string"
                       },
                       "url": {
+                        "type": "string"
+                      },
+                      "accessKeyId": {
+                        "type": "string",
+                        "description": "aws"
+                      },
+                      "secretKey": {
+                        "type": "string"
+                      },
+                      "region": {
+                        "type": "string"
+                      },
+                      "clientId": {
+                        "type": "string",
+                        "description": "contabo"
+                      },
+                      "clientSecret": {
+                        "type": "string"
+                      },
+                      "username": {
+                        "type": "string"
+                      },
+                      "password": {
+                        "type": "string"
+                      },
+                      "authUrl": {
                         "type": "string"
                       }
                     }
@@ -16107,6 +16720,261 @@
         }
       }
     },
+    "/api/v1/settings/heartbeat": {
+      "get": {
+        "operationId": "getHeartbeat",
+        "tags": [
+          "settings"
+        ],
+        "summary": "The heartbeat: the host called while the platform is healthy (never the address)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "host": {
+                      "type": "string"
+                    },
+                    "lastSuccess": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lastError": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setHeartbeat",
+        "tags": [
+          "settings"
+        ],
+        "summary": "Set the address to call every minute while the platform is healthy",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "url"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "host": {
+                      "type": "string"
+                    },
+                    "lastSuccess": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lastError": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteHeartbeat",
+        "tags": [
+          "settings"
+        ],
+        "summary": "Turn the heartbeat off",
+        "responses": {
+          "204": {
+            "description": "Off"
+          }
+        }
+      }
+    },
+    "/api/v1/settings/heartbeat/test": {
+      "post": {
+        "operationId": "testHeartbeat",
+        "tags": [
+          "settings"
+        ],
+        "summary": "Call the address once, now",
+        "responses": {
+          "200": {
+            "description": "Tried: answered, or the error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sent": {
+                      "type": "boolean"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/readiness/accepted": {
+      "put": {
+        "operationId": "acceptRisk",
+        "tags": [
+          "readiness"
+        ],
+        "summary": "Accept a risk: no alert for that finding until it gets worse",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Accepted"
+          },
+          "403": {
+            "description": "You may see the finding but not accept it"
+          },
+          "404": {
+            "description": "No such finding"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unacceptRisk",
+        "tags": [
+          "readiness"
+        ],
+        "summary": "Stop accepting a risk",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No longer accepted"
+          },
+          "403": {
+            "description": "You may see the finding but not change this"
+          },
+          "404": {
+            "description": "That finding is not accepted"
+          }
+        }
+      }
+    },
+    "/api/v1/readiness": {
+      "get": {
+        "operationId": "getReadiness",
+        "tags": [
+          "readiness"
+        ],
+        "summary": "What would fail badly: the weak points you may see, worst first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accepted": {
+                            "type": "boolean"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "why": {
+                            "type": "string"
+                          },
+                          "fix": {
+                            "type": "string"
+                          },
+                          "link": {
+                            "type": "string"
+                          },
+                          "project": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "outage",
+                              "degraded",
+                              "advice"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/settings/smtp": {
       "get": {
         "operationId": "getSMTP",
@@ -17315,7 +18183,7 @@
         "tags": [
           "dns"
         ],
-        "summary": "DNS providers (Cloudflare) connected for managing domains; the tokens are never returned",
+        "summary": "DNS providers connected for managing domains; the tokens are never returned",
         "responses": {
           "200": {
             "description": "OK",
@@ -17356,13 +18224,17 @@
                   "type": {
                     "type": "string",
                     "enum": [
-                      "cloudflare"
+                      "cloudflare",
+                      "route53",
+                      "digitalocean",
+                      "hetzner",
+                      "webhook"
                     ],
                     "default": "cloudflare"
                   },
                   "token": {
                     "type": "string",
-                    "description": "Cloudflare API token with Zone:Zone:Read and Zone:DNS:Edit"
+                    "description": "The provider's credential. Cloudflare, DigitalOcean, Hetzner: an API token. route53: ACCESS_KEY_ID:SECRET_ACCESS_KEY. webhook: the endpoint URL, a space, the shared secret"
                   }
                 },
                 "required": [
@@ -18242,6 +19114,119 @@
         }
       }
     },
+    "/api/v1/domains/{zone}/follows": {
+      "get": {
+        "operationId": "listFollowedNames",
+        "tags": [
+          "domains"
+        ],
+        "summary": "Names that follow the load balancers: their records hold only the addresses that answer",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "zone": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "project": {
+                            "type": "string"
+                          },
+                          "proxied": {
+                            "type": "boolean"
+                          },
+                          "addresses": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "what the name holds"
+                          },
+                          "out": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "left out because they do not answer"
+                          },
+                          "byHand": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "in records SynCloud did not make and will not remove"
+                          },
+                          "error": {
+                            "type": "string"
+                          },
+                          "checkedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/domains/{zone}/follows/{name}": {
+      "delete": {
+        "operationId": "unfollowName",
+        "tags": [
+          "domains"
+        ],
+        "summary": "Stop a name following the load balancers; its records stay as they are",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Stopped"
+          }
+        }
+      }
+    },
     "/api/v1/domains/{zone}/records/point": {
       "post": {
         "operationId": "pointDomain",
@@ -18305,6 +19290,10 @@
                   },
                   "ttl": {
                     "type": "integer"
+                  },
+                  "follow": {
+                    "type": "boolean",
+                    "description": "keep the name equal to the load balancers' healthy addresses (needs a connected provider; leave targets empty)"
                   }
                 },
                 "required": [
@@ -19599,6 +20588,10 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "everySeconds": {
+                      "type": "integer",
+                      "description": "How soon a change is copied: 300, or longer when copies are slow."
+                    },
                     "error": {
                       "type": "string",
                       "description": "Why the last attempt failed."
@@ -19738,6 +20731,579 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/global-dns": {
+      "get": {
+        "operationId": "getGlobalDNS",
+        "tags": [
+          "globaldns"
+        ],
+        "summary": "The delegated subdomain, its name servers and the records that hand it over",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "zone": {
+                      "type": "string",
+                      "description": "The delegated subdomain; empty: off"
+                    },
+                    "challengeZone": {
+                      "type": "string"
+                    },
+                    "nameServers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "node": {
+                            "type": "string"
+                          },
+                          "host": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "region": {
+                            "type": "string"
+                          },
+                          "zone": {
+                            "type": "string"
+                          },
+                          "loadBalancer": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "candidates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "node": {
+                            "type": "string"
+                          },
+                          "host": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "region": {
+                            "type": "string"
+                          },
+                          "zone": {
+                            "type": "string"
+                          },
+                          "loadBalancer": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "suggested": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "records": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "recordErrors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "project": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "provider": {
+                      "type": "boolean"
+                    },
+                    "credit": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setGlobalDNS",
+        "tags": [
+          "globaldns"
+        ],
+        "summary": "Delegate a subdomain to load balancer servers",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "zone",
+                  "nameServers"
+                ],
+                "properties": {
+                  "zone": {
+                    "type": "string"
+                  },
+                  "nameServers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "createRecords": {
+                    "type": "boolean",
+                    "description": "Create the records at the connected DNS provider"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "zone": {
+                      "type": "string",
+                      "description": "The delegated subdomain; empty: off"
+                    },
+                    "challengeZone": {
+                      "type": "string"
+                    },
+                    "nameServers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "node": {
+                            "type": "string"
+                          },
+                          "host": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "region": {
+                            "type": "string"
+                          },
+                          "zone": {
+                            "type": "string"
+                          },
+                          "loadBalancer": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "candidates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "node": {
+                            "type": "string"
+                          },
+                          "host": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "region": {
+                            "type": "string"
+                          },
+                          "zone": {
+                            "type": "string"
+                          },
+                          "loadBalancer": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "suggested": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "records": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "recordErrors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "project": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "provider": {
+                      "type": "boolean"
+                    },
+                    "credit": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteGlobalDNS",
+        "tags": [
+          "globaldns"
+        ],
+        "summary": "Stop answering for the subdomain",
+        "responses": {
+          "204": {
+            "description": "Off"
+          }
+        }
+      }
+    },
+    "/api/v1/global-dns/check": {
+      "post": {
+        "operationId": "checkGlobalDNS",
+        "tags": [
+          "globaldns"
+        ],
+        "summary": "Ask public resolvers whether the records are in place and the subdomain answers",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "detail": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/controllers": {
+      "get": {
+        "operationId": "listControllers",
+        "tags": [
+          "controllers"
+        ],
+        "summary": "The leading controller and its standbys and witnesses",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "controllers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "node": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "leader",
+                              "standby",
+                              "witness"
+                            ]
+                          },
+                          "connected": {
+                            "type": "boolean"
+                          },
+                          "zone": {
+                            "type": "string"
+                          },
+                          "copy": {
+                            "type": "boolean"
+                          },
+                          "behindBytes": {
+                            "type": "integer"
+                          },
+                          "historySince": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Set on the standby the metrics and logs are copied to: from when it has them."
+                          }
+                        }
+                      }
+                    },
+                    "automatic": {
+                      "type": "boolean"
+                    },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addController",
+        "tags": [
+          "controllers"
+        ],
+        "summary": "Make a server a standby controller (it will hold every secret) or a witness that only votes",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "node"
+                ],
+                "properties": {
+                  "node": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "standby",
+                      "witness"
+                    ],
+                    "default": "standby"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "node": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "command": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/controllers/{node}": {
+      "delete": {
+        "operationId": "removeController",
+        "tags": [
+          "controllers"
+        ],
+        "summary": "Stop a server being a standby or witness",
+        "parameters": [
+          {
+            "name": "node",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/controllers/{node}/hand-over": {
+      "post": {
+        "operationId": "handOverController",
+        "tags": [
+          "controllers"
+        ],
+        "summary": "Make a standby the leading controller",
+        "parameters": [
+          {
+            "name": "node",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "node": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -20784,6 +22350,24 @@
           "schedulable": {
             "type": "boolean"
           },
+          "region": {
+            "type": "string",
+            "description": "Set by hand, else the node pool's label, else the provider's metadata"
+          },
+          "zone": {
+            "type": "string"
+          },
+          "placeByHand": {
+            "type": "object",
+            "properties": {
+              "region": {
+                "type": "string"
+              },
+              "zone": {
+                "type": "string"
+              }
+            }
+          },
           "draining": {
             "type": "boolean"
           }
@@ -21582,6 +23166,10 @@
             "type": "integer",
             "description": "revisions whose images registry cleanup keeps for rollbacks"
           },
+          "homeRegion": {
+            "type": "string",
+            "description": "where the project's services run (\"\" = no preference)"
+          },
           "deleting": {
             "type": "boolean"
           },
@@ -21776,6 +23364,13 @@
                   "spread",
                   "binpack"
                 ]
+              },
+              "regions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "regions to run in, each with at least one task; empty = the project's home region"
               }
             }
           },
@@ -23670,7 +25265,10 @@
               "backup",
               "certificate",
               "controller_disk",
-              "protection"
+              "protection",
+              "lb_failover",
+              "standby",
+              "availability"
             ]
           },
           "severity": {
@@ -25191,6 +26789,25 @@
             ],
             "description": "shared (default): members use what their node really has free. reserved: their memory is set aside. Left out of an update, it stays as it is."
           },
+          "homeRegion": {
+            "type": "string",
+            "description": "Where the primary and a replica live; empty: the project's home region, else where the primary first was."
+          },
+          "regions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Further regions for further replicas."
+          },
+          "restoreAfterMinutes": {
+            "type": "integer",
+            "description": "When every server holding the database is lost: 0 (default) waits for it, 10 or more restores it on another server after that many minutes. Left out of an update, it stays."
+          },
+          "failoverAcrossRegions": {
+            "type": "boolean",
+            "description": "Whether a copy in another region takes over when the home region has none left (default true)."
+          },
           "persistence": {
             "type": "string",
             "enum": [
@@ -25363,6 +26980,10 @@
           },
           "status": {
             "type": "string"
+          },
+          "regionNote": {
+            "type": "string",
+            "description": "Why a copy in another region could not take over, if one is there."
           },
           "health": {
             "type": "string",
@@ -27061,7 +28682,11 @@
           "type": {
             "type": "string",
             "enum": [
-              "cloudflare"
+              "cloudflare",
+              "route53",
+              "digitalocean",
+              "hetzner",
+              "webhook"
             ]
           },
           "status": {

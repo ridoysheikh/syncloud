@@ -75,9 +75,9 @@ func TestFormerSnapshotStorageIsKept(t *testing.T) {
 	sec.SnapshotKey = newWalgKey()
 	setSecrets(t, m, kv.ID, sec)
 	old := kvStorage(t, m, kv.ID)
-	m.recordSnapshot(ctx, kv.ID, old, now, nil)
+	m.recordSnapshot(ctx, kv.ID, old, now, "", 0, nil)
 	moved := backup.Storage{EndpointID: "s3e_new", Bucket: "other", Prefix: "x"}
-	m.recordSnapshot(ctx, kv.ID, moved, now, nil)
+	m.recordSnapshot(ctx, kv.ID, moved, now, "", 0, nil)
 	if err := m.Delete(ctx, kv.ID); err != nil {
 		t.Fatal(err)
 	}

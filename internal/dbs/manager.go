@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/ridoysheikh/syncloud/internal/agentgw"
@@ -47,6 +48,11 @@ func (e ErrInvalid) Error() string { return e.Err.Error() }
 
 // Manager is the database operator.
 type Manager struct {
+	// etcdBeat is the etcd heartbeat in use (0: etcd's own), and
+	// etcdWantSince how long a different one has been called for.
+	etcdBeat      atomic.Int64
+	etcdWantSince time.Time
+
 	archives archiveCache
 
 	// Drill reports whether this is a recovery rehearsal: databases are
@@ -82,6 +88,17 @@ type Manager struct {
 	// DNS returns a node's discovery resolver and search domains for a
 	// member of the environment (nil without the private network).
 	DNS func(nodeID, project, env string) (servers, search []string)
+	// Exec runs a command in a member's container; may be nil. retagged is
+	// when each member's tags were last written.
+	Exec     func(ctx context.Context, nodeID, taskID string, command []string) error
+	retagged map[string]time.Time
+	// up is when this controller began watching, tried the last restore of
+	// each database on another server (elsewhere.go).
+	up    time.Time
+	tried map[string]time.Time
+	// Distances are the measured round trips between nodes, by ID (nil
+	// without the private network).
+	Distances func(context.Context) map[[2]string]time.Duration
 	// OnChange runs when endpoints or members change (service directory).
 	OnChange func()
 	// Recovery is the storage everything is backed up to by default; nil or
@@ -110,6 +127,10 @@ type Manager struct {
 	// Ports is the port table (Phase 26): public ports are checked and
 	// claimed there, on the shared load balancer (nil: a table of its own).
 	Ports *ports.Ledger
+	// VIP is a database address's IP when the controller's node is on the
+	// private network (Phase 30a): public endpoints then go through it, so
+	// they follow a failover without the controller. nil or false: members.
+	VIP func(index int) (string, bool)
 	// Metrics stores member samples (nil = none).
 	Metrics Recorder
 	// Containers is a task's current container usage (nil = unknown).
@@ -450,6 +471,15 @@ func (m *Manager) Update(ctx context.Context, id string, spec Spec, actor string
 	if spec.MemoryMode == "" {
 		spec.MemoryMode = old.MemoryMode // left out; "shared" changes it
 	}
+	if spec.Regions == nil {
+		spec.Regions = old.Regions // left out; an empty list clears it
+	}
+	if spec.RestoreAfterMinutes == nil {
+		spec.RestoreAfterMinutes = old.RestoreAfterMinutes
+	}
+	if spec.FailoverAcrossRegions == nil {
+		spec.FailoverAcrossRegions = old.FailoverAcrossRegions
+	}
 	if err := spec.Normalize(); err != nil {
 		return View{}, ErrInvalid{err}
 	}
@@ -639,12 +669,14 @@ func (m *Manager) probeAll(ctx context.Context) {
 			m.closeStats(id)
 		}
 	}
+	answers := m.askEvery(ctx, dbs)
 	for _, d := range dbs {
-		m.probe(ctx, d)
+		m.read(ctx, d, answers[d.ID])
 		m.reconcile(ctx, d.ID)
 		if m.DatabaseHeld != nil && m.DatabaseHeld(d.ID) {
 			continue // nothing is scheduled on a database that waits
 		}
+		m.elsewhere(ctx, d)
 		if d.Engine == EngineValkey {
 			m.autoscale(ctx, d.ID)
 			m.restoreTick(ctx, d)
@@ -738,6 +770,14 @@ func (m *Manager) reconcile(ctx context.Context, id string) {
 	if st.LimitMiB == 0 {
 		st.LimitMiB = spec.Memory.Max
 	}
+	if st.Home == "" {
+		// Before any takeover can move the primary (place.go).
+		if home := m.homeRegion(ctx, d, spec, st, dataMembers(members)); home != "" {
+			st.Home = home
+			_ = m.st.SetDatabaseState(ctx, id, encode(st))
+		}
+	}
+
 	if d.Engine == EnginePostgres && !m.etcdUserReady(id) {
 		// Patroni needs its etcd user before any member starts. While etcd
 		// does not answer, wait without calling it: its timeouts would hold
@@ -761,7 +801,7 @@ func (m *Manager) reconcile(ctx context.Context, id string) {
 	for _, mb := range members {
 		// A replica or sentinel whose node is gone for good is replaced.
 		n, ok := m.nodes.Get(mb.NodeID)
-		gone := !ok || (n.Status == store.NodeNotReady && now.Sub(n.StatusAt) > lostAfter)
+		gone := !ok || (n.Status == store.NodeNotReady && now.Sub(n.StatusAt) > lostAfter && !m.nodes.Held(mb.NodeID))
 		if gone && !(mb.Kind == KindData && (mb.Ordinal == st.Primary || len(members) == 1)) {
 			m.log.Warn("replacing database member on a lost node", "database", d.Name, "member", mb.ID)
 			_ = m.st.DeleteDatabaseMember(ctx, mb.ID)
@@ -784,8 +824,28 @@ func (m *Manager) reconcile(ctx context.Context, id string) {
 			res, mem = 0.02, 16
 		}
 		ws := workload.Spec{Resources: workload.Resources{CPU: res, Memory: mem, MemoryMode: spec.MemoryMode}, Placement: workload.Placement{Strategy: "spread", Nodes: spec.Nodes}}
-		ws = ws.WithProjectNodes(m.projectNodes(ctx, d.EnvironmentID)).Avoiding(avoid)
-		nodeID, why := m.wl.PlaceSpec(ctx, ws)
+		ws = ws.WithProjectNodes(m.projectNodes(ctx, d.EnvironmentID))
+		// The home region and another zone first (place.go).
+		region := m.homeRegion(ctx, d, spec, st, data)
+		peers := data
+		if kind == KindSentinel {
+			peers = sents
+		}
+		var taken []string
+		for _, x := range peers {
+			taken = append(taken, m.regionOf(x.NodeID))
+		}
+		if kind == KindData {
+			region = memberRegion(region, spec.Regions, taken, freeIn(m.nodes.List(), region, avoid))
+		} else {
+			region = fewest(sentinelRegions(region, spec.Regions, m.readyRegions(), across(spec)), taken)[0]
+		}
+		var nodeID, why string
+		for _, a := range memberAvoid(m.nodes.List(), avoid, region) {
+			if nodeID, why = m.wl.PlaceSpec(ctx, ws.Avoiding(a)); nodeID != "" {
+				break
+			}
+		}
 		if nodeID == "" && len(avoid) > 0 {
 			// Fewer nodes than members (one server): share a node rather
 			// than run none. A replica there still serves reads and
@@ -872,7 +932,7 @@ func (m *Manager) reconcile(ctx context.Context, id string) {
 	// Send specs: new or not yet started members, and changed specs one at a
 	// time (replicas and sentinels first; the primary after a failover).
 	rolling := false
-	for _, mb := range append(slices.Clone(sents), data...) {
+	for _, mb := range append(slices.Clone(sents), primaryLast(data, st.Primary)...) {
 		ts := m.taskSpec(d, spec, st, sec, mb)
 		h := specHash(ts)
 		switch {
@@ -1003,6 +1063,12 @@ func (m *Manager) memberSpec(d store.Database, spec Spec, st State, sec Secrets,
 	ts := m.taskSpec(d, spec, st, sec, mb)
 	hash := specHash(ts)
 	if d.Engine == EnginePostgres {
+		// Where the members are, also after the hash (place.go).
+		if mb.Kind == KindData {
+			if err := setTags(ts, m.memberTags(context.Background(), d, spec, st, mb)); err != nil {
+				return nil, "", err
+			}
+		}
 		// After the hash: upgrading restarts no running member. Never sent
 		// without it, so a member cannot start empty by accident. A rebuild
 		// under way keeps its restore.
@@ -1026,6 +1092,9 @@ func (m *Manager) resolve(ts *agentv1.TaskSpec) *agentv1.TaskSpec {
 }
 
 func (m *Manager) send(ctx context.Context, d store.Database, spec Spec, st State, sec Secrets, mb *store.DatabaseMember) {
+	if m.waitsForHome(ctx, d, spec, st, *mb) {
+		return // asked again at the next reconcile
+	}
 	ts, hash, err := m.memberSpec(d, spec, st, sec, *mb)
 	if err != nil {
 		m.log.Error("protect database member", "member", mb.ID, "err", err)
@@ -1359,6 +1428,9 @@ func (m *Manager) Directory(ctx context.Context, vip func(index int) string, poo
 			r.Backends = w.Backends // no replica: reads go to the primary
 		}
 		sort.Strings(r.Backends)
+		if lc := m.leaderCheck(d, members); lc != nil {
+			w.Leader, r.Leader, r.Replicas = lc, lc, true
+		}
 		svcs = append(svcs, &agentv1.VirtualService{Id: "dbw" + short, Vip: rwIP, Ports: []*agentv1.VirtualPort{w}},
 			&agentv1.VirtualService{Id: "dbr" + short, Vip: roIP, Ports: []*agentv1.VirtualPort{r}})
 	}
@@ -1375,4 +1447,41 @@ func (m *Manager) liveOf(id string) *Live {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.live[id]
+}
+
+// MemberNodes is which node each running data member's address is on.
+func (m *Manager) MemberNodes(ctx context.Context) map[string]string {
+	out := map[string]string{}
+	all, err := m.st.ListDatabases(ctx)
+	if err != nil {
+		return out
+	}
+	for _, d := range all {
+		members, err := m.st.DatabaseMembers(ctx, d.ID)
+		if err != nil {
+			continue
+		}
+		for _, mb := range members {
+			if mb.Kind == KindData && mb.IP != "" {
+				out[mb.IP] = mb.NodeID
+			}
+		}
+	}
+	return out
+}
+
+// primaryLast orders members for restarting one at a time: the primary after
+// the others, so that the database switches over once.
+func primaryLast(members []store.DatabaseMember, primary int) []store.DatabaseMember {
+	out := slices.Clone(members)
+	slices.SortStableFunc(out, func(a, b store.DatabaseMember) int {
+		switch {
+		case (a.Ordinal == primary) == (b.Ordinal == primary):
+			return 0
+		case a.Ordinal == primary:
+			return 1
+		}
+		return -1
+	})
+	return out
 }

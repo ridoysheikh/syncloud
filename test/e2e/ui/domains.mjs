@@ -102,7 +102,7 @@ await step(admin, "an administrator signs in and opens Domains: nothing is regis
 await step(admin, "Cloudflare refuses a wrong token, accepts the right one and offers its zones", async () => {
   await admin.getByRole("main").getByRole("link", { name: /DNS providers/ }).click();
   await admin.getByText("No DNS provider").first().waitFor();
-  await admin.getByRole("main").getByRole("link", { name: /Connect Cloudflare/ }).click();
+  await admin.getByRole("main").getByRole("link", { name: /Connect a provider/ }).click();
   await admin.getByLabel("API token").fill("not-the-token");
   await admin.getByRole("button", { name: "Connect" }).click();
   await admin.getByText(/token was refused/i).waitFor();
@@ -268,10 +268,10 @@ await step(admin, "a manual domain delegates _acme-challenge with one CNAME: the
   await admin.getByText("Delegated by a CNAME to example.test").waitFor();
   await admin.getByRole("button", { name: "Add domain" }).click();
   await admin.waitForURL(/\/domains\/deleg\.test$/);
-  await admin.getByText("via example.test").first().waitFor(); // the overview says how it is answered
 
   await admin.getByRole("tab", { name: "Challenge" }).click();
   await admin.getByText("Check a name").waitFor();
+  await admin.getByText("via example.test").first().waitFor(); // how it is answered
   await admin.getByText("not created yet").waitFor(); // a manual domain: the person makes the CNAME
   await admin.getByText(/This domain has no provider, so create this one record/).waitFor();
   const codes = await admin.locator("code").allInnerTexts();
@@ -500,8 +500,8 @@ await step(admin, "SynCloud's own challenge server: one click on (sslip.io deleg
   await admin.getByText("SynCloud's challenge server (one CNAME)").waitFor();
   await admin.getByRole("button", { name: "Add domain" }).click();
   await admin.waitForURL(/\/domains\/builtin\.test$/);
-  await admin.getByText("by SynCloud").first().waitFor();
   await admin.getByRole("tab", { name: "Challenge" }).click();
+  await admin.getByText("by SynCloud").first().waitFor();
   await admin.getByText("not created yet").waitFor();
   const codes = await admin.locator("code").allInnerTexts();
   const target = codes.map((c) => c.trim()).find((c) => /^[0-9a-f]{12}\._acme-challenge\.203-0-113-9\.sslip\.io$/.test(c));
@@ -553,7 +553,7 @@ await step(teammate, "a teammate who edits one domain sees it, but not the key e
   dismissErrors(teammate);
   await teammate.goto(`${BASE}/domains/example.test`);
   await teammate.getByText("Name servers").waitFor();
-  await teammate.getByRole("tab", { name: "Certificates" }).click();
+  // The certificates are listed on the Setup tab, which is the one open.
   await teammate.locator("tr", { hasText: "*.sub.example.test" }).getByRole("link").first().click();
   await teammate.getByRole("tab", { name: "Details" }).click();
   await teammate.getByRole("button", { name: /Export key and chain/ }).click();

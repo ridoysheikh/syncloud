@@ -21,6 +21,13 @@ type snapRecord struct {
 	// TriedAt and Error: the last attempt.
 	TriedAt *time.Time `json:"triedAt,omitempty"`
 	Error   string     `json:"error,omitempty"`
+	// Changes is the primary's writeMark when At was copied, SameAt when it
+	// was last seen unchanged, TookSeconds how long that copy ran, and
+	// Failures the attempts since.
+	Changes     string     `json:"changes,omitempty"`
+	SameAt      *time.Time `json:"sameAt,omitempty"`
+	TookSeconds int        `json:"tookSeconds,omitempty"`
+	Failures    int        `json:"failures,omitempty"`
 	// Restore: the database was created from a snapshot.
 	Restore *SnapshotRestoreState `json:"restore,omitempty"`
 }
@@ -29,6 +36,14 @@ func parseSnapRecord(raw string) snapRecord {
 	var r snapRecord
 	_ = json.Unmarshal([]byte(raw), &r)
 	return r
+}
+
+// sure is when the newest copy was last known to hold the data.
+func (r snapRecord) sure() *time.Time {
+	if r.At != nil && r.SameAt != nil && r.SameAt.After(*r.At) {
+		return r.SameAt
+	}
+	return r.At
 }
 
 // stale reports whether the last snapshot is not in the current storage.

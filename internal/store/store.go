@@ -28,16 +28,33 @@ type Store struct {
 	R *sql.DB
 }
 
+// Options change how the database is opened.
+type Options struct {
+	// ManualCheckpoint leaves the write-ahead log to the caller. A controller
+	// with standbys copies the log to them before it is folded into the
+	// database (internal/replica).
+	ManualCheckpoint bool
+}
+
 func Open(ctx context.Context, path string) (*Store, error) {
+	return OpenWith(ctx, path, Options{})
+}
+
+// OpenWith is Open with options.
+func OpenWith(ctx context.Context, path string, o Options) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)
 	}
-	dsn := "file:" + path + "?" + url.Values{"_pragma": {
+	pragmas := []string{
 		"journal_mode(WAL)",
 		"busy_timeout(5000)",
 		"foreign_keys(ON)",
 		"synchronous(NORMAL)",
-	}}.Encode()
+	}
+	if o.ManualCheckpoint {
+		pragmas = append(pragmas, "wal_autocheckpoint(0)")
+	}
+	dsn := "file:" + path + "?" + url.Values{"_pragma": pragmas}.Encode()
 
 	w, err := sql.Open("sqlite", dsn)
 	if err != nil {

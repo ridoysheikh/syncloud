@@ -75,10 +75,10 @@ func (a *app) projectsCmd() *cobra.Command {
 	deployments.Flags().StringVarP(&depEnv, "environment", "e", "", "only this environment")
 	deployments.Flags().StringVar(&depService, "service", "", "only this service")
 	deployments.Flags().StringVar(&depStatus, "status", "", "only this status (in_progress, succeeded, failed, rolled_back, cancelled, …)")
-	var updDesc string
+	var updDesc, updRegion string
 	var updWindow int
 	update := &cobra.Command{
-		Use: "update PROJECT", Short: "Change a project's description or rollback window", Args: cobra.ExactArgs(1),
+		Use: "update PROJECT", Short: "Change a project's description, rollback window or home region", Args: cobra.ExactArgs(1),
 		Annotations: op("updateProject"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := a.client()
@@ -93,19 +93,28 @@ func (a *app) projectsCmd() *cobra.Command {
 			if cmd.Flags().Changed("rollback-window") {
 				window = &updWindow
 			}
-			if desc == nil && window == nil {
-				return errors.New("nothing to change: give --description or --rollback-window")
+			var region *string
+			if cmd.Flags().Changed("home-region") {
+				region = &updRegion
 			}
-			pr, err := c.UpdateProject(ctx(cmd), args[0], desc, window)
+			if desc == nil && window == nil && region == nil {
+				return errors.New("nothing to change: give --description, --rollback-window or --home-region")
+			}
+			pr, err := c.UpdateProject(ctx(cmd), args[0], desc, window, region)
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(a.out, "Updated project %s (rollback window: %d revisions)\n", pr.Name, pr.RollbackWindow)
+			home := pr.HomeRegion
+			if home == "" {
+				home = "any"
+			}
+			fmt.Fprintf(a.out, "Updated project %s (rollback window: %d revisions, home region: %s)\n", pr.Name, pr.RollbackWindow, home)
 			return nil
 		},
 	}
 	update.Flags().StringVar(&updDesc, "description", "", "description")
 	update.Flags().IntVar(&updWindow, "rollback-window", 10, "revisions whose images registry cleanup keeps (1–50)")
+	update.Flags().StringVar(&updRegion, "home-region", "", "region the project's services run in (\"\" = any)")
 	var addrEnv string
 	addresses := &cobra.Command{
 		Use: "addresses PROJECT", Aliases: []string{"domains"}, Short: "Every address of a project's services: generated, custom domains and public ports", Args: cobra.ExactArgs(1),

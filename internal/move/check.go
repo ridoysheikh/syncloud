@@ -1,5 +1,7 @@
 package move
 
+import "strings"
+
 // Facts are what a move checks before it starts, and again before it stops
 // anything.
 type Facts struct {
@@ -12,8 +14,10 @@ type Facts struct {
 	// AtRisk are the things that are not backed up, with the reason.
 	AtRisk []string
 	// Busy is work under way that a move would cut off.
-	Busy      []string
-	Databases []Database
+	Busy []string
+	// Controllers are the standbys and witnesses.
+	Controllers []string
+	Databases   []Database
 }
 
 // Report is what stands in the way, and what a person should know.
@@ -31,6 +35,9 @@ func Evaluate(f Facts) Report {
 	}
 	if f.Recovering {
 		add("a recovery is running: let it finish first")
+	}
+	if len(f.Controllers) > 0 {
+		add("remove the standby controllers and witnesses first under Settings → Controllers, and add them again after the move: " + strings.Join(f.Controllers, ", "))
 	}
 	for _, n := range f.Offline {
 		add("server " + n + " is not connected")

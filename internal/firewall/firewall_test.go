@@ -236,3 +236,17 @@ func TestRenderPublishedPorts(t *testing.T) {
 		}
 	}
 }
+
+// Traffic the host itself sends to a service address has the server's public
+// source address; it must be rewritten or WireGuard drops it on the far node.
+func TestVIPFromTheHostIsMasqueraded(t *testing.T) {
+	cfg := &agentv1.NetworkConfig{ContainerSubnet: "10.91.2.0/24", MeshCidr: "10.90.0.0/16", ContainerCidr: "10.91.0.0/16", ServiceCidr: "10.92.0.0/16"}
+	out, err := Render(cfg, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `ct original ip daddr 10.92.0.0/16 ip saddr != { 10.90.0.0/16, 10.91.0.0/16 } oifname "` + Interface + `" masquerade`
+	if !strings.Contains(out, want) {
+		t.Errorf("missing %q in:\n%s", want, out)
+	}
+}

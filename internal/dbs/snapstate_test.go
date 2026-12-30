@@ -21,7 +21,7 @@ func TestStaleStateWriteKeepsSnapshotRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	stale := mustDB(t, m, kv.ID).State
-	m.recordSnapshot(ctx, kv.ID, kvStorage(t, m, kv.ID), now.Add(-time.Hour), nil)
+	m.recordSnapshot(ctx, kv.ID, kvStorage(t, m, kv.ID), now.Add(-time.Hour), "", 0, nil)
 	if err := m.st.SetDatabaseState(ctx, kv.ID, stale); err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestSnapshotsStayWhereTheyWereTaken(t *testing.T) {
 		sec, _ := m.secrets(mustDB(t, m, kv.ID))
 		sec.SnapshotKey = newWalgKey()
 		setSecrets(t, m, kv.ID, sec)
-		m.recordSnapshot(ctx, kv.ID, kvStorage(t, m, kv.ID), now.Add(-time.Hour), nil)
+		m.recordSnapshot(ctx, kv.ID, kvStorage(t, m, kv.ID), now.Add(-time.Hour), "", 0, nil)
 
 		m.Recovery = newStorage
 		if it := itemOf(m.ProtectionItems(ctx), "kv"); it.State != dr.StateAtRisk {

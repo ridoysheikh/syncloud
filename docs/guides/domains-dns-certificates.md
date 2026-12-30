@@ -2,7 +2,7 @@
 
 One place for every domain, its DNS records and every TLS certificate: **Domains** in the dashboard, `synctl domains`, `synctl dns` and `synctl certs`, and an API your own apps can call.
 
-SynCloud **manages and instructs**; it is not a name server. You keep your DNS where it is. With **Cloudflare** connected, SynCloud writes the records itself; with any other DNS host, it shows exactly which records to create and checks them live.
+SynCloud **manages and instructs**; you keep your DNS where it is. The one subdomain you can hand to SynCloud's own name servers is [Global DNS](global-dns.md). With a **DNS provider** connected (Cloudflare, Route 53, DigitalOcean, Hetzner or your own endpoint), SynCloud writes the records itself; with any other DNS host, it shows exactly which records to create and checks them live.
 
 ## Register a domain
 
@@ -10,7 +10,7 @@ SynCloud **manages and instructs**; it is not a name server. You keep your DNS w
 
 | | What SynCloud does |
 | --- | --- |
-| **Cloudflare** (a connected provider) | Creates the records a service needs, removes duplicates, and writes and removes the TXT records for wildcard certificates. |
+| **A connected provider** | Creates the records a service needs, removes duplicates, switches names away from dead load balancers, and writes and removes the TXT records for wildcard certificates. |
 | **Manual** (any DNS host) | Shows the records to create, checks them live, and asks you to add a TXT record for a wildcard certificate (again at each renewal). |
 
 ```sh
@@ -21,9 +21,40 @@ synctl domains add example.org                            # manual
 
 A new domain can be used by **all projects**, wildcards included. Narrow it any time to chosen projects (and whether they may use wildcards): **Domain → Access**, or `synctl domains update example.com --project shop --project blog`. Names outside every registered domain stay free for everyone, as before, and a service that already uses a name keeps working: grants only decide who may *add* names. The platform's own names (the base domain, `registry.`, `git.`, `agent.`, `db.`) are never available.
 
-### The Cloudflare token
+### Connect a provider
 
-Create it at **My Profile → API Tokens** with `Zone · Zone · Read` and `Zone · DNS · Edit` on the zones SynCloud should manage. Add `Zone · SSL and Certificates · Edit` to issue origin certificates. The token is checked when you connect it, sealed in the database and never shown again; **DNS providers → Replace token** swaps it. Disconnecting a provider leaves its domains as manual ones and keeps their certificates.
+**Domains → DNS providers → Connect a provider**, or `synctl dns providers add NAME --type TYPE --token …`:
+
+| Type | Token | What the credential needs |
+| --- | --- | --- |
+| `cloudflare` | an API token | `Zone · Zone · Read` and `Zone · DNS · Edit` on the zones (**My Profile → API Tokens**); `Zone · SSL and Certificates · Edit` too for origin certificates |
+| `route53` | `ACCESS_KEY_ID:SECRET_ACCESS_KEY` | `route53:ListHostedZones`, `GetHostedZone`, `ListResourceRecordSets`, `ChangeResourceRecordSets`. Private zones are not listed; alias records are shown and left alone |
+| `digitalocean` | an API token | the `domain` scopes |
+| `hetzner` | an API token | a **Read & Write** token of the Hetzner Console project holding the zones (old DNS Console tokens do not work) |
+| `webhook` | `URL SECRET` | your own endpoint, below |
+
+The credential is checked when you connect it, sealed in the database and never shown again; **Replace token** swaps it. Disconnecting a provider leaves its domains as manual ones and keeps their certificates. Only Cloudflare has a proxy, so the proxy switch appears only on its domains. Wildcard certificates work with every type.
+
+### Your own endpoint (webhook)
+
+For a DNS service SynCloud does not know, run a small HTTP service and give its URL and a secret you choose. HTTPS, or plain HTTP to a private IP address. Every call is one `POST` with a JSON body:
+
+```json
+{"action": "create", "zoneId": "example.com", "id": "", "record": {"type": "A", "name": "shop.example.com", "content": "203.0.113.5", "ttl": 60}}
+```
+
+| `action` | Sent | Answer with |
+| --- | --- | --- |
+| `verify` | — | `{}` |
+| `zones` | — | `{"zones": [{"id", "name", "nameServers"}]}` |
+| `records` | `zoneId` | `{"records": [record]}` |
+| `create` | `zoneId`, `record` | `{"record": record}` with its `id` |
+| `update` | `zoneId`, `id`, `record` | `{"record": record}` |
+| `delete` | `zoneId`, `id` | `{}` |
+
+A record is `{"id", "type", "name", "content", "ttl", "priority", "comment"}`: `name` is the full name without a final dot, `ttl` in seconds (1 means automatic), and `id` is any string of yours that stays the same for the record. Fail with a status from 300 up and `{"error": "why"}`.
+
+**Check the signature.** `X-SynCloud-Signature` is `sha256=` followed by the hex HMAC-SHA256, with your secret, of `X-SynCloud-Timestamp`, a dot, and the body. Refuse a timestamp that is more than a few minutes old.
 
 ## DNS records
 
@@ -50,6 +81,18 @@ Pointing works from what the name needs, not from what you clicked:
 7. Running it again changes nothing.
 
 **Clean up** (`synctl dns cleanup example.com --apply`) removes exact duplicates and the `_acme-challenge` records SynCloud left behind. Another tool's challenge records are listed and never touched.
+
+### Follow the load balancers
+
+Turn on **Keep it following the load balancers** when you point a name (`synctl dns point example.com shop --follow`), and the name holds only the load balancers that answer:
+
+- Nodes in other places open TLS on port 443 of every load balancer every 5 seconds. One that fails three rounds in a row is taken out of the name; it is put back after 60 seconds without a failure.
+- The records have a TTL of 60 seconds, so visitors reach a working address within about 90 seconds.
+- A name is never left empty: if none answers, its records stay. If most fail at once, or the controller itself is offline, the last decision stands for two minutes.
+- Records you made by hand are never changed or removed. The page says when one holds a dead address: delete it and SynCloud adds its own.
+- If the provider refuses or is down, SynCloud tries again every 30 seconds and raises one alert per name.
+
+**Domain → Records** lists the names that follow and their state (`synctl dns following example.com`); **Stop following** (`synctl dns unfollow example.com shop`) leaves the records as they are. Following needs a connected provider: a manual domain cannot switch by itself. Names pointed before this release follow only once you point them again with the option on.
 
 ### Look a name up
 
@@ -197,4 +240,4 @@ An app that terminates TLS itself (a mail server) can fetch a certificate and it
 - SynCloud is not a name server: name servers and registrar settings stay with you. Delegating `_acme-challenge` does not change that: the CNAME points at a name in a domain you already keep at a provider.
 - SynCloud's server needs UDP and TCP port 53 reachable from the internet on the controller's address, and a challenge zone that nothing else uses. Without those, use the provider or the external way.
 - A delegated challenge needs the validation domain's provider to stay connected. If it is removed the domain falls back to *by hand* (the Challenge tab says so), and the certificate keeps serving until it expires.
-- Cloudflare is the first provider. Others (Route 53, DigitalOcean, Hetzner) can follow behind the same interface; any domain works without one.
+- Any domain works without a provider; it then cannot follow the load balancers.

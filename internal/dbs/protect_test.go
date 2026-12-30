@@ -165,7 +165,7 @@ func TestProtectionItems(t *testing.T) {
 	if _, err := m.st.FinishDatabaseBackup(ctx, run.ID, "ok", "", now.Add(-50*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	m.recordSnapshot(ctx, kv.ID, kvStorage(t, m, kv.ID), now.Add(-time.Hour), nil)
+	m.recordSnapshot(ctx, kv.ID, kvStorage(t, m, kv.ID), now.Add(-time.Hour), "", 0, nil)
 	items = m.ProtectionItems(ctx)
 	if it := itemOf(items, "orders"); it.State != dr.StateProtected || it.LastBackup == nil {
 		t.Errorf("backed up an hour ago: %+v", it)

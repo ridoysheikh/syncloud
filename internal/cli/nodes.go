@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+
+	"github.com/ridoysheikh/syncloud/internal/client"
 )
 
 func (a *app) nodesCmd() *cobra.Command {
@@ -31,12 +33,14 @@ func (a *app) nodesCmd() *cobra.Command {
 						mem = fmt.Sprintf("%s/%s", bytesIEC(m.MemoryUsedBytes), bytesIEC(m.MemoryTotalBytes))
 						disk = fmt.Sprintf("%.0f%%", pct(m.DiskUsedBytes, m.DiskTotalBytes))
 					}
-					rows = append(rows, []string{n.Name, n.Status, orDash(n.Info.OS), cpu, mem, disk, ago(n.LastSeenAt), n.ID})
+					rows = append(rows, []string{n.Name, n.Status, orDash(n.Region), orDash(n.Zone), orDash(n.Info.OS), cpu, mem, disk, ago(n.LastSeenAt), n.ID})
 				}
-				return a.printer().table(ns, []string{"NAME", "STATUS", "OS", "CPU", "MEMORY", "DISK", "LAST SEEN", "ID"}, rows)
+				return a.printer().table(ns, []string{"NAME", "STATUS", "REGION", "ZONE", "OS", "CPU", "MEMORY", "DISK", "LAST SEEN", "ID"}, rows)
 			},
 		},
 		a.deleteNodeCmd(),
+		a.labelNodeCmd(),
+		a.suggestPlacesCmd(),
 		a.schedulableCmd("cordon", "Stop placing new tasks on a node", false),
 		a.schedulableCmd("uncordon", "Allow new tasks on a node again (ends a drain)", true),
 		&cobra.Command{
@@ -176,6 +180,92 @@ func (a *app) schedulableCmd(use, short string, on bool) *cobra.Command {
 			return nil
 		},
 	}
+}
+
+func (a *app) labelNodeCmd() *cobra.Command {
+	var region, zone string
+	cmd := &cobra.Command{
+		Use: "label NODE", Short: "Say which region and zone a node is in", Args: cobra.ExactArgs(1),
+		Long: `Sets where a node is. Copies of a service are spread over zones, and callers
+use the nearest one. A value set here wins over the node pool's label and the
+provider's metadata; an empty value ("") hands the choice back to them.`,
+		Example: `  synctl nodes label w1 --region eu-central --zone contabo-nbg
+  synctl nodes label w1 --zone ""`,
+		Annotations: op("setNodeLabels"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if !cmd.Flags().Changed("region") && !cmd.Flags().Changed("zone") {
+				return fmt.Errorf("give --region, --zone or both")
+			}
+			c, err := a.client()
+			if err != nil {
+				return err
+			}
+			id, err := nodeID(cmd, c, args[0])
+			if err != nil {
+				return err
+			}
+			// A flag that was not given keeps what was set.
+			ns, err := c.ListNodes(ctx(cmd))
+			if err != nil {
+				return err
+			}
+			var p client.NodePlace
+			for _, n := range ns {
+				if n.ID == id {
+					p = n.PlaceByHand
+				}
+			}
+			if cmd.Flags().Changed("region") {
+				p.Region = region
+			}
+			if cmd.Flags().Changed("zone") {
+				p.Zone = zone
+			}
+			n, err := c.SetNodeLabels(ctx(cmd), id, p)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(a.out, "Node %s is in region %s, zone %s\n", n.Name, orDash(n.Region), orDash(n.Zone))
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&region, "region", "", "region, e.g. eu-central")
+	cmd.Flags().StringVar(&zone, "zone", "", "zone inside the region, e.g. a datacentre")
+	return cmd
+}
+
+func (a *app) suggestPlacesCmd() *cobra.Command {
+	var apply bool
+	cmd := &cobra.Command{
+		Use: "suggest-places", Short: "Suggest regions and zones from the round trips between nodes", Args: cobra.NoArgs,
+		Annotations: op("suggestNodePlaces"),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			c, err := a.client()
+			if err != nil {
+				return err
+			}
+			list, err := c.SuggestNodePlaces(ctx(cmd))
+			if err != nil {
+				return err
+			}
+			rows := make([][]string, 0, len(list))
+			for _, s := range list {
+				rows = append(rows, []string{s.Name, s.Region, s.Zone})
+			}
+			if !apply {
+				return a.printer().table(list, []string{"NODE", "REGION", "ZONE"}, rows)
+			}
+			for _, s := range list {
+				if _, err := c.SetNodeLabels(ctx(cmd), s.NodeID, client.NodePlace{Region: s.Region, Zone: s.Zone}); err != nil {
+					return fmt.Errorf("label %s: %w", s.Name, err)
+				}
+				fmt.Fprintf(a.out, "Node %s: region %s, zone %s\n", s.Name, s.Region, s.Zone)
+			}
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&apply, "apply", false, "set the suggested labels")
+	return cmd
 }
 
 func (a *app) deleteNodeCmd() *cobra.Command {

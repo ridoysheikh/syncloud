@@ -90,3 +90,21 @@ func TestWorkerKeepsWhatItNeeds(t *testing.T) {
 		}
 	}
 }
+
+// A name server for the delegated subdomain takes queries from anyone.
+func TestFirewallOpensDNSOnNameServers(t *testing.T) {
+	opts := Options{IsNameServer: func(name string) bool { return name == "lb1" }}
+	ids := func(name string) []string {
+		var out []string
+		for _, r := range FirewallFor(store.NodeNetwork{NodeID: "n-" + name, NodeName: name}, nil, nil, opts).Rules {
+			out = append(out, r.Id)
+		}
+		return out
+	}
+	if got := ids("lb1"); !slices.Equal(got, []string{"builtin:nameserver-udp-53", "builtin:nameserver-tcp-53"}) {
+		t.Errorf("name server %v", got)
+	}
+	if got := ids("w1"); len(got) != 0 {
+		t.Errorf("worker %v", got)
+	}
+}

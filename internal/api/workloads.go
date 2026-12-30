@@ -76,6 +76,9 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 	}
 	now := s.now().UTC().Truncate(1e9)
 	p := store.Project{ID: auth.NewID("prj_"), Name: req.Name, Description: req.Description, CreatedAt: now}
+	if s.nodes != nil {
+		p.HomeRegion = homeRegionFor(s.nodes.List())
+	}
 	env := store.Environment{ID: auth.NewID("env_"), ProjectID: p.ID, Name: req.Environment, CreatedAt: now}
 	if err := s.store.CreateProject(r.Context(), p, env); errors.Is(err, store.ErrNameTaken) {
 		writeError(w, http.StatusConflict, CodeConflict, "project "+req.Name+" already exists")
@@ -86,7 +89,7 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 	}
 	u, _ := currentUser(r.Context())
 	s.audit(r, u.ID, "project:Create", "srn:syncloud:project/"+p.Name, nil)
-	writeJSON(w, http.StatusCreated, map[string]any{"id": p.ID, "name": p.Name, "description": p.Description, "nodes": []string{}, "createdAt": p.CreatedAt, "environments": []string{env.Name}})
+	writeJSON(w, http.StatusCreated, map[string]any{"id": p.ID, "name": p.Name, "description": p.Description, "nodes": []string{}, "homeRegion": p.HomeRegion, "createdAt": p.CreatedAt, "environments": []string{env.Name}})
 }
 
 func (s *Server) project(w http.ResponseWriter, r *http.Request) (store.Project, bool) {

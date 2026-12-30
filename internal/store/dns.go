@@ -300,6 +300,53 @@ func (s *Store) DeleteManagedRecord(ctx context.Context, providerID, recordID st
 	return err
 }
 
+// FollowedName is a name whose records follow the load balancers.
+type FollowedName struct {
+	Zone, Name, Project string
+	Proxied             *bool // nil: leave as it is
+	CreatedAt           time.Time
+}
+
+// ListFollowedNames returns the followed names of a zone, or of all ("").
+func (s *Store) ListFollowedNames(ctx context.Context, zone string) ([]FollowedName, error) {
+	rows, err := s.R.QueryContext(ctx,
+		`SELECT zone, name, project, proxied, created_at FROM dns_followed_names WHERE (? = '' OR zone = ?) ORDER BY zone, name`, zone, zone)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []FollowedName
+	for rows.Next() {
+		var f FollowedName
+		var at int64
+		if err := rows.Scan(&f.Zone, &f.Name, &f.Project, &f.Proxied, &at); err != nil {
+			return nil, err
+		}
+		f.CreatedAt = time.Unix(at, 0).UTC()
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) PutFollowedName(ctx context.Context, f FollowedName) error {
+	_, err := s.W.ExecContext(ctx,
+		`INSERT INTO dns_followed_names (zone, name, project, proxied, created_at) VALUES (?, ?, ?, ?, ?)
+		 ON CONFLICT (zone, name) DO UPDATE SET project = excluded.project, proxied = excluded.proxied`,
+		f.Zone, f.Name, f.Project, f.Proxied, f.CreatedAt.Unix())
+	return err
+}
+
+func (s *Store) DeleteFollowedName(ctx context.Context, zone, name string) error {
+	res, err := s.W.ExecContext(ctx, `DELETE FROM dns_followed_names WHERE zone = ? AND name = ?`, zone, name)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func boolInt(b bool) int {
 	if b {
 		return 1

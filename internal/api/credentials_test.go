@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -194,5 +195,47 @@ func TestRegistryTokenEndpoint(t *testing.T) {
 	}
 	if !limited {
 		t.Fatal("failed registry logins were not limited")
+	}
+}
+
+// While no leader answers, a standby issues registry tokens from its copy of
+// the database: for pulls only, since it changes nothing.
+func TestStandbyIssuesPullTokensOnly(t *testing.T) {
+	var opts Options
+	e := newEnv(t, func(o *Options) { opts = *o })
+	signIn(t, e)
+	_, key := e.do(t, "POST", "/api/v1/iam/access-keys", map[string]string{}, nil)
+
+	standby := httptest.NewServer(PullTokens(opts.Store, opts.Secrets, opts.Registry, opts.Log))
+	t.Cleanup(standby.Close)
+	get := func(secret, query string) (int, string) {
+		req, _ := http.NewRequest("GET", standby.URL+"/api/v1/registry/token?"+query, nil)
+		req.SetBasicAuth(key["id"].(string), secret)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		tok, _ := out["token"].(string)
+		if tok == "" {
+			return resp.StatusCode, ""
+		}
+		b, _ := base64.RawURLEncoding.DecodeString(strings.Split(tok, ".")[1])
+		return resp.StatusCode, string(b)
+	}
+	secret := key["secretAccessKey"].(string)
+	code, claims := get(secret, "service=syncloud-registry&scope=repository:shop/api:pull,push,delete&scope=registry:catalog:*&scope=repository:shop/web:*")
+	if code != 200 || !strings.Contains(claims, `"name":"shop/api","actions":["pull"]`) {
+		t.Fatalf("pull: %d %s", code, claims)
+	}
+	for _, more := range []string{`"push"`, `"delete"`, `"*"]`, `catalog`, `shop/web`} {
+		if strings.Contains(claims, more) {
+			t.Errorf("a standby granted %s: %s", more, claims)
+		}
+	}
+	if code, _ := get("wrong", "scope=repository:shop/api:pull"); code != 401 {
+		t.Errorf("wrong secret: %d", code)
 	}
 }

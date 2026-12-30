@@ -8,11 +8,14 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math/rand/v2"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
@@ -22,6 +25,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/agent/docker"
 	"github.com/ridoysheikh/syncloud/internal/firewall"
 	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
+	"github.com/ridoysheikh/syncloud/internal/geodns"
 )
 
 const (
@@ -67,6 +71,18 @@ type Manager struct {
 	discovery *agentv1.Discovery // service directory (VIPs and DNS records)
 	dns       *dnssrv.Server
 
+	// Delegated subdomains this node answers for (geodns.go).
+	zones    *agentv1.DNSZones
+	geo      *geodns.Server
+	geoMu    sync.Mutex // orders starting and stopping it
+	geoOn    []string
+	geoFor   []netip.Addr
+	geoAddrs func() []netip.Addr
+	geoParts geoParts // a location table on its way (geotable.go)
+	checks   *geodns.Checker
+	table    atomic.Pointer[geoTable]
+	geoPort  int
+
 	// Firewall counters (§8.3). The table is replaced on every change, which
 	// resets nftables counters, so totals are carried over here.
 	countMu  sync.Mutex
@@ -76,15 +92,42 @@ type Manager struct {
 	secErr   string
 
 	listenersAt time.Time // listening sockets last reported
+
+	// What is kept on disk for a reboot without the controller (saved.go).
+	connected bool              // a controller session is open
+	widened   bool              // the full service lists are applied
+	taskIPs   map[string]string // task ID → address, as last seen with the controller
+	saveMu    sync.Mutex
+	lastSaved []byte
+
+	// Database addresses the node moved itself while the controller is away
+	// (leader.go).
+	disconnectedAt time.Time
+	moved          map[string][]string // service ID/port → backends
+	// How often in a row each copy could not be reached meanwhile
+	// (deadcopy.go).
+	copyFails map[string]int
 }
 
 // New loads (or creates) the node's WireGuard key. With enabled false the
 // manager does nothing and the node stays out of the mesh.
 func New(dataDir string, d *docker.Client, log *slog.Logger, enabled bool) (*Manager, error) {
 	m := &Manager{dataDir: dataDir, docker: d, log: log, enabled: enabled, rtt: map[string]float64{}, kick: make(chan struct{}, 1),
+		disconnectedAt: time.Now(),
+		geo:            geodns.New(), geoAddrs: publicAddresses, geoPort: dnsPort,
 		dns: dnssrv.New(DNSZone, log), ruleBase: map[string]firewall.Counts{}, dropSeen: map[firewall.DropKey]uint64{}, dropNew: map[firewall.DropKey]uint64{}}
+	m.geo.Locate = m.locate
+	m.geo.Rand = rand.Float64
+	m.checks = &geodns.Checker{Probe: m.probeLoadBalancer}
+	m.geo.Healthy = m.checks.Healthy
 	if !enabled {
 		return m, nil
+	}
+	if err := m.restoreGeoTable(); err != nil {
+		log.Warn("saved location table unreadable; waiting for the controller", "err", err)
+	}
+	if err := m.restoreTimes(); err != nil {
+		log.Warn("saved measured times unreadable; waiting for the controller", "err", err)
 	}
 	path := filepath.Join(dataDir, keyFile)
 	b, err := os.ReadFile(path)
@@ -103,6 +146,10 @@ func New(dataDir string, d *docker.Client, log *slog.Logger, enabled bool) (*Man
 		}
 	default:
 		return nil, err
+	}
+	// Carry on as before the restart until the controller says otherwise.
+	if err := m.restore(); err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Warn("saved network unreadable; waiting for the controller", "err", err)
 	}
 	return m, nil
 }
@@ -130,7 +177,7 @@ func (m *Manager) SubmitDiscovery(d *agentv1.Discovery) {
 	}
 	m.dns.SetRecords(recs)
 	m.mu.Lock()
-	m.discovery = d
+	m.discovery, m.moved = d, nil // the controller's word replaces the node's
 	m.mu.Unlock()
 	select {
 	case m.kick <- struct{}{}:
@@ -141,7 +188,7 @@ func (m *Manager) SubmitDiscovery(d *agentv1.Discovery) {
 func (m *Manager) services() []*agentv1.VirtualService {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.discovery.GetServices()
+	return m.servicesLocked()
 }
 
 func (m *Manager) security() *agentv1.SecurityPolicy {
@@ -184,22 +231,37 @@ func (m *Manager) Run(ctx context.Context) {
 	}
 	defer m.sys.close()
 	defer m.dns.Close()
+	defer m.geo.Close()
+	m.serveDNSZones() // as saved, before the controller says anything
+	go m.checks.Run(ctx, m.geoTargets)
 	t := time.NewTicker(30 * time.Second)
 	defer t.Stop()
 	probe := time.NewTicker(10 * time.Second)
 	defer probe.Stop()
 	confirm := time.NewTicker(2 * time.Second)
 	defer confirm.Stop()
+	save := time.NewTicker(saveEvery)
+	defer save.Stop()
+	leaders := time.NewTicker(leaderEvery)
+	defer leaders.Stop()
 	for {
 		select {
 		case <-ctx.Done():
+			if err := m.save(); err != nil {
+				m.log.Warn("save network", "err", err)
+			}
 			return
 		case <-m.kick:
 			m.applyLatest(ctx)
 		case <-t.C:
+			m.serveDNSZones() // the server's addresses may have changed
 			m.applyLatest(ctx)
 		case <-probe.C:
 			m.probePeers(ctx)
+		case <-save.C:
+			m.saveTick(ctx)
+		case <-leaders.C:
+			m.checkLeaders(ctx)
 		case <-confirm.C:
 			if m.confirmExpired() {
 				m.applyLatest(ctx)
@@ -230,6 +292,18 @@ func (m *Manager) applyLatest(ctx context.Context) {
 		m.lastErr = err.Error()
 		return
 	}
+	m.noteAppliedLocked(cfg)
+}
+
+// noteApplied records that cfg is in force and, for a changed firewall, starts
+// the wait for the controller to confirm it (§8.3).
+func (m *Manager) noteApplied(cfg *agentv1.NetworkConfig) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.noteAppliedLocked(cfg)
+}
+
+func (m *Manager) noteAppliedLocked(cfg *agentv1.NetworkConfig) {
 	if fw := m.firewallForLocked(cfg); !proto.Equal(fw, m.confirmedFW) && cfg.GetFirewall().GetConfirmTimeoutSeconds() > 0 && cfg.GetGeneration() != m.rejectedGen {
 		if m.pendingGen != cfg.GetGeneration() {
 			m.pendingFW, m.pendingGen = fw, cfg.GetGeneration()

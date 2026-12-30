@@ -52,6 +52,7 @@ A new install starts with a set of **System** rules that email the root user, th
 | Certificate expiring | within 14 days, or its renewal fails |
 | Controller disk almost full | above 85 % |
 | Service down or degraded | for 2 minutes |
+| Availability at risk | a new [weak point](#readiness-weak-points-before-they-fail) that would cause an outage lasts 10 minutes (no reminders) |
 
 They can be edited, turned off or deleted. **Restore defaults** on the Rules tab (or `synctl alerts rules restore-defaults`) brings back missing ones. While an alert stays active, a reminder goes out every 12 hours.
 
@@ -120,6 +121,74 @@ A failed deployment, build or job run opens an alert that stays active until it'
 It also resolves when the service or job is deleted. A deployment stopped by a failed pre-deploy job stays active until a deployment succeeds, because the new version never shipped.
 
 History is under **Alerts → History** (`synctl alerts events`), with each channel's delivery result.
+
+## When the whole platform dies
+
+Alerts come from the controller, so a dead cluster sends none. Let something outside it notice the silence.
+
+**Settings → Watchdog → Heartbeat** takes an address that the controller calls every minute while it is healthy: its database takes writes, services are being reconciled and no restore is under way. A standby calls only once it leads.
+
+1. At a free ping service (Healthchecks.io, Cronitor, Uptime Kuma and others), create a check that expects a call every **1 minute** and waits **5 minutes** before it alerts. The wait covers upgrades and take-overs.
+2. Paste its address into the card and save.
+3. Press **Send test**.
+
+The address is a secret, because knowing it is enough to fake a call: SynCloud stores it encrypted and shows only its host.
+
+```sh
+SYNCLOUD_HEARTBEAT_URL=https://ping.example.com/your-check synctl settings heartbeat set
+synctl settings heartbeat test
+synctl settings heartbeat get
+```
+
+### The watchdog program
+
+SynCloud has its own watcher too. It must run **outside** the cluster, on any other server, a home machine or a Raspberry Pi with systemd.
+
+1. **Settings → Watchdog → Watchdog program**: check the address to watch (your cluster's `/api/v1/system/health`), pick a channel and type its settings.
+2. Run the command the card shows on the other machine. It installs `syncloud-watchdog`, sends a test message and starts it.
+
+It asks every 30 seconds and tells you after 3 minutes without a good answer, and again when the address is back. When neither the addresses nor any public DNS resolver answer, its own internet is down and it says nothing.
+
+One watchdog can watch several clusters and any other web address, so two SynCloud clusters can each have one on a server of the other.
+
+When no address answers, the watchdog first checks that it is online itself: an outside DNS server (1.1.1.1, 8.8.8.8 or 9.9.9.9 on UDP 53) or the server of one of its channels must answer. If neither does, it says nothing and writes a warning to its log. It also checks this when it starts and in `--test`.
+
+The watchdog runs as its own user, `syncloud-watchdog`. The configuration is `/etc/syncloud-watchdog.json`, readable by root and that user only. To change it, edit the file and run `sudo systemctl restart syncloud-watchdog`. To remove the watchdog, run the installer with `--uninstall`.
+
+```json
+{
+  "targets": [{ "name": "production", "url": "https://cloud.example.com/api/v1/system/health" }],
+  "channels": [{ "type": "telegram", "botToken": "…", "chatId": "…" }],
+  "after": "3m"
+}
+```
+
+Channel types are `webhook`, `slack`, `discord`, `telegram` and `email`, with the fields of [alert channels](#2-add-more-notification-channels). An email channel needs its own `smtpHost` and `from`, because the platform's mail server is part of what may be down.
+
+## Readiness: weak points before they fail
+
+**Monitoring → Readiness** (`synctl readiness`) lists what would fail badly, worst first, with what to do about each.
+
+| Finding | Severity |
+|---|---|
+| A service with one task, or all its tasks on one server or in one zone | outage |
+| A database without a replica, or with every member in one zone | outage |
+| One load balancer server in front of public services | outage |
+| A domain that cannot move to another load balancer by itself | outage |
+| No standby controller, or no third vote | outage |
+| Data with no usable backup | outage |
+| Too little free memory to take over the tasks of the fullest server | degraded |
+| Two servers; a project without a home region in a cluster with several; a dashboard on an `sslip.io` name; no heartbeat or watchdog | advice |
+
+A cluster of one server gets one line instead of the list, plus any data that is not backed up. You see the findings about what you may read.
+
+A domain counts as able to move when it follows the load balancers (**Domains → Point**), is under your global DNS subdomain or an alias of a name that is, or points only at a floating IP or a provider's load balancer. A watchdog counts when it has asked within the last 10 minutes. A name that does not resolve is left out.
+
+### Alerts and accepted risks
+
+The System rule **Availability at risk** tells you when a new finding that would cause an outage has lasted 10 minutes, and when it is fixed. What is already weak when the rule first runs arrives as one summary message.
+
+**Accept this risk** on a finding (`synctl readiness accept KEY`, with the key from `synctl readiness`) keeps it listed as accepted and stops its alerts, until it is one of a worse severity or you choose **Stop accepting** (`synctl readiness unaccept KEY`). An acceptance also ends an hour after its finding has gone: should the same weakness come back, you are told again. Accepting takes more than seeing: administrators can accept any finding, a project owner the findings of their project.
 
 ## Workspace branding
 

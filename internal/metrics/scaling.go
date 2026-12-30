@@ -3,8 +3,6 @@ package metrics
 import (
 	"context"
 	"fmt"
-	"net/http"
-	"strings"
 	"time"
 )
 
@@ -13,17 +11,8 @@ func (s *Store) Import(ctx context.Context, text string) error {
 	if s.url == "" {
 		return ErrDisabled
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.url+"/api/v1/import/prometheus", strings.NewReader(text))
-	if err != nil {
-		return err
-	}
-	resp, err := s.http.Do(req)
-	if err != nil {
-		return err
-	}
-	resp.Body.Close()
-	if resp.StatusCode >= 300 {
-		return fmt.Errorf("import: HTTP %d", resp.StatusCode)
+	if err := s.post(ctx, "/api/v1/import/prometheus", []byte(text)); err != nil {
+		return fmt.Errorf("import: %w", err)
 	}
 	return nil
 }

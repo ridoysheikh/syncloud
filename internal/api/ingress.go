@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/ridoysheikh/syncloud/internal/ingress"
-	"github.com/ridoysheikh/syncloud/internal/mesh"
 	"github.com/ridoysheikh/syncloud/internal/ports"
 	"github.com/ridoysheikh/syncloud/internal/store"
 	"github.com/ridoysheikh/syncloud/internal/workload"
@@ -97,7 +96,7 @@ func (s *Server) handleSetProjectIngress(w http.ResponseWriter, r *http.Request)
 			writeError(w, http.StatusBadRequest, CodeBadRequest, fmt.Sprintf("%q is not a node name", n))
 			return
 		}
-		if n == mesh.ControllerNode {
+		if n == s.leaderNode {
 			writeError(w, http.StatusBadRequest, CodeBadRequest, "the controller is the default load balancer: choose no nodes to use it")
 			return
 		}

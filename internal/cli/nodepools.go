@@ -177,23 +177,44 @@ func (a *app) nodePoolsCmd() *cobra.Command {
 
 	providers := &cobra.Command{Use: "providers", Short: "Cloud provider accounts for provider-backed pools"}
 	var ptype, token, purl string
+	aws := struct{ key, secret, region string }{}
+	contabo := struct{ id, secret, user, password string }{}
+	// Secrets may come from the environment, to stay out of shell history.
+	fromEnv := func(v, name string) string {
+		if v == "" {
+			return os.Getenv(name)
+		}
+		return v
+	}
 	add := &cobra.Command{
-		Use: "add NAME --type hetzner|digitalocean|webhook", Short: "Add a provider (the token is read from --token or SYNCLOUD_PROVIDER_TOKEN)", Args: cobra.ExactArgs(1),
+		Use: "add NAME --type hetzner|digitalocean|webhook|aws|contabo", Short: "Add a provider account (aws and contabo only move floating IPs)", Args: cobra.ExactArgs(1),
 		Annotations: op("createCloudProvider"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if token == "" {
-				token = os.Getenv("SYNCLOUD_PROVIDER_TOKEN")
+			config := map[string]string{"token": fromEnv(token, "SYNCLOUD_PROVIDER_TOKEN"), "url": purl}
+			switch ptype {
+			case "aws":
+				config = map[string]string{"accessKeyId": aws.key, "secretKey": fromEnv(aws.secret, "SYNCLOUD_PROVIDER_SECRET_KEY"), "region": aws.region}
+			case "contabo":
+				config = map[string]string{"clientId": contabo.id, "clientSecret": fromEnv(contabo.secret, "SYNCLOUD_PROVIDER_SECRET_KEY"),
+					"username": contabo.user, "password": fromEnv(contabo.password, "SYNCLOUD_PROVIDER_PASSWORD")}
 			}
-			if err := a.do(cmd, "POST", "/api/v1/cloud-providers", map[string]any{"name": args[0], "type": ptype, "config": map[string]string{"token": token, "url": purl}}, nil); err != nil {
+			if err := a.do(cmd, "POST", "/api/v1/cloud-providers", map[string]any{"name": args[0], "type": ptype, "config": config}, nil); err != nil {
 				return err
 			}
 			fmt.Fprintln(a.out, "Added provider "+args[0])
 			return nil
 		},
 	}
-	add.Flags().StringVar(&ptype, "type", "", "hetzner, digitalocean or webhook")
+	add.Flags().StringVar(&ptype, "type", "", "hetzner, digitalocean, webhook, aws or contabo")
 	add.Flags().StringVar(&token, "token", "", "API token")
 	add.Flags().StringVar(&purl, "url", "", "webhook URL (or an API base URL override)")
+	add.Flags().StringVar(&aws.key, "access-key-id", "", "aws: access key ID")
+	add.Flags().StringVar(&aws.secret, "secret-key", "", "aws: secret access key (or SYNCLOUD_PROVIDER_SECRET_KEY)")
+	add.Flags().StringVar(&aws.region, "region", "", "aws: region of the elastic IPs")
+	add.Flags().StringVar(&contabo.id, "client-id", "", "contabo: API client ID")
+	add.Flags().StringVar(&contabo.secret, "client-secret", "", "contabo: client secret (or SYNCLOUD_PROVIDER_SECRET_KEY)")
+	add.Flags().StringVar(&contabo.user, "username", "", "contabo: API user")
+	add.Flags().StringVar(&contabo.password, "password", "", "contabo: API password (or SYNCLOUD_PROVIDER_PASSWORD)")
 	providers.AddCommand(add,
 		&cobra.Command{
 			Use: "list", Aliases: []string{"ls"}, Short: "List providers", Args: cobra.NoArgs,
@@ -231,7 +252,39 @@ func (a *app) nodePoolsCmd() *cobra.Command {
 			},
 		},
 	)
+	providers.AddCommand(&cobra.Command{
+		Use: "addresses NAME", Short: "Addresses a provider can move between its servers", Args: cobra.ExactArgs(1),
+		Annotations: op("listProviderAddresses"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			list, err := listOf[map[string]any](a, cmd, "/api/v1/cloud-providers/"+url.PathEscape(args[0])+"/addresses")
+			if err != nil {
+				return err
+			}
+			rows := [][]string{}
+			for _, x := range list {
+				rows = append(rows, []string{fmt.Sprint(x["ip"]), fmt.Sprint(x["id"]), fmt.Sprint(x["name"]), fmt.Sprint(x["scope"]), fmt.Sprint(x["linked"])})
+			}
+			return a.printer().table(list, []string{"IP", "ID", "NAME", "SCOPE", "LINKED"}, rows)
+		},
+	})
+	providers.AddCommand(&cobra.Command{
+		Use: "load-balancers NAME", Short: "A provider's own load balancers (Hetzner, DigitalOcean)", Args: cobra.ExactArgs(1),
+		Annotations: op("listProviderLoadBalancers"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			list, err := listOf[map[string]any](a, cmd, "/api/v1/cloud-providers/"+url.PathEscape(args[0])+"/load-balancers")
+			if err != nil {
+				return err
+			}
+			rows := [][]string{}
+			for _, x := range list {
+				rows = append(rows, []string{fmt.Sprint(x["name"]), fmt.Sprint(x["id"]), joinAny(x["ips"]), fmt.Sprint(x["linked"])})
+			}
+			return a.printer().table(list, []string{"NAME", "ID", "ADDRESSES", "LINKED"}, rows)
+		},
+	})
 	cmd.AddCommand(providers)
+	cmd.AddCommand(floatingCommands(a))
+	cmd.AddCommand(balancerCommands(a))
 
 	cmd.AddCommand(&cobra.Command{
 		Use: "edges", Short: "Edge nodes' Traefik replicas and health (point public DNS at their addresses)", Args: cobra.NoArgs,
@@ -267,4 +320,142 @@ func (a *app) nodeID(cmd *cobra.Command, ref string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("no node %q", ref)
+}
+
+// floatingCommands link floating IPs to load balancers (Phase 30c).
+func floatingCommands(a *app) *cobra.Command {
+	cmd := &cobra.Command{Use: "floating-ips", Aliases: []string{"fip"}, Short: "Floating IPs kept on a healthy load balancer"}
+	var project string
+	link := &cobra.Command{
+		Use: "link PROVIDER ADDRESS", Short: "Keep a provider's address (its ID or IP) on a healthy load balancer", Args: cobra.ExactArgs(2),
+		Annotations: op("linkFloatingIp"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			var out map[string]any
+			if err := a.do(cmd, "POST", "/api/v1/floating-ips", map[string]string{"provider": args[0], "address": args[1], "project": project}, &out); err != nil {
+				return err
+			}
+			fmt.Fprintf(a.out, "Linked %v\n", out["ip"])
+			return nil
+		},
+	}
+	link.Flags().StringVar(&project, "project", "", "the load balancers of this project (default: the shared ones)")
+	cmd.AddCommand(link,
+		&cobra.Command{
+			Use: "list", Aliases: []string{"ls"}, Short: "List linked floating IPs", Args: cobra.NoArgs,
+			Annotations: op("listFloatingIps"),
+			RunE: func(cmd *cobra.Command, _ []string) error {
+				list, err := listOf[map[string]any](a, cmd, "/api/v1/floating-ips")
+				if err != nil {
+					return err
+				}
+				rows := [][]string{}
+				for _, x := range list {
+					project, problem := fmt.Sprint(x["project"]), ""
+					if project == "" {
+						project = "(shared)"
+					}
+					if e, ok := x["error"].(string); ok {
+						problem = e
+					}
+					rows = append(rows, []string{fmt.Sprint(x["ip"]), fmt.Sprint(x["provider"]), project, orDash(fmt.Sprint(x["holder"])), problem})
+				}
+				return a.printer().table(list, []string{"IP", "PROVIDER", "BALANCERS", "HOLDER", "PROBLEM"}, rows)
+			},
+		},
+		&cobra.Command{
+			Use: "unlink IP", Aliases: []string{"rm"}, Short: "Stop moving an address; it stays where it is", Args: cobra.ExactArgs(1),
+			Annotations: op("unlinkFloatingIp"),
+			RunE: func(cmd *cobra.Command, args []string) error {
+				list, err := listOf[map[string]any](a, cmd, "/api/v1/floating-ips")
+				if err != nil {
+					return err
+				}
+				for _, x := range list {
+					if x["ip"] == args[0] || x["id"] == args[0] {
+						if err := a.do(cmd, "DELETE", "/api/v1/floating-ips/"+fmt.Sprint(x["id"]), nil, nil); err != nil {
+							return err
+						}
+						fmt.Fprintln(a.out, "Unlinked "+args[0])
+						return nil
+					}
+				}
+				return fmt.Errorf("no linked address %q", args[0])
+			},
+		},
+	)
+	return cmd
+}
+
+// joinAny writes a list from a decoded answer.
+func joinAny(v any) string {
+	list, _ := v.([]any)
+	out := make([]string, len(list))
+	for i, x := range list {
+		out[i] = fmt.Sprint(x)
+	}
+	return orDash(strings.Join(out, " "))
+}
+
+// balancerCommands link a provider's own load balancers (Phase 30c).
+func balancerCommands(a *app) *cobra.Command {
+	cmd := &cobra.Command{Use: "load-balancers", Aliases: []string{"lb"}, Short: "Provider load balancers whose targets SynCloud keeps"}
+	var project string
+	link := &cobra.Command{
+		Use: "link PROVIDER BALANCER", Short: "Keep its servers equal to the healthy load balancers (its ID or name)", Args: cobra.ExactArgs(2),
+		Annotations: op("linkProviderBalancer"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			var out map[string]any
+			if err := a.do(cmd, "POST", "/api/v1/provider-balancers", map[string]string{"provider": args[0], "balancer": args[1], "project": project}, &out); err != nil {
+				return err
+			}
+			fmt.Fprintf(a.out, "Linked %v\n", out["name"])
+			return nil
+		},
+	}
+	link.Flags().StringVar(&project, "project", "", "the load balancers of this project (default: the shared ones)")
+	cmd.AddCommand(link,
+		&cobra.Command{
+			Use: "list", Aliases: []string{"ls"}, Short: "List linked load balancers", Args: cobra.NoArgs,
+			Annotations: op("listProviderBalancers"),
+			RunE: func(cmd *cobra.Command, _ []string) error {
+				list, err := listOf[map[string]any](a, cmd, "/api/v1/provider-balancers")
+				if err != nil {
+					return err
+				}
+				rows := [][]string{}
+				for _, x := range list {
+					project, problem := fmt.Sprint(x["project"]), ""
+					if project == "" {
+						project = "(shared)"
+					}
+					if e, ok := x["error"].(string); ok {
+						problem = e
+					}
+					rows = append(rows, []string{fmt.Sprint(x["name"]), fmt.Sprint(x["provider"]), project, joinAny(x["ips"]), problem})
+				}
+				return a.printer().table(list, []string{"NAME", "PROVIDER", "BALANCERS", "ADDRESSES", "PROBLEM"}, rows)
+			},
+		},
+		&cobra.Command{
+			Use: "unlink NAME", Aliases: []string{"rm"}, Short: "Stop keeping its targets; they stay as they are", Args: cobra.ExactArgs(1),
+			Annotations: op("unlinkProviderBalancer"),
+			RunE: func(cmd *cobra.Command, args []string) error {
+				list, err := listOf[map[string]any](a, cmd, "/api/v1/provider-balancers")
+				if err != nil {
+					return err
+				}
+				for _, x := range list {
+					if x["name"] == args[0] || x["id"] == args[0] {
+						if err := a.do(cmd, "DELETE", "/api/v1/provider-balancers/"+fmt.Sprint(x["id"]), nil, nil); err != nil {
+							return err
+						}
+						fmt.Fprintln(a.out, "Unlinked "+args[0])
+						return nil
+					}
+				}
+				return fmt.Errorf("no linked load balancer %q", args[0])
+			},
+		},
+	)
+	return cmd
 }

@@ -288,6 +288,16 @@ export function ChallengeServerPage() {
               </div>
             </Alert>
           )}
+          {s.delegated && (
+            <Alert tone="info">
+              <span>
+                Global DNS is on: new CNAMEs point into{" "}
+                <span className="font-mono">{s.delegated}</span>. The ones made
+                for <span className="font-mono">{s.zone}</span> keep working;
+                each domain's Challenge tab offers to change them.
+              </span>
+            </Alert>
+          )}
           {!s.sslip && (
             <Alert tone="warn">
               <div className="flex flex-col gap-1">
@@ -329,7 +339,7 @@ export function ChallengeServerPage() {
                   header: "Needs, once",
                   cell: (d) => (
                     <span className="text-muted font-mono text-xs">
-                      _acme-challenge.{d} CNAME …{s.zone}
+                      _acme-challenge.{d} CNAME …{s.delegated || s.zone}
                     </span>
                   ),
                 },

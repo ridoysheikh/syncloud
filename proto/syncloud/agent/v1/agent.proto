@@ -10,6 +10,17 @@ service AgentGatewayService {
   // Connect is the long-lived agent stream. The first message must be Hello.
   // The node identity comes from the mTLS client certificate, not the messages.
   rpc Connect(stream ConnectRequest) returns (stream ConnectResponse);
+  // Leader says whether this controller leads. An agent asks every control
+  // server it knows at once, so it never opens a session with more than one.
+  rpc Leader(LeaderRequest) returns (LeaderResponse);
+}
+
+message LeaderRequest {}
+
+message LeaderResponse {
+  bool leading = 1;
+  // epoch is the leader's epoch: an agent ignores one older than it has seen.
+  uint64 epoch = 2;
 }
 
 message ConnectRequest {
@@ -24,6 +35,8 @@ message ConnectRequest {
     UpgradeResult upgrade_result = 8;
     TaskEvent task_event = 9;
     DockerReply docker_reply = 10;
+    ProbeReply probe_reply = 11;
+    RttReport rtt_report = 12;
   }
 }
 
@@ -41,7 +54,106 @@ message ConnectResponse {
     UpgradeAgent upgrade_agent = 10;
     DockerRequest docker_request = 11;
     FollowAddress follow_address = 12;
+    ProbeRequest probe_request = 13;
+    Voters voters = 14;
+    DNSZones dns_zones = 15;
+    GeoTable geo_table = 16;
+    MeasuredTimes measured_times = 17;
   }
+}
+
+// RttReport is what a load balancer measured over the last minutes: the
+// round-trip times of connections to it, grouped by the visitor's area. No
+// single visitor's address is in it.
+message RttReport {
+  repeated RttArea areas = 1;
+}
+
+message RttArea {
+  string area = 1;  // 203.0.113.0/24, or a /48
+  uint32 median_ms = 2;
+  uint32 count = 3;  // connections
+}
+
+// MeasuredTimes are the times of the areas measured from two regions or more,
+// for name servers.
+message MeasuredTimes {
+  repeated MeasuredTime times = 1;
+}
+
+message MeasuredTime {
+  string area = 1;
+  string region = 2;
+  uint32 ms = 3;
+}
+
+// GeoTable is one piece of the location table name servers use
+// (geodns.Table, packed).
+message GeoTable {
+  string version = 1;
+  uint32 part = 2;
+  uint32 parts = 3;
+  bytes data = 4;
+}
+
+// DNSZones are the subdomains delegated to the cluster's load balancers
+// (Phase 30e). Sent to the name servers, which answer for them on their own.
+message DNSZones {
+  message NameServer {
+    string host = 1;
+    string address = 2;
+  }
+  message Target {
+    string address = 1;
+    string region = 2;
+    double lat = 3;
+    double lon = 4;
+  }
+  message Pool {
+    string name = 1; // <name>.<zone>
+    repeated Target targets = 2;
+    // The project's home region, for visitors nothing is known about.
+    string home = 3;
+  }
+  message Zone {
+    string name = 1;
+    repeated NameServer name_servers = 2;
+    repeated Pool pools = 3;
+  }
+  repeated Zone zones = 1;
+  bool serve = 2; // this node is one of the name servers
+  // This node's own public address, which it tests locally.
+  string self_address = 3;
+  // Names under these zones (certificate challenges) are passed on to the
+  // controller's DNS server at forward_to (host:port).
+  repeated string forward_zones = 4;
+  string forward_to = 5;
+}
+
+// Voters are who elects the leading controller. A node listed as a witness
+// votes; one that is not listed stops.
+message Voters {
+  message Voter {
+    string id = 1;
+    string addr = 2; // on the private network
+    string role = 3; // standby | witness
+  }
+  repeated Voter voters = 1;
+}
+
+// ProbeRequest asks the agent to open TLS to a load balancer's public
+// address (Phase 30c); the agent answers with one ProbeReply.
+message ProbeRequest {
+  string request_id = 1;
+  string address = 2;
+  uint32 port = 3;
+  string server_name = 4;
+}
+
+message ProbeReply {
+  string request_id = 1;
+  double milliseconds = 2;
+  string error = 3; // "" = the handshake succeeded
 }
 
 // FollowAddress gives an agent a temporary read-only link to the signed file
@@ -107,6 +219,11 @@ message Hello {
   // list them (or is too old to).
   repeated string volumes = 4;
   bool reports_volumes = 5;
+  // What this agent can do that older ones cannot, such as "edge-cache".
+  repeated string features = 6;
+  // The month of the location table it holds, so it is not sent again
+  // (Phase 30e).
+  string geo_version = 7;
 }
 
 message NodeInfo {
@@ -124,6 +241,11 @@ message NodeInfo {
   // WireGuard port (--advertise-address). Empty: the controller uses the
   // address the node connects from.
   string advertise_address = 10;
+  // Where the provider's metadata says the server is (Phase 30b); "" unknown.
+  string region = 11;
+  string zone = 12;
+  string provider = 13;
+  repeated string addresses = 14; // public addresses on its interfaces
 }
 
 message Welcome {
@@ -133,6 +255,11 @@ message Welcome {
   // gateways are the addresses to reach the gateway at, tried in order
   // (Traefik on 443 first, the direct port last). Empty: keep the current.
   repeated GatewayEndpoint gateways = 3;
+  // The leading controller's epoch: higher for each new leader. An agent
+  // refuses a lower one than it has seen (0: there was never an election).
+  uint64 epoch = 4;
+  // This controller is a standby: try another.
+  bool not_leader = 5;
 }
 
 // GatewayEndpoint is one way to reach the agent gateway.
@@ -315,6 +442,12 @@ message NetworkConfig {
   string container_cidr = 7;    // 10.91.0.0/16
   string service_cidr = 8;      // 10.92.0.0/16 (VIPs, §8.6)
   Firewall firewall = 9;        // host firewall (§8.3); unset = no host firewall
+  // The controller's URL on the private network, where a node's edge cache
+  // fetches Traefik's configuration (Phase 30a).
+  string edge_upstream = 10;
+  // Floating IPs this node holds; it sets them on its public interface
+  // (Phase 30c).
+  repeated string extra_addresses = 11;
 }
 
 // Firewall is the node's inbound policy for its public interfaces. The mesh,
@@ -360,6 +493,15 @@ message FirewallRule {
   string ports = 3;             // "22", "8000-8100", "" (all)
   repeated string sources = 4;  // CIDRs; "cluster" = cluster nodes; empty = anywhere
   string description = 5;
+}
+
+// SavedNetwork is what a node keeps on disk to work without the controller
+// after a reboot (Phase 30a). The controller never sees it.
+message SavedNetwork {
+  NetworkConfig network = 1;
+  Discovery discovery = 2;
+  map<string, string> task_ips = 3; // task ID -> address
+  DNSZones dns_zones = 4;
 }
 
 // ConfirmNetwork tells the agent the controller still hears it after it
@@ -501,6 +643,20 @@ message VirtualPort {
   string protocol = 1;          // tcp | udp
   uint32 port = 2;
   repeated string backends = 3; // ip:port of running tasks
+  // Lets the agent move the backends itself while the controller is away.
+  LeaderCheck leader = 4;
+  bool replicas = 5;            // the backends are the replicas, not the primary
+  // Every copy, when backends holds only the nearest (Phase 30b): the agent
+  // uses them while the controller is away, as nobody else would widen them.
+  repeated string all_backends = 6;
+}
+
+// LeaderCheck is how to ask a database's members which one is the primary.
+message LeaderCheck {
+  string kind = 1;              // patroni | valkey
+  repeated string members = 2;  // ip:port to ask, one per data member
+  string username = 3;          // valkey: a user limited to ROLE and PING
+  string password = 4;
 }
 
 // Interactive exec into a task container (§10, kubectl exec). Sessions are

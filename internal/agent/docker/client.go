@@ -206,6 +206,21 @@ func (c *Client) EnsureNetwork(ctx context.Context, name string, labels map[stri
 	return err
 }
 
+// NetworkDisconnect takes a container off a network.
+func (c *Client) NetworkDisconnect(ctx context.Context, network, container string) error {
+	return c.json(ctx, "POST", "/networks/"+network+"/disconnect", nil, map[string]any{"Container": container}, nil)
+}
+
+// NetworkConnect puts a container, running or not, on a network. ip "" lets
+// Docker choose the address.
+func (c *Client) NetworkConnect(ctx context.Context, network, container, ip string, aliases []string) error {
+	endpoint := map[string]any{"Aliases": aliases}
+	if ip != "" {
+		endpoint["IPAMConfig"] = map[string]string{"IPv4Address": ip}
+	}
+	return c.json(ctx, "POST", "/networks/"+network+"/connect", nil, map[string]any{"Container": container, "EndpointConfig": endpoint}, nil)
+}
+
 // CreateRequest is the subset of the container create body the agent uses.
 type CreateRequest struct {
 	Image        string              `json:"Image"`
@@ -335,7 +350,8 @@ type ContainerJSON struct {
 	} `json:"Config"`
 	NetworkSettings struct {
 		Networks map[string]struct {
-			IPAddress string `json:"IPAddress"`
+			IPAddress string   `json:"IPAddress"`
+			Aliases   []string `json:"Aliases"`
 		} `json:"Networks"`
 	} `json:"NetworkSettings"`
 	HostConfig struct {

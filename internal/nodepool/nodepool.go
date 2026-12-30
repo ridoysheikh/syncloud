@@ -25,16 +25,21 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/nodes"
 	"github.com/ridoysheikh/syncloud/internal/secrets"
 	"github.com/ridoysheikh/syncloud/internal/store"
+	"github.com/ridoysheikh/syncloud/internal/topology"
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
 // Spec is a pool's settings.
 type Spec struct {
 	// Servers created by the provider.
-	Region  string   `json:"region,omitempty"`
-	Type    string   `json:"type,omitempty"`
-	Image   string   `json:"image,omitempty"`
-	SSHKeys []string `json:"sshKeys,omitempty"`
+	Region string `json:"region,omitempty"`
+	// Where the pool's servers are, when their own metadata should not decide
+	// (Phase 30b). Region above is the provider's, used to create servers.
+	RegionLabel string   `json:"regionLabel,omitempty"`
+	ZoneLabel   string   `json:"zoneLabel,omitempty"`
+	Type        string   `json:"type,omitempty"`
+	Image       string   `json:"image,omitempty"`
+	SSHKeys     []string `json:"sshKeys,omitempty"`
 	// Capacity of one new node, for planning (cores, MiB).
 	NodeCPU       float64 `json:"nodeCpu,omitempty"`
 	NodeMemoryMiB int     `json:"nodeMemoryMiB,omitempty"`
@@ -146,6 +151,11 @@ func (m *Manager) Reload(ctx context.Context) error {
 	m.mu.Lock()
 	m.pools = by
 	m.mu.Unlock()
+	for id, p := range by {
+		var spec Spec
+		_ = json.Unmarshal([]byte(p.Spec), &spec)
+		m.reg.SetPoolPlace(id, topology.Place{Region: spec.RegionLabel, Zone: spec.ZoneLabel})
+	}
 	return nil
 }
 
@@ -184,29 +194,75 @@ func (m *Manager) EdgeNodes() []nodes.View {
 
 // Provider returns a pool provider's client.
 func (m *Manager) Provider(ctx context.Context, id string) (cloud.Provider, error) {
-	ps, err := m.st.ListCloudProviders(ctx)
+	typ, c, err := m.account(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	cp, err := cloud.New(typ, c)
+	if held := backup.StandbyError(m.Standby); err == nil && held != nil {
+		return standbyCloud{cp, held}, nil
+	}
+	return cp, err
+}
+
+// Addresses opens a provider to move its floating IPs.
+func (m *Manager) Addresses(ctx context.Context, id string) (cloud.AddressProvider, error) {
+	typ, c, err := m.account(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	ap, err := cloud.NewAddresses(typ, c)
+	if held := backup.StandbyError(m.Standby); err == nil && held != nil {
+		return standbyAddresses{ap, held}, nil
+	}
+	return ap, err
+}
+
+// BalancerProvider opens a provider to keep its load balancers' targets.
+func (m *Manager) BalancerProvider(ctx context.Context, id string) (cloud.BalancerProvider, error) {
+	typ, c, err := m.account(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	bp, err := cloud.NewBalancers(typ, c)
+	if held := backup.StandbyError(m.Standby); err == nil && held != nil {
+		return standbyBalancers{bp, held}, nil
+	}
+	return bp, err
+}
+
+// account is a provider's type and its unsealed configuration.
+func (m *Manager) account(ctx context.Context, id string) (string, cloud.Config, error) {
+	var c cloud.Config
+	ps, err := m.st.ListCloudProviders(ctx)
+	if err != nil {
+		return "", c, err
 	}
 	for _, p := range ps {
 		if p.ID == id {
 			raw, err := m.box.Open(p.ConfigEnc, []byte("provider:"+p.ID))
 			if err != nil {
-				return nil, err
+				return "", c, err
 			}
-			var c cloud.Config
-			if err := json.Unmarshal(raw, &c); err != nil {
-				return nil, err
-			}
-			cp, err := cloud.New(p.Type, c)
-			if held := backup.StandbyError(m.Standby); err == nil && held != nil {
-				return standbyCloud{cp, held}, nil
-			}
-			return cp, err
+			return p.Type, c, json.Unmarshal(raw, &c)
 		}
 	}
-	return nil, store.ErrNotFound
+	return "", c, store.ErrNotFound
 }
+
+type standbyAddresses struct {
+	cloud.AddressProvider
+	held error
+}
+
+func (s standbyAddresses) Move(context.Context, string, string) error { return s.held }
+
+type standbyBalancers struct {
+	cloud.BalancerProvider
+	held error
+}
+
+func (s standbyBalancers) SyncTargets(context.Context, string, []string) error { return s.held }
 
 // SealProvider seals a provider configuration.
 func (m *Manager) SealProvider(id string, c cloud.Config) []byte {

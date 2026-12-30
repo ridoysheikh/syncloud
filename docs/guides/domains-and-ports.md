@@ -98,6 +98,7 @@ These can never be chosen (`synctl ports list --reserved`):
 | 51820/udp | WireGuard |
 | 53/tcp+udp | the agent's DNS |
 | 7443, 7444/tcp | the agent gateway |
+| 7445/tcp | the controllers, between themselves |
 | 8082/tcp | Traefik's admin port |
 | 5432, 6379/tcp | databases by name |
 | 20000–20999, 21000–21999 | automatic ports only |

@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
-import { Button, IconButton, StatusBadge } from "@/ui/controls";
+import { Alert, Button, IconButton, StatusBadge } from "@/ui/controls";
 import { cn, stack } from "@/ui/cn";
 import { CertStatus } from "./CertBits";
 import { CertTable } from "./CertTable";
@@ -16,6 +16,7 @@ import {
   type Certificate,
   type Domain,
 } from "./lib";
+import { globalDNSQuery } from "./globaldns";
 
 /* One domain at a glance: the DNS records it needs, every name in use across
    projects, and its certificates. */
@@ -142,6 +143,7 @@ export function DomainSetup({
     refetchInterval: 30_000,
   });
   const { data: certs = [] } = useCertificates();
+  const { data: global } = useQuery({ ...globalDNSQuery, retry: false });
   const { data: route } = useChallenge(d.name, "");
   const items = names.data?.items ?? [];
   const shared = names.data?.shared ?? [];
@@ -215,6 +217,25 @@ export function DomainSetup({
 
   return (
     <div className={cn("flex flex-col", stack)}>
+      {d.mode !== "managed" && shared.length > 1 && (
+        <Alert tone="warn">
+          This domain cannot switch by itself: if a load balancer stops
+          answering, visitors are still sent to it. Connect a DNS provider for{" "}
+          {d.name} on the Access tab, then point its names at the cluster with
+          “Keep it following the load balancers”. Or{" "}
+          <Link to={"/domains/global-dns" as string} className="underline">
+            use global DNS
+          </Link>
+          {global?.zone ? (
+            <>
+              : point a CNAME at{" "}
+              <span className="font-mono">{global.zone}</span>.
+            </>
+          ) : (
+            "."
+          )}
+        </Alert>
+      )}
       <Panel
         title="1. DNS records you need"
         actions={

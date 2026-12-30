@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/netip"
 	"sort"
 	"strings"
@@ -21,6 +22,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/mesh"
 	"github.com/ridoysheikh/syncloud/internal/secgroup"
 	"github.com/ridoysheikh/syncloud/internal/store"
+	"github.com/ridoysheikh/syncloud/internal/topology"
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
@@ -57,11 +59,16 @@ type Manager struct {
 	Security bool
 	// Databases adds managed databases' VIPs and names (Phase 12); may be nil.
 	Databases Directory
+	// Places tells where a node is (Phase 30b); nil = nowhere is known.
+	Places func(nodeID string) topology.Place
 
 	mu   sync.Mutex
 	last *agentv1.Discovery
-	vips map[string]string // service ID -> VIP
-	kick chan struct{}
+	vips map[string]string         // service ID -> VIP
+	at   map[string]topology.Place // task IP -> its node's place
+	// placed is each node's place at the last publish.
+	placed map[string]topology.Place
+	kick   chan struct{}
 }
 
 // Directory contributes VIPs and DNS records from outside services.
@@ -86,10 +93,10 @@ func (m *Manager) Kick() {
 func (m *Manager) Hooks() agentgw.Hooks {
 	return agentgw.Hooks{OnConnect: func(c agentgw.Conn) {
 		m.mu.Lock()
-		d := m.last
+		x := directory{d: m.last, at: m.at}
 		m.mu.Unlock()
-		if d != nil {
-			m.send(c.Node.ID, d)
+		if x.d != nil {
+			m.send(c.Node.ID, x)
 		}
 	}}
 }
@@ -141,29 +148,43 @@ func (m *Manager) Run(ctx context.Context) {
 }
 
 func (m *Manager) publish(ctx context.Context) {
-	d, vips, err := m.Build(ctx)
+	x, vips, err := m.build(ctx)
 	if err != nil {
 		m.log.Error("build service directory", "err", err)
-		return
-	}
-	m.mu.Lock()
-	same := m.last != nil && proto.Equal(withoutGen(m.last), withoutGen(d))
-	if !same {
-		d.Generation = m.gen.Add(1)
-		m.last = d
-	}
-	m.vips = vips
-	m.mu.Unlock()
-	if same {
 		return
 	}
 	nodes, err := m.st.ListNodes(ctx)
 	if err != nil {
 		return
 	}
+	placed := map[string]topology.Place{}
 	for _, n := range nodes {
-		m.send(n.ID, d)
+		placed[n.ID] = m.place(n.ID)
 	}
+	d := x.d
+	m.mu.Lock()
+	// A node or a task that moved changes what nodes get, too.
+	same := m.last != nil && proto.Equal(withoutGen(m.last), withoutGen(d)) &&
+		maps.Equal(m.at, x.at) && maps.Equal(m.placed, placed)
+	if !same {
+		d.Generation = m.gen.Add(1)
+		m.last, m.at, m.placed = d, x.at, placed
+	}
+	m.vips = vips
+	m.mu.Unlock()
+	if same {
+		return
+	}
+	for _, n := range nodes {
+		m.send(n.ID, x)
+	}
+}
+
+func (m *Manager) place(nodeID string) topology.Place {
+	if m.Places == nil {
+		return topology.Place{}
+	}
+	return m.Places(nodeID)
 }
 
 func withoutGen(d *agentv1.Discovery) *agentv1.Discovery {
@@ -172,29 +193,32 @@ func withoutGen(d *agentv1.Discovery) *agentv1.Discovery {
 	return c
 }
 
-func (m *Manager) send(nodeID string, d *agentv1.Discovery) {
+func (m *Manager) send(nodeID string, x directory) {
+	d := x.near(m.place(nodeID))
 	err := m.gw.Send(nodeID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_Discovery{Discovery: d}})
 	if err != nil && !errors.Is(err, agentgw.ErrNotConnected) {
 		m.log.Warn("send service directory", "node", nodeID, "err", err)
 	}
 }
 
-// Build computes the directory from the database.
-func (m *Manager) Build(ctx context.Context) (*agentv1.Discovery, map[string]string, error) {
+// build computes the directory from the database.
+func (m *Manager) build(ctx context.Context) (directory, map[string]string, error) {
 	d := &agentv1.Discovery{}
+	x := directory{d: d, at: map[string]topology.Place{}}
 	vips := map[string]string{}
 	svcs, err := m.st.ListServices(ctx)
 	if err != nil {
-		return nil, nil, err
+		return directory{}, nil, err
 	}
 	tasks, err := m.st.ActiveTasks(ctx)
 	if err != nil {
-		return nil, nil, err
+		return directory{}, nil, err
 	}
 	running := map[string][]store.Task{}
 	for _, t := range tasks {
 		if t.IP != "" && m.wl.Serving(ctx, t) {
 			running[t.ServiceID] = append(running[t.ServiceID], t)
+			x.at[t.IP] = m.place(t.NodeID)
 		}
 	}
 	now := time.Now()
@@ -252,10 +276,18 @@ func (m *Manager) Build(ctx context.Context) (*agentv1.Discovery, map[string]str
 		svcs, recs := m.Databases.Directory(ctx, func(i int) string { return VIPAddr(i).String() }, vipPool, mesh.Cooldown)
 		d.Services = append(d.Services, svcs...)
 		d.Records = append(d.Records, recs...)
+		// Where the database members are: reads go to the nearest one too.
+		if p, ok := m.Databases.(interface {
+			MemberNodes(context.Context) map[string]string
+		}); ok {
+			for ip, node := range p.MemberNodes(ctx) {
+				x.at[ip] = m.place(node)
+			}
+		}
 	}
 	nets, err := m.st.ListNodeNetworks(ctx)
 	if err != nil {
-		return nil, nil, err
+		return directory{}, nil, err
 	}
 	for _, n := range nets {
 		d.Records = append(d.Records, &agentv1.DNSRecord{Name: n.NodeName + ".node." + Zone, Ips: []string{mesh.MeshAddr(n.MeshIndex).String()}})
@@ -264,9 +296,9 @@ func (m *Manager) Build(ctx context.Context) (*agentv1.Discovery, map[string]str
 	if m.Security {
 		model, err := secgroup.Load(ctx, m.st)
 		if err != nil {
-			return nil, nil, fmt.Errorf("security groups: %w", err)
+			return directory{}, nil, fmt.Errorf("security groups: %w", err)
 		}
 		d.Security = secgroup.Compile(model)
 	}
-	return d, vips, nil
+	return x, vips, nil
 }

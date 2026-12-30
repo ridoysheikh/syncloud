@@ -90,6 +90,9 @@ type ChallengeRoute struct {
 	TargetZone string      `json:"targetZone,omitempty"`
 	CNAME      *CNAMEState `json:"cname,omitempty"`
 	Note       string      `json:"note,omitempty"`
+	// Newer: the CNAME points at an older challenge zone, which keeps working;
+	// this is the name under the delegated subdomain.
+	Newer string `json:"newer,omitempty"`
 }
 
 // Route decides where the TXT record of a host's challenge goes. It asks the
@@ -99,8 +102,8 @@ func (s *Service) Route(ctx context.Context, host string) ChallengeRoute {
 	r := ChallengeRoute{Name: name, Host: strings.TrimPrefix(name, AcmePrefix), Mode: "manual"}
 	// The controller's own *.<ip>.sslip.io: sslip.io hands its challenge name
 	// to this address, so the server answers it directly, with no CNAME.
-	if b := s.Builtin; b != nil && b.Enabled() && name == b.Zone() {
-		r.Mode, r.Auto, r.TargetZone, r.Target = "builtin", true, b.Zone(), name
+	if b := s.Builtin; b != nil && slices.Contains(b.Zones(), name) {
+		r.Mode, r.Auto, r.TargetZone, r.Target = "builtin", true, name, name
 		r.Note = "sslip.io hands this name to SynCloud's challenge server: nothing to create"
 		return r
 	}
@@ -130,6 +133,12 @@ func (s *Service) Route(ctx context.Context, host string) ChallengeRoute {
 	// SynCloud's own server: chosen for the domain, or used because there is no provider.
 	if b := s.Builtin; b != nil && b.Enabled() && (z.ChallengeBuiltin || z.ProviderID == "") {
 		r.Mode, r.Auto, r.TargetZone, r.Target = "builtin", true, b.Zone(), BuiltinTarget(name, b.Zone())
+		// A CNAME this provider already has for the older zone stays.
+		if z.ProviderID != "" && len(b.Zones()) > 1 {
+			if to, found := s.cnameAt(ctx, z, name); found {
+				s.keepOlder(&r, to)
+			}
+		}
 		return r
 	}
 	if z.ProviderID == "" {
@@ -141,10 +150,17 @@ func (s *Service) Route(ctx context.Context, host string) ChallengeRoute {
 	// A provider: write the TXT at the name, unless somebody made it a CNAME
 	// (a TXT cannot sit beside one): then the challenge lives where it points.
 	if to, found := s.cnameAt(ctx, z, name); found {
-		if b := s.Builtin; b != nil && b.Enabled() && InZone(to, b.Zone()) && to != b.Zone() {
-			r.Mode, r.Auto, r.Target, r.TargetZone = "builtin", true, to, b.Zone()
-			r.Note = "the name is already a CNAME to SynCloud's challenge server"
-			return r
+		if b := s.Builtin; b != nil {
+			for _, zone := range b.Zones() {
+				if InZone(to, zone) && to != zone {
+					r.Mode, r.Auto, r.Target, r.TargetZone = "builtin", true, to, zone
+					r.Note = "the name is already a CNAME to SynCloud's challenge server"
+					if zone != b.Zone() && to == Fqdn(BuiltinTarget(name, zone)) {
+						r.Newer = BuiltinTarget(name, b.Zone())
+					}
+					return r
+				}
+			}
 		}
 		if tz, ok := s.ZoneFor(ctx, to); ok && tz.ProviderID != "" {
 			r.Mode, r.Auto, r.Target, r.TargetZone = "delegated", true, to, tz.Name
@@ -156,6 +172,18 @@ func (s *Service) Route(ctx context.Context, host string) ChallengeRoute {
 	}
 	r.Mode, r.Auto = "direct", true
 	return r
+}
+
+// keepOlder takes an existing CNAME to an older challenge zone as the target,
+// and offers the preferred one.
+func (s *Service) keepOlder(r *ChallengeRoute, to string) {
+	for _, zone := range s.Builtin.Zones() {
+		if zone == s.Builtin.Zone() || Fqdn(to) != Fqdn(BuiltinTarget(r.Name, zone)) {
+			continue
+		}
+		r.Newer, r.Target, r.TargetZone = r.Target, BuiltinTarget(r.Name, zone), zone
+		return
+	}
 }
 
 // cnameAt returns where a name's CNAME points in the zone's provider, if it is one.
@@ -185,7 +213,27 @@ func (s *Service) Challenge(ctx context.Context, host string) ChallengeRoute {
 	z, _ := s.ZoneFor(ctx, r.Name)
 	r.CNAME = &CNAMEState{Name: r.Name, Target: r.Target, Managed: z.ProviderID != ""}
 	r.CNAME.Present, r.CNAME.Seen = s.cnameVisible(ctx, r.Name, r.Target)
+	if !r.CNAME.Present && r.Mode == "builtin" {
+		s.acceptOlderTarget(ctx, &r)
+	}
 	return r
+}
+
+// acceptOlderTarget keeps a CNAME made before the subdomain was delegated: it
+// still works, and the new name is offered.
+func (s *Service) acceptOlderTarget(ctx context.Context, r *ChallengeRoute) {
+	for _, zone := range s.Builtin.Zones() {
+		old := BuiltinTarget(r.Name, zone)
+		if zone == r.TargetZone || !slices.Contains(r.CNAME.Seen, Fqdn(old)) {
+			continue
+		}
+		if ok, _ := s.cnameVisible(ctx, r.Name, old); !ok {
+			continue
+		}
+		r.Newer, r.Target, r.TargetZone = r.Target, old, zone
+		r.CNAME.Target, r.CNAME.Present, r.CNAME.Seen = old, true, nil
+		return
+	}
 }
 
 // cnameVisible reports whether every public resolver that answers shows the CNAME.
@@ -233,6 +281,9 @@ func (s *Service) EnsureDelegation(ctx context.Context, host string, replace boo
 	have, err := p.Records(ctx, z.ProviderZoneID)
 	if err != nil {
 		return r, err
+	}
+	if replace && r.Newer != "" {
+		r.Target = r.Newer
 	}
 	want := []Want{{Type: "CNAME", Name: r.Name, Content: r.Target, TTL: 0, Exclusive: true,
 		Owner: Owner{Kind: "challenge-delegation", ID: r.Name, Purpose: "acme delegation"}}}

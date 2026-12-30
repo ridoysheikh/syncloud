@@ -282,3 +282,84 @@ func startRecursor(t *testing.T, b *acmedns.Server) (*recursor, string) {
 }
 
 func withType(h mdns.RR_Header, t uint16) mdns.RR_Header { h.Rrtype = t; return h }
+
+// With a delegated subdomain new challenge names live under it; what already
+// points at the sslip.io zone goes on working.
+func TestDelegatedChallengeZoneIsPreferred(t *testing.T) {
+	ctx := context.Background()
+	s, _, _, _ := delegationSvc(t)
+	b := withBuiltin(t, s)
+	s.AddZone(ctx, AddZoneInput{Name: "shop.com"})
+	s.ConfigureChallengeServer(ctx, true, "203.0.113.9", false)
+	old := b.Zone()
+	b.Delegate(acmedns.Delegation{Zone: "acme.lb.example.com", NS: "lb-ns1.example.com", Private: "127.0.0.1:0"})
+
+	r := s.Route(ctx, "shop.com")
+	if r.Mode != "builtin" || r.TargetZone != "acme.lb.example.com" || r.Target != BuiltinTarget("shop.com", "acme.lb.example.com") {
+		t.Fatalf("new: %+v", r)
+	}
+	// The controller's own sslip.io wildcard still needs no CNAME.
+	if r := s.Route(ctx, "*.203-0-113-9.sslip.io"); r.Mode != "builtin" || r.Target != old || r.TargetZone != old {
+		t.Fatalf("own wildcard: %+v", r)
+	}
+	v, err := s.ChallengeServer(ctx)
+	if err != nil || v.Delegated != "acme.lb.example.com" || !v.Sslip {
+		t.Fatalf("view: %+v %v", v, err)
+	}
+}
+
+// A CNAME made before the subdomain was delegated still counts, and the new
+// name is offered.
+func TestOldSslipCNAMEKeepsWorking(t *testing.T) {
+	ctx := context.Background()
+	s, _, _, res := delegationSvc(t)
+	b := withBuiltin(t, s)
+	s.AddZone(ctx, AddZoneInput{Name: "shop.com"})
+	s.ConfigureChallengeServer(ctx, true, "203.0.113.9", false)
+	old := BuiltinTarget("shop.com", b.Zone())
+	res.set("_acme-challenge.shop.com.", old)
+	b.Delegate(acmedns.Delegation{Zone: "acme.lb.example.com", NS: "lb-ns1.example.com", Private: "127.0.0.1:0"})
+
+	r := s.Challenge(ctx, "shop.com")
+	if r.CNAME == nil || !r.CNAME.Present || r.Target != old || r.CNAME.Target != old {
+		t.Fatalf("old CNAME: %+v %+v", r, r.CNAME)
+	}
+	if want := BuiltinTarget("shop.com", "acme.lb.example.com"); r.Newer != want {
+		t.Fatalf("newer %q, want %q", r.Newer, want)
+	}
+}
+
+// Changing it is asked for: a provider domain's CNAME moves to the new name.
+func TestOldCNAMEMovesWhenAsked(t *testing.T) {
+	ctx := context.Background()
+	s, memA, _, res := delegationSvc(t)
+	b := withBuiltin(t, s)
+	pa, _ := s.AddProvider(ctx, "a", "cloudflare", "a")
+	s.ConfigureChallengeServer(ctx, true, "203.0.113.9", false)
+	if _, err := s.AddZone(ctx, AddZoneInput{Name: "shop.com", ProviderID: pa.ID, ChallengeBuiltin: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.EnsureDelegation(ctx, "shop.com", false); err != nil {
+		t.Fatal(err)
+	}
+	old := BuiltinTarget("shop.com", b.Zone())
+	res.set("_acme-challenge.shop.com.", old)
+	b.Delegate(acmedns.Delegation{Zone: "acme.lb.example.com", NS: "lb-ns1.example.com", Private: "127.0.0.1:0"})
+	want := BuiltinTarget("shop.com", "acme.lb.example.com")
+	cname := func() string {
+		rs, _ := memA.Records(ctx, "shop.com")
+		for _, r := range rs {
+			if normType(r.Type) == "CNAME" && Fqdn(r.Name) == "_acme-challenge.shop.com" {
+				return Fqdn(r.Content)
+			}
+		}
+		return ""
+	}
+
+	if r, err := s.EnsureDelegation(ctx, "shop.com", false); err != nil || r.Newer != want || cname() != old {
+		t.Fatalf("kept: %v newer %q cname %q", err, r.Newer, cname())
+	}
+	if _, err := s.EnsureDelegation(ctx, "shop.com", true); err != nil || cname() != want {
+		t.Fatalf("moved: %v cname %q, want %q", err, cname(), want)
+	}
+}

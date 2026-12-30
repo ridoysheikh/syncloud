@@ -18,7 +18,12 @@ func StaticInfo(ctx context.Context, diskPath string) nodes.Info {
 	host, _ := os.Hostname()
 	total, _ := diskUsage(diskPath)
 	mem := memInfo()
+	region, zone, provider := Place(ctx)
 	return nodes.Info{
+		Region:        region,
+		Zone:          zone,
+		Provider:      provider,
+		Addresses:     PublicAddresses(),
 		Hostname:      host,
 		OS:            osName(),
 		Kernel:        kernelRelease(),

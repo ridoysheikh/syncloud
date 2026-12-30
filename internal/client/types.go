@@ -127,6 +127,36 @@ type Node struct {
 	// Schedulable allows new tasks on the node.
 	Schedulable bool `json:"schedulable"`
 	Draining    bool `json:"draining"`
+	// Region and Zone are where the node is; PlaceByHand what was set on it.
+	Region      string    `json:"region"`
+	Zone        string    `json:"zone"`
+	PlaceByHand NodePlace `json:"placeByHand"`
+}
+
+// NodePlace is a region and zone ("" when unknown).
+type NodePlace struct {
+	Region string `json:"region"`
+	Zone   string `json:"zone"`
+}
+
+// PlaceSuggestion proposes labels for a node.
+type PlaceSuggestion struct {
+	NodeID string `json:"nodeId"`
+	Name   string `json:"name"`
+	Region string `json:"region"`
+	Zone   string `json:"zone"`
+}
+
+func (c *Client) SetNodeLabels(ctx context.Context, id string, p NodePlace) (Node, error) {
+	var out Node
+	return out, c.Do(ctx, "PUT", "/api/v1/nodes/"+url.PathEscape(id)+"/labels", p, &out)
+}
+
+func (c *Client) SuggestNodePlaces(ctx context.Context) ([]PlaceSuggestion, error) {
+	var out struct {
+		Items []PlaceSuggestion `json:"items"`
+	}
+	return out.Items, c.Do(ctx, "GET", "/api/v1/nodes/place-suggestions", nil, &out)
 }
 
 func (c *Client) DrainNode(ctx context.Context, id string) (Node, error) {
@@ -484,6 +514,7 @@ type Project struct {
 	Nodes          []string  `json:"nodes"` // allowed nodes; empty = any
 	Environments   []string  `json:"environments"`
 	RollbackWindow int       `json:"rollbackWindow"`
+	HomeRegion     string    `json:"homeRegion"`
 	CreatedAt      time.Time `json:"createdAt"`
 	// IngressNodes serve the project's public traffic (empty = the controller).
 	IngressNodes []string `json:"ingressNodes"`
@@ -643,10 +674,13 @@ type DeploymentDetail struct {
 	Runs []JobRun `json:"runs"`
 }
 
-// UpdateProject changes a project's description and rollback window
-// (nil leaves a field unchanged).
-func (c *Client) UpdateProject(ctx context.Context, project string, description *string, rollbackWindow *int) (Project, error) {
+// UpdateProject changes a project's description, rollback window and home
+// region (nil leaves a field unchanged).
+func (c *Client) UpdateProject(ctx context.Context, project string, description *string, rollbackWindow *int, homeRegion *string) (Project, error) {
 	body := map[string]any{}
+	if homeRegion != nil {
+		body["homeRegion"] = *homeRegion
+	}
 	if description != nil {
 		body["description"] = *description
 	}

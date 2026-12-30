@@ -186,7 +186,96 @@ func (x Mount_Type) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Mount_Type.Descriptor instead.
 func (Mount_Type) EnumDescriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{18, 0}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{29, 0}
+}
+
+type LeaderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LeaderRequest) Reset() {
+	*x = LeaderRequest{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LeaderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LeaderRequest) ProtoMessage() {}
+
+func (x *LeaderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LeaderRequest.ProtoReflect.Descriptor instead.
+func (*LeaderRequest) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{0}
+}
+
+type LeaderResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Leading bool                   `protobuf:"varint,1,opt,name=leading,proto3" json:"leading,omitempty"`
+	// epoch is the leader's epoch: an agent ignores one older than it has seen.
+	Epoch         uint64 `protobuf:"varint,2,opt,name=epoch,proto3" json:"epoch,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LeaderResponse) Reset() {
+	*x = LeaderResponse{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LeaderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LeaderResponse) ProtoMessage() {}
+
+func (x *LeaderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LeaderResponse.ProtoReflect.Descriptor instead.
+func (*LeaderResponse) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *LeaderResponse) GetLeading() bool {
+	if x != nil {
+		return x.Leading
+	}
+	return false
+}
+
+func (x *LeaderResponse) GetEpoch() uint64 {
+	if x != nil {
+		return x.Epoch
+	}
+	return 0
 }
 
 type ConnectRequest struct {
@@ -203,6 +292,8 @@ type ConnectRequest struct {
 	//	*ConnectRequest_UpgradeResult
 	//	*ConnectRequest_TaskEvent
 	//	*ConnectRequest_DockerReply
+	//	*ConnectRequest_ProbeReply
+	//	*ConnectRequest_RttReport
 	Msg           isConnectRequest_Msg `protobuf_oneof:"msg"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -210,7 +301,7 @@ type ConnectRequest struct {
 
 func (x *ConnectRequest) Reset() {
 	*x = ConnectRequest{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[0]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -222,7 +313,7 @@ func (x *ConnectRequest) String() string {
 func (*ConnectRequest) ProtoMessage() {}
 
 func (x *ConnectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[0]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -235,7 +326,7 @@ func (x *ConnectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectRequest.ProtoReflect.Descriptor instead.
 func (*ConnectRequest) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{0}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ConnectRequest) GetMsg() isConnectRequest_Msg {
@@ -335,6 +426,24 @@ func (x *ConnectRequest) GetDockerReply() *DockerReply {
 	return nil
 }
 
+func (x *ConnectRequest) GetProbeReply() *ProbeReply {
+	if x != nil {
+		if x, ok := x.Msg.(*ConnectRequest_ProbeReply); ok {
+			return x.ProbeReply
+		}
+	}
+	return nil
+}
+
+func (x *ConnectRequest) GetRttReport() *RttReport {
+	if x != nil {
+		if x, ok := x.Msg.(*ConnectRequest_RttReport); ok {
+			return x.RttReport
+		}
+	}
+	return nil
+}
+
 type isConnectRequest_Msg interface {
 	isConnectRequest_Msg()
 }
@@ -379,6 +488,14 @@ type ConnectRequest_DockerReply struct {
 	DockerReply *DockerReply `protobuf:"bytes,10,opt,name=docker_reply,json=dockerReply,proto3,oneof"`
 }
 
+type ConnectRequest_ProbeReply struct {
+	ProbeReply *ProbeReply `protobuf:"bytes,11,opt,name=probe_reply,json=probeReply,proto3,oneof"`
+}
+
+type ConnectRequest_RttReport struct {
+	RttReport *RttReport `protobuf:"bytes,12,opt,name=rtt_report,json=rttReport,proto3,oneof"`
+}
+
 func (*ConnectRequest_Hello) isConnectRequest_Msg() {}
 
 func (*ConnectRequest_Heartbeat) isConnectRequest_Msg() {}
@@ -399,6 +516,10 @@ func (*ConnectRequest_TaskEvent) isConnectRequest_Msg() {}
 
 func (*ConnectRequest_DockerReply) isConnectRequest_Msg() {}
 
+func (*ConnectRequest_ProbeReply) isConnectRequest_Msg() {}
+
+func (*ConnectRequest_RttReport) isConnectRequest_Msg() {}
+
 type ConnectResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Msg:
@@ -415,6 +536,11 @@ type ConnectResponse struct {
 	//	*ConnectResponse_UpgradeAgent
 	//	*ConnectResponse_DockerRequest
 	//	*ConnectResponse_FollowAddress
+	//	*ConnectResponse_ProbeRequest
+	//	*ConnectResponse_Voters
+	//	*ConnectResponse_DnsZones
+	//	*ConnectResponse_GeoTable
+	//	*ConnectResponse_MeasuredTimes
 	Msg           isConnectResponse_Msg `protobuf_oneof:"msg"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -422,7 +548,7 @@ type ConnectResponse struct {
 
 func (x *ConnectResponse) Reset() {
 	*x = ConnectResponse{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[1]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -434,7 +560,7 @@ func (x *ConnectResponse) String() string {
 func (*ConnectResponse) ProtoMessage() {}
 
 func (x *ConnectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[1]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -447,7 +573,7 @@ func (x *ConnectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectResponse.ProtoReflect.Descriptor instead.
 func (*ConnectResponse) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{1}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ConnectResponse) GetMsg() isConnectResponse_Msg {
@@ -565,6 +691,51 @@ func (x *ConnectResponse) GetFollowAddress() *FollowAddress {
 	return nil
 }
 
+func (x *ConnectResponse) GetProbeRequest() *ProbeRequest {
+	if x != nil {
+		if x, ok := x.Msg.(*ConnectResponse_ProbeRequest); ok {
+			return x.ProbeRequest
+		}
+	}
+	return nil
+}
+
+func (x *ConnectResponse) GetVoters() *Voters {
+	if x != nil {
+		if x, ok := x.Msg.(*ConnectResponse_Voters); ok {
+			return x.Voters
+		}
+	}
+	return nil
+}
+
+func (x *ConnectResponse) GetDnsZones() *DNSZones {
+	if x != nil {
+		if x, ok := x.Msg.(*ConnectResponse_DnsZones); ok {
+			return x.DnsZones
+		}
+	}
+	return nil
+}
+
+func (x *ConnectResponse) GetGeoTable() *GeoTable {
+	if x != nil {
+		if x, ok := x.Msg.(*ConnectResponse_GeoTable); ok {
+			return x.GeoTable
+		}
+	}
+	return nil
+}
+
+func (x *ConnectResponse) GetMeasuredTimes() *MeasuredTimes {
+	if x != nil {
+		if x, ok := x.Msg.(*ConnectResponse_MeasuredTimes); ok {
+			return x.MeasuredTimes
+		}
+	}
+	return nil
+}
+
 type isConnectResponse_Msg interface {
 	isConnectResponse_Msg()
 }
@@ -617,6 +788,26 @@ type ConnectResponse_FollowAddress struct {
 	FollowAddress *FollowAddress `protobuf:"bytes,12,opt,name=follow_address,json=followAddress,proto3,oneof"`
 }
 
+type ConnectResponse_ProbeRequest struct {
+	ProbeRequest *ProbeRequest `protobuf:"bytes,13,opt,name=probe_request,json=probeRequest,proto3,oneof"`
+}
+
+type ConnectResponse_Voters struct {
+	Voters *Voters `protobuf:"bytes,14,opt,name=voters,proto3,oneof"`
+}
+
+type ConnectResponse_DnsZones struct {
+	DnsZones *DNSZones `protobuf:"bytes,15,opt,name=dns_zones,json=dnsZones,proto3,oneof"`
+}
+
+type ConnectResponse_GeoTable struct {
+	GeoTable *GeoTable `protobuf:"bytes,16,opt,name=geo_table,json=geoTable,proto3,oneof"`
+}
+
+type ConnectResponse_MeasuredTimes struct {
+	MeasuredTimes *MeasuredTimes `protobuf:"bytes,17,opt,name=measured_times,json=measuredTimes,proto3,oneof"`
+}
+
 func (*ConnectResponse_Welcome) isConnectResponse_Msg() {}
 
 func (*ConnectResponse_RunTask) isConnectResponse_Msg() {}
@@ -641,6 +832,556 @@ func (*ConnectResponse_DockerRequest) isConnectResponse_Msg() {}
 
 func (*ConnectResponse_FollowAddress) isConnectResponse_Msg() {}
 
+func (*ConnectResponse_ProbeRequest) isConnectResponse_Msg() {}
+
+func (*ConnectResponse_Voters) isConnectResponse_Msg() {}
+
+func (*ConnectResponse_DnsZones) isConnectResponse_Msg() {}
+
+func (*ConnectResponse_GeoTable) isConnectResponse_Msg() {}
+
+func (*ConnectResponse_MeasuredTimes) isConnectResponse_Msg() {}
+
+// RttReport is what a load balancer measured over the last minutes: the
+// round-trip times of connections to it, grouped by the visitor's area. No
+// single visitor's address is in it.
+type RttReport struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Areas         []*RttArea             `protobuf:"bytes,1,rep,name=areas,proto3" json:"areas,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RttReport) Reset() {
+	*x = RttReport{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RttReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RttReport) ProtoMessage() {}
+
+func (x *RttReport) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RttReport.ProtoReflect.Descriptor instead.
+func (*RttReport) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *RttReport) GetAreas() []*RttArea {
+	if x != nil {
+		return x.Areas
+	}
+	return nil
+}
+
+type RttArea struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Area          string                 `protobuf:"bytes,1,opt,name=area,proto3" json:"area,omitempty"` // 203.0.113.0/24, or a /48
+	MedianMs      uint32                 `protobuf:"varint,2,opt,name=median_ms,json=medianMs,proto3" json:"median_ms,omitempty"`
+	Count         uint32                 `protobuf:"varint,3,opt,name=count,proto3" json:"count,omitempty"` // connections
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RttArea) Reset() {
+	*x = RttArea{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RttArea) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RttArea) ProtoMessage() {}
+
+func (x *RttArea) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RttArea.ProtoReflect.Descriptor instead.
+func (*RttArea) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RttArea) GetArea() string {
+	if x != nil {
+		return x.Area
+	}
+	return ""
+}
+
+func (x *RttArea) GetMedianMs() uint32 {
+	if x != nil {
+		return x.MedianMs
+	}
+	return 0
+}
+
+func (x *RttArea) GetCount() uint32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+// MeasuredTimes are the times of the areas measured from two regions or more,
+// for name servers.
+type MeasuredTimes struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Times         []*MeasuredTime        `protobuf:"bytes,1,rep,name=times,proto3" json:"times,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MeasuredTimes) Reset() {
+	*x = MeasuredTimes{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MeasuredTimes) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MeasuredTimes) ProtoMessage() {}
+
+func (x *MeasuredTimes) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MeasuredTimes.ProtoReflect.Descriptor instead.
+func (*MeasuredTimes) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *MeasuredTimes) GetTimes() []*MeasuredTime {
+	if x != nil {
+		return x.Times
+	}
+	return nil
+}
+
+type MeasuredTime struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Area          string                 `protobuf:"bytes,1,opt,name=area,proto3" json:"area,omitempty"`
+	Region        string                 `protobuf:"bytes,2,opt,name=region,proto3" json:"region,omitempty"`
+	Ms            uint32                 `protobuf:"varint,3,opt,name=ms,proto3" json:"ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MeasuredTime) Reset() {
+	*x = MeasuredTime{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MeasuredTime) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MeasuredTime) ProtoMessage() {}
+
+func (x *MeasuredTime) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MeasuredTime.ProtoReflect.Descriptor instead.
+func (*MeasuredTime) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *MeasuredTime) GetArea() string {
+	if x != nil {
+		return x.Area
+	}
+	return ""
+}
+
+func (x *MeasuredTime) GetRegion() string {
+	if x != nil {
+		return x.Region
+	}
+	return ""
+}
+
+func (x *MeasuredTime) GetMs() uint32 {
+	if x != nil {
+		return x.Ms
+	}
+	return 0
+}
+
+// GeoTable is one piece of the location table name servers use
+// (geodns.Table, packed).
+type GeoTable struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Version       string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	Part          uint32                 `protobuf:"varint,2,opt,name=part,proto3" json:"part,omitempty"`
+	Parts         uint32                 `protobuf:"varint,3,opt,name=parts,proto3" json:"parts,omitempty"`
+	Data          []byte                 `protobuf:"bytes,4,opt,name=data,proto3" json:"data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GeoTable) Reset() {
+	*x = GeoTable{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GeoTable) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GeoTable) ProtoMessage() {}
+
+func (x *GeoTable) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GeoTable.ProtoReflect.Descriptor instead.
+func (*GeoTable) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GeoTable) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *GeoTable) GetPart() uint32 {
+	if x != nil {
+		return x.Part
+	}
+	return 0
+}
+
+func (x *GeoTable) GetParts() uint32 {
+	if x != nil {
+		return x.Parts
+	}
+	return 0
+}
+
+func (x *GeoTable) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+// DNSZones are the subdomains delegated to the cluster's load balancers
+// (Phase 30e). Sent to the name servers, which answer for them on their own.
+type DNSZones struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Zones []*DNSZones_Zone       `protobuf:"bytes,1,rep,name=zones,proto3" json:"zones,omitempty"`
+	Serve bool                   `protobuf:"varint,2,opt,name=serve,proto3" json:"serve,omitempty"` // this node is one of the name servers
+	// This node's own public address, which it tests locally.
+	SelfAddress string `protobuf:"bytes,3,opt,name=self_address,json=selfAddress,proto3" json:"self_address,omitempty"`
+	// Names under these zones (certificate challenges) are passed on to the
+	// controller's DNS server at forward_to (host:port).
+	ForwardZones  []string `protobuf:"bytes,4,rep,name=forward_zones,json=forwardZones,proto3" json:"forward_zones,omitempty"`
+	ForwardTo     string   `protobuf:"bytes,5,opt,name=forward_to,json=forwardTo,proto3" json:"forward_to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DNSZones) Reset() {
+	*x = DNSZones{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DNSZones) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DNSZones) ProtoMessage() {}
+
+func (x *DNSZones) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DNSZones.ProtoReflect.Descriptor instead.
+func (*DNSZones) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *DNSZones) GetZones() []*DNSZones_Zone {
+	if x != nil {
+		return x.Zones
+	}
+	return nil
+}
+
+func (x *DNSZones) GetServe() bool {
+	if x != nil {
+		return x.Serve
+	}
+	return false
+}
+
+func (x *DNSZones) GetSelfAddress() string {
+	if x != nil {
+		return x.SelfAddress
+	}
+	return ""
+}
+
+func (x *DNSZones) GetForwardZones() []string {
+	if x != nil {
+		return x.ForwardZones
+	}
+	return nil
+}
+
+func (x *DNSZones) GetForwardTo() string {
+	if x != nil {
+		return x.ForwardTo
+	}
+	return ""
+}
+
+// Voters are who elects the leading controller. A node listed as a witness
+// votes; one that is not listed stops.
+type Voters struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Voters        []*Voters_Voter        `protobuf:"bytes,1,rep,name=voters,proto3" json:"voters,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Voters) Reset() {
+	*x = Voters{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Voters) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Voters) ProtoMessage() {}
+
+func (x *Voters) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Voters.ProtoReflect.Descriptor instead.
+func (*Voters) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *Voters) GetVoters() []*Voters_Voter {
+	if x != nil {
+		return x.Voters
+	}
+	return nil
+}
+
+// ProbeRequest asks the agent to open TLS to a load balancer's public
+// address (Phase 30c); the agent answers with one ProbeReply.
+type ProbeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Address       string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
+	Port          uint32                 `protobuf:"varint,3,opt,name=port,proto3" json:"port,omitempty"`
+	ServerName    string                 `protobuf:"bytes,4,opt,name=server_name,json=serverName,proto3" json:"server_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProbeRequest) Reset() {
+	*x = ProbeRequest{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProbeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProbeRequest) ProtoMessage() {}
+
+func (x *ProbeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProbeRequest.ProtoReflect.Descriptor instead.
+func (*ProbeRequest) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ProbeRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *ProbeRequest) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *ProbeRequest) GetPort() uint32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+func (x *ProbeRequest) GetServerName() string {
+	if x != nil {
+		return x.ServerName
+	}
+	return ""
+}
+
+type ProbeReply struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Milliseconds  float64                `protobuf:"fixed64,2,opt,name=milliseconds,proto3" json:"milliseconds,omitempty"`
+	Error         string                 `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"` // "" = the handshake succeeded
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProbeReply) Reset() {
+	*x = ProbeReply{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProbeReply) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProbeReply) ProtoMessage() {}
+
+func (x *ProbeReply) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProbeReply.ProtoReflect.Descriptor instead.
+func (*ProbeReply) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ProbeReply) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *ProbeReply) GetMilliseconds() float64 {
+	if x != nil {
+		return x.Milliseconds
+	}
+	return 0
+}
+
+func (x *ProbeReply) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 // FollowAddress gives an agent a temporary read-only link to the signed file
 // that says where its controller is. An agent that cannot reach its
 // controller reads it (after a recovery on another server).
@@ -655,7 +1396,7 @@ type FollowAddress struct {
 
 func (x *FollowAddress) Reset() {
 	*x = FollowAddress{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[2]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -667,7 +1408,7 @@ func (x *FollowAddress) String() string {
 func (*FollowAddress) ProtoMessage() {}
 
 func (x *FollowAddress) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[2]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -680,7 +1421,7 @@ func (x *FollowAddress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FollowAddress.ProtoReflect.Descriptor instead.
 func (*FollowAddress) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{2}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *FollowAddress) GetUrl() string {
@@ -718,7 +1459,7 @@ type DockerRequest struct {
 
 func (x *DockerRequest) Reset() {
 	*x = DockerRequest{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[3]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -730,7 +1471,7 @@ func (x *DockerRequest) String() string {
 func (*DockerRequest) ProtoMessage() {}
 
 func (x *DockerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[3]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -743,7 +1484,7 @@ func (x *DockerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DockerRequest.ProtoReflect.Descriptor instead.
 func (*DockerRequest) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{3}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DockerRequest) GetRequestId() string {
@@ -779,7 +1520,7 @@ type DockerReply struct {
 
 func (x *DockerReply) Reset() {
 	*x = DockerReply{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[4]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -791,7 +1532,7 @@ func (x *DockerReply) String() string {
 func (*DockerReply) ProtoMessage() {}
 
 func (x *DockerReply) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[4]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -804,7 +1545,7 @@ func (x *DockerReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DockerReply.ProtoReflect.Descriptor instead.
 func (*DockerReply) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{4}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DockerReply) GetRequestId() string {
@@ -845,7 +1586,7 @@ type UpgradeAgent struct {
 
 func (x *UpgradeAgent) Reset() {
 	*x = UpgradeAgent{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[5]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -857,7 +1598,7 @@ func (x *UpgradeAgent) String() string {
 func (*UpgradeAgent) ProtoMessage() {}
 
 func (x *UpgradeAgent) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[5]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -870,7 +1611,7 @@ func (x *UpgradeAgent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpgradeAgent.ProtoReflect.Descriptor instead.
 func (*UpgradeAgent) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{5}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UpgradeAgent) GetVersion() string {
@@ -927,7 +1668,7 @@ type UpgradeResult struct {
 
 func (x *UpgradeResult) Reset() {
 	*x = UpgradeResult{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[6]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -939,7 +1680,7 @@ func (x *UpgradeResult) String() string {
 func (*UpgradeResult) ProtoMessage() {}
 
 func (x *UpgradeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[6]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -952,7 +1693,7 @@ func (x *UpgradeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpgradeResult.ProtoReflect.Descriptor instead.
 func (*UpgradeResult) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{6}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *UpgradeResult) GetVersion() string {
@@ -982,7 +1723,7 @@ type PullImage struct {
 
 func (x *PullImage) Reset() {
 	*x = PullImage{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[7]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -994,7 +1735,7 @@ func (x *PullImage) String() string {
 func (*PullImage) ProtoMessage() {}
 
 func (x *PullImage) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[7]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1007,7 +1748,7 @@ func (x *PullImage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PullImage.ProtoReflect.Descriptor instead.
 func (*PullImage) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{7}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *PullImage) GetImage() string {
@@ -1043,13 +1784,18 @@ type Hello struct {
 	// list them (or is too old to).
 	Volumes        []string `protobuf:"bytes,4,rep,name=volumes,proto3" json:"volumes,omitempty"`
 	ReportsVolumes bool     `protobuf:"varint,5,opt,name=reports_volumes,json=reportsVolumes,proto3" json:"reports_volumes,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// What this agent can do that older ones cannot, such as "edge-cache".
+	Features []string `protobuf:"bytes,6,rep,name=features,proto3" json:"features,omitempty"`
+	// The month of the location table it holds, so it is not sent again
+	// (Phase 30e).
+	GeoVersion    string `protobuf:"bytes,7,opt,name=geo_version,json=geoVersion,proto3" json:"geo_version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Hello) Reset() {
 	*x = Hello{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[8]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1061,7 +1807,7 @@ func (x *Hello) String() string {
 func (*Hello) ProtoMessage() {}
 
 func (x *Hello) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[8]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1074,7 +1820,7 @@ func (x *Hello) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Hello.ProtoReflect.Descriptor instead.
 func (*Hello) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{8}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Hello) GetAgentVersion() string {
@@ -1112,6 +1858,20 @@ func (x *Hello) GetReportsVolumes() bool {
 	return false
 }
 
+func (x *Hello) GetFeatures() []string {
+	if x != nil {
+		return x.Features
+	}
+	return nil
+}
+
+func (x *Hello) GetGeoVersion() string {
+	if x != nil {
+		return x.GeoVersion
+	}
+	return ""
+}
+
 type NodeInfo struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Hostname      string                 `protobuf:"bytes,1,opt,name=hostname,proto3" json:"hostname,omitempty"`
@@ -1128,13 +1888,18 @@ type NodeInfo struct {
 	// WireGuard port (--advertise-address). Empty: the controller uses the
 	// address the node connects from.
 	AdvertiseAddress string `protobuf:"bytes,10,opt,name=advertise_address,json=advertiseAddress,proto3" json:"advertise_address,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Where the provider's metadata says the server is (Phase 30b); "" unknown.
+	Region        string   `protobuf:"bytes,11,opt,name=region,proto3" json:"region,omitempty"`
+	Zone          string   `protobuf:"bytes,12,opt,name=zone,proto3" json:"zone,omitempty"`
+	Provider      string   `protobuf:"bytes,13,opt,name=provider,proto3" json:"provider,omitempty"`
+	Addresses     []string `protobuf:"bytes,14,rep,name=addresses,proto3" json:"addresses,omitempty"` // public addresses on its interfaces
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *NodeInfo) Reset() {
 	*x = NodeInfo{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[9]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1146,7 +1911,7 @@ func (x *NodeInfo) String() string {
 func (*NodeInfo) ProtoMessage() {}
 
 func (x *NodeInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[9]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1159,7 +1924,7 @@ func (x *NodeInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeInfo.ProtoReflect.Descriptor instead.
 func (*NodeInfo) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{9}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *NodeInfo) GetHostname() string {
@@ -1232,6 +1997,34 @@ func (x *NodeInfo) GetAdvertiseAddress() string {
 	return ""
 }
 
+func (x *NodeInfo) GetRegion() string {
+	if x != nil {
+		return x.Region
+	}
+	return ""
+}
+
+func (x *NodeInfo) GetZone() string {
+	if x != nil {
+		return x.Zone
+	}
+	return ""
+}
+
+func (x *NodeInfo) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *NodeInfo) GetAddresses() []string {
+	if x != nil {
+		return x.Addresses
+	}
+	return nil
+}
+
 type Welcome struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	NodeId string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
@@ -1239,14 +2032,19 @@ type Welcome struct {
 	HeartbeatIntervalSeconds int32 `protobuf:"varint,2,opt,name=heartbeat_interval_seconds,json=heartbeatIntervalSeconds,proto3" json:"heartbeat_interval_seconds,omitempty"`
 	// gateways are the addresses to reach the gateway at, tried in order
 	// (Traefik on 443 first, the direct port last). Empty: keep the current.
-	Gateways      []*GatewayEndpoint `protobuf:"bytes,3,rep,name=gateways,proto3" json:"gateways,omitempty"`
+	Gateways []*GatewayEndpoint `protobuf:"bytes,3,rep,name=gateways,proto3" json:"gateways,omitempty"`
+	// The leading controller's epoch: higher for each new leader. An agent
+	// refuses a lower one than it has seen (0: there was never an election).
+	Epoch uint64 `protobuf:"varint,4,opt,name=epoch,proto3" json:"epoch,omitempty"`
+	// This controller is a standby: try another.
+	NotLeader     bool `protobuf:"varint,5,opt,name=not_leader,json=notLeader,proto3" json:"not_leader,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Welcome) Reset() {
 	*x = Welcome{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[10]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1258,7 +2056,7 @@ func (x *Welcome) String() string {
 func (*Welcome) ProtoMessage() {}
 
 func (x *Welcome) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[10]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1271,7 +2069,7 @@ func (x *Welcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Welcome.ProtoReflect.Descriptor instead.
 func (*Welcome) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{10}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *Welcome) GetNodeId() string {
@@ -1295,6 +2093,20 @@ func (x *Welcome) GetGateways() []*GatewayEndpoint {
 	return nil
 }
 
+func (x *Welcome) GetEpoch() uint64 {
+	if x != nil {
+		return x.Epoch
+	}
+	return 0
+}
+
+func (x *Welcome) GetNotLeader() bool {
+	if x != nil {
+		return x.NotLeader
+	}
+	return false
+}
+
 // GatewayEndpoint is one way to reach the agent gateway.
 type GatewayEndpoint struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -1309,7 +2121,7 @@ type GatewayEndpoint struct {
 
 func (x *GatewayEndpoint) Reset() {
 	*x = GatewayEndpoint{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[11]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1321,7 +2133,7 @@ func (x *GatewayEndpoint) String() string {
 func (*GatewayEndpoint) ProtoMessage() {}
 
 func (x *GatewayEndpoint) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[11]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1334,7 +2146,7 @@ func (x *GatewayEndpoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GatewayEndpoint.ProtoReflect.Descriptor instead.
 func (*GatewayEndpoint) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{11}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GatewayEndpoint) GetAddress() string {
@@ -1362,7 +2174,7 @@ type Heartbeat struct {
 
 func (x *Heartbeat) Reset() {
 	*x = Heartbeat{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[12]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1374,7 +2186,7 @@ func (x *Heartbeat) String() string {
 func (*Heartbeat) ProtoMessage() {}
 
 func (x *Heartbeat) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[12]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1387,7 +2199,7 @@ func (x *Heartbeat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Heartbeat.ProtoReflect.Descriptor instead.
 func (*Heartbeat) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{12}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *Heartbeat) GetMetrics() *NodeMetrics {
@@ -1434,7 +2246,7 @@ type TaskMetrics struct {
 
 func (x *TaskMetrics) Reset() {
 	*x = TaskMetrics{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[13]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1446,7 +2258,7 @@ func (x *TaskMetrics) String() string {
 func (*TaskMetrics) ProtoMessage() {}
 
 func (x *TaskMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[13]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1459,7 +2271,7 @@ func (x *TaskMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskMetrics.ProtoReflect.Descriptor instead.
 func (*TaskMetrics) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{13}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *TaskMetrics) GetTaskId() string {
@@ -1572,7 +2384,7 @@ type NodeMetrics struct {
 
 func (x *NodeMetrics) Reset() {
 	*x = NodeMetrics{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[14]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1584,7 +2396,7 @@ func (x *NodeMetrics) String() string {
 func (*NodeMetrics) ProtoMessage() {}
 
 func (x *NodeMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[14]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1597,7 +2409,7 @@ func (x *NodeMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeMetrics.ProtoReflect.Descriptor instead.
 func (*NodeMetrics) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{14}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *NodeMetrics) GetCpuPercent() float64 {
@@ -1688,7 +2500,7 @@ type CommandResult struct {
 
 func (x *CommandResult) Reset() {
 	*x = CommandResult{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[15]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1700,7 +2512,7 @@ func (x *CommandResult) String() string {
 func (*CommandResult) ProtoMessage() {}
 
 func (x *CommandResult) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[15]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1713,7 +2525,7 @@ func (x *CommandResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandResult.ProtoReflect.Descriptor instead.
 func (*CommandResult) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{15}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *CommandResult) GetCommandId() string {
@@ -1781,7 +2593,7 @@ type TaskSpec struct {
 
 func (x *TaskSpec) Reset() {
 	*x = TaskSpec{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[16]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1793,7 +2605,7 @@ func (x *TaskSpec) String() string {
 func (*TaskSpec) ProtoMessage() {}
 
 func (x *TaskSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[16]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1806,7 +2618,7 @@ func (x *TaskSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskSpec.ProtoReflect.Descriptor instead.
 func (*TaskSpec) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{16}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *TaskSpec) GetTaskId() string {
@@ -1989,7 +2801,7 @@ type PortBinding struct {
 
 func (x *PortBinding) Reset() {
 	*x = PortBinding{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[17]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2001,7 +2813,7 @@ func (x *PortBinding) String() string {
 func (*PortBinding) ProtoMessage() {}
 
 func (x *PortBinding) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[17]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2014,7 +2826,7 @@ func (x *PortBinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PortBinding.ProtoReflect.Descriptor instead.
 func (*PortBinding) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{17}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *PortBinding) GetHostIp() string {
@@ -2057,7 +2869,7 @@ type Mount struct {
 
 func (x *Mount) Reset() {
 	*x = Mount{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[18]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2069,7 +2881,7 @@ func (x *Mount) String() string {
 func (*Mount) ProtoMessage() {}
 
 func (x *Mount) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[18]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2082,7 +2894,7 @@ func (x *Mount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Mount.ProtoReflect.Descriptor instead.
 func (*Mount) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{18}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *Mount) GetType() Mount_Type {
@@ -2123,7 +2935,7 @@ type RunTask struct {
 
 func (x *RunTask) Reset() {
 	*x = RunTask{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[19]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2135,7 +2947,7 @@ func (x *RunTask) String() string {
 func (*RunTask) ProtoMessage() {}
 
 func (x *RunTask) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[19]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2148,7 +2960,7 @@ func (x *RunTask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunTask.ProtoReflect.Descriptor instead.
 func (*RunTask) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{19}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RunTask) GetCommandId() string {
@@ -2180,7 +2992,7 @@ type StopTask struct {
 
 func (x *StopTask) Reset() {
 	*x = StopTask{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[20]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2192,7 +3004,7 @@ func (x *StopTask) String() string {
 func (*StopTask) ProtoMessage() {}
 
 func (x *StopTask) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[20]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2205,7 +3017,7 @@ func (x *StopTask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopTask.ProtoReflect.Descriptor instead.
 func (*StopTask) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{20}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *StopTask) GetCommandId() string {
@@ -2262,7 +3074,7 @@ type TaskStatus struct {
 
 func (x *TaskStatus) Reset() {
 	*x = TaskStatus{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[21]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2274,7 +3086,7 @@ func (x *TaskStatus) String() string {
 func (*TaskStatus) ProtoMessage() {}
 
 func (x *TaskStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[21]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2287,7 +3099,7 @@ func (x *TaskStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskStatus.ProtoReflect.Descriptor instead.
 func (*TaskStatus) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{21}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *TaskStatus) GetTaskId() string {
@@ -2382,7 +3194,7 @@ type TaskEvent struct {
 
 func (x *TaskEvent) Reset() {
 	*x = TaskEvent{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[22]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2394,7 +3206,7 @@ func (x *TaskEvent) String() string {
 func (*TaskEvent) ProtoMessage() {}
 
 func (x *TaskEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[22]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2407,7 +3219,7 @@ func (x *TaskEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskEvent.ProtoReflect.Descriptor instead.
 func (*TaskEvent) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{22}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *TaskEvent) GetTaskId() string {
@@ -2458,13 +3270,19 @@ type NetworkConfig struct {
 	ContainerCidr   string                 `protobuf:"bytes,7,opt,name=container_cidr,json=containerCidr,proto3" json:"container_cidr,omitempty"` // 10.91.0.0/16
 	ServiceCidr     string                 `protobuf:"bytes,8,opt,name=service_cidr,json=serviceCidr,proto3" json:"service_cidr,omitempty"`       // 10.92.0.0/16 (VIPs, §8.6)
 	Firewall        *Firewall              `protobuf:"bytes,9,opt,name=firewall,proto3" json:"firewall,omitempty"`                                // host firewall (§8.3); unset = no host firewall
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The controller's URL on the private network, where a node's edge cache
+	// fetches Traefik's configuration (Phase 30a).
+	EdgeUpstream string `protobuf:"bytes,10,opt,name=edge_upstream,json=edgeUpstream,proto3" json:"edge_upstream,omitempty"`
+	// Floating IPs this node holds; it sets them on its public interface
+	// (Phase 30c).
+	ExtraAddresses []string `protobuf:"bytes,11,rep,name=extra_addresses,json=extraAddresses,proto3" json:"extra_addresses,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *NetworkConfig) Reset() {
 	*x = NetworkConfig{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[23]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2476,7 +3294,7 @@ func (x *NetworkConfig) String() string {
 func (*NetworkConfig) ProtoMessage() {}
 
 func (x *NetworkConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[23]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2489,7 +3307,7 @@ func (x *NetworkConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkConfig.ProtoReflect.Descriptor instead.
 func (*NetworkConfig) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{23}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *NetworkConfig) GetGeneration() uint64 {
@@ -2555,6 +3373,20 @@ func (x *NetworkConfig) GetFirewall() *Firewall {
 	return nil
 }
 
+func (x *NetworkConfig) GetEdgeUpstream() string {
+	if x != nil {
+		return x.EdgeUpstream
+	}
+	return ""
+}
+
+func (x *NetworkConfig) GetExtraAddresses() []string {
+	if x != nil {
+		return x.ExtraAddresses
+	}
+	return nil
+}
+
 // Firewall is the node's inbound policy for its public interfaces. The mesh,
 // loopback, Docker bridges, established traffic and essential ICMP are always
 // allowed; everything else is dropped unless a rule allows it.
@@ -2579,7 +3411,7 @@ type Firewall struct {
 
 func (x *Firewall) Reset() {
 	*x = Firewall{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[24]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2591,7 +3423,7 @@ func (x *Firewall) String() string {
 func (*Firewall) ProtoMessage() {}
 
 func (x *Firewall) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[24]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2604,7 +3436,7 @@ func (x *Firewall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Firewall.ProtoReflect.Descriptor instead.
 func (*Firewall) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{24}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *Firewall) GetRules() []*FirewallRule {
@@ -2659,7 +3491,7 @@ type FirewallBlock struct {
 
 func (x *FirewallBlock) Reset() {
 	*x = FirewallBlock{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[25]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2671,7 +3503,7 @@ func (x *FirewallBlock) String() string {
 func (*FirewallBlock) ProtoMessage() {}
 
 func (x *FirewallBlock) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[25]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2684,7 +3516,7 @@ func (x *FirewallBlock) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallBlock.ProtoReflect.Descriptor instead.
 func (*FirewallBlock) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{25}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *FirewallBlock) GetSource() string {
@@ -2719,7 +3551,7 @@ type FirewallGuard struct {
 
 func (x *FirewallGuard) Reset() {
 	*x = FirewallGuard{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[26]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2731,7 +3563,7 @@ func (x *FirewallGuard) String() string {
 func (*FirewallGuard) ProtoMessage() {}
 
 func (x *FirewallGuard) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[26]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2744,7 +3576,7 @@ func (x *FirewallGuard) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallGuard.ProtoReflect.Descriptor instead.
 func (*FirewallGuard) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{26}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *FirewallGuard) GetId() string {
@@ -2816,7 +3648,7 @@ type FirewallRule struct {
 
 func (x *FirewallRule) Reset() {
 	*x = FirewallRule{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[27]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2828,7 +3660,7 @@ func (x *FirewallRule) String() string {
 func (*FirewallRule) ProtoMessage() {}
 
 func (x *FirewallRule) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[27]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2841,7 +3673,7 @@ func (x *FirewallRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallRule.ProtoReflect.Descriptor instead.
 func (*FirewallRule) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{27}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *FirewallRule) GetId() string {
@@ -2879,6 +3711,76 @@ func (x *FirewallRule) GetDescription() string {
 	return ""
 }
 
+// SavedNetwork is what a node keeps on disk to work without the controller
+// after a reboot (Phase 30a). The controller never sees it.
+type SavedNetwork struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Network       *NetworkConfig         `protobuf:"bytes,1,opt,name=network,proto3" json:"network,omitempty"`
+	Discovery     *Discovery             `protobuf:"bytes,2,opt,name=discovery,proto3" json:"discovery,omitempty"`
+	TaskIps       map[string]string      `protobuf:"bytes,3,rep,name=task_ips,json=taskIps,proto3" json:"task_ips,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // task ID -> address
+	DnsZones      *DNSZones              `protobuf:"bytes,4,opt,name=dns_zones,json=dnsZones,proto3" json:"dns_zones,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SavedNetwork) Reset() {
+	*x = SavedNetwork{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SavedNetwork) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SavedNetwork) ProtoMessage() {}
+
+func (x *SavedNetwork) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SavedNetwork.ProtoReflect.Descriptor instead.
+func (*SavedNetwork) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *SavedNetwork) GetNetwork() *NetworkConfig {
+	if x != nil {
+		return x.Network
+	}
+	return nil
+}
+
+func (x *SavedNetwork) GetDiscovery() *Discovery {
+	if x != nil {
+		return x.Discovery
+	}
+	return nil
+}
+
+func (x *SavedNetwork) GetTaskIps() map[string]string {
+	if x != nil {
+		return x.TaskIps
+	}
+	return nil
+}
+
+func (x *SavedNetwork) GetDnsZones() *DNSZones {
+	if x != nil {
+		return x.DnsZones
+	}
+	return nil
+}
+
 // ConfirmNetwork tells the agent the controller still hears it after it
 // applied this generation (commit-confirm, §8.3).
 type ConfirmNetwork struct {
@@ -2890,7 +3792,7 @@ type ConfirmNetwork struct {
 
 func (x *ConfirmNetwork) Reset() {
 	*x = ConfirmNetwork{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[28]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2902,7 +3804,7 @@ func (x *ConfirmNetwork) String() string {
 func (*ConfirmNetwork) ProtoMessage() {}
 
 func (x *ConfirmNetwork) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[28]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2915,7 +3817,7 @@ func (x *ConfirmNetwork) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmNetwork.ProtoReflect.Descriptor instead.
 func (*ConfirmNetwork) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{28}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ConfirmNetwork) GetGeneration() uint64 {
@@ -2938,7 +3840,7 @@ type Peer struct {
 
 func (x *Peer) Reset() {
 	*x = Peer{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[29]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2950,7 +3852,7 @@ func (x *Peer) String() string {
 func (*Peer) ProtoMessage() {}
 
 func (x *Peer) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[29]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2963,7 +3865,7 @@ func (x *Peer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Peer.ProtoReflect.Descriptor instead.
 func (*Peer) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{29}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *Peer) GetNodeId() string {
@@ -3020,7 +3922,7 @@ type NetworkStatus struct {
 
 func (x *NetworkStatus) Reset() {
 	*x = NetworkStatus{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[30]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3032,7 +3934,7 @@ func (x *NetworkStatus) String() string {
 func (*NetworkStatus) ProtoMessage() {}
 
 func (x *NetworkStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[30]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3045,7 +3947,7 @@ func (x *NetworkStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkStatus.ProtoReflect.Descriptor instead.
 func (*NetworkStatus) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{30}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *NetworkStatus) GetGeneration() uint64 {
@@ -3138,7 +4040,7 @@ type Listener struct {
 
 func (x *Listener) Reset() {
 	*x = Listener{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[31]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3150,7 +4052,7 @@ func (x *Listener) String() string {
 func (*Listener) ProtoMessage() {}
 
 func (x *Listener) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[31]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3163,7 +4065,7 @@ func (x *Listener) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Listener.ProtoReflect.Descriptor instead.
 func (*Listener) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{31}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *Listener) GetProtocol() string {
@@ -3205,7 +4107,7 @@ type RuleCounter struct {
 
 func (x *RuleCounter) Reset() {
 	*x = RuleCounter{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[32]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3217,7 +4119,7 @@ func (x *RuleCounter) String() string {
 func (*RuleCounter) ProtoMessage() {}
 
 func (x *RuleCounter) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[32]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3230,7 +4132,7 @@ func (x *RuleCounter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuleCounter.ProtoReflect.Descriptor instead.
 func (*RuleCounter) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{32}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *RuleCounter) GetId() string {
@@ -3270,7 +4172,7 @@ type DropFlow struct {
 
 func (x *DropFlow) Reset() {
 	*x = DropFlow{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[33]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3282,7 +4184,7 @@ func (x *DropFlow) String() string {
 func (*DropFlow) ProtoMessage() {}
 
 func (x *DropFlow) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[33]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3295,7 +4197,7 @@ func (x *DropFlow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DropFlow.ProtoReflect.Descriptor instead.
 func (*DropFlow) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{33}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *DropFlow) GetDirection() string {
@@ -3354,7 +4256,7 @@ type PeerStatus struct {
 
 func (x *PeerStatus) Reset() {
 	*x = PeerStatus{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[34]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3366,7 +4268,7 @@ func (x *PeerStatus) String() string {
 func (*PeerStatus) ProtoMessage() {}
 
 func (x *PeerStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[34]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3379,7 +4281,7 @@ func (x *PeerStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeerStatus.ProtoReflect.Descriptor instead.
 func (*PeerStatus) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{34}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *PeerStatus) GetPublicKey() string {
@@ -3435,7 +4337,7 @@ type RenewCertificate struct {
 
 func (x *RenewCertificate) Reset() {
 	*x = RenewCertificate{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[35]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3447,7 +4349,7 @@ func (x *RenewCertificate) String() string {
 func (*RenewCertificate) ProtoMessage() {}
 
 func (x *RenewCertificate) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[35]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3460,7 +4362,7 @@ func (x *RenewCertificate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewCertificate.ProtoReflect.Descriptor instead.
 func (*RenewCertificate) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{35}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *RenewCertificate) GetCsr() string {
@@ -3479,7 +4381,7 @@ type CertificateIssued struct {
 
 func (x *CertificateIssued) Reset() {
 	*x = CertificateIssued{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[36]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3491,7 +4393,7 @@ func (x *CertificateIssued) String() string {
 func (*CertificateIssued) ProtoMessage() {}
 
 func (x *CertificateIssued) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[36]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3504,7 +4406,7 @@ func (x *CertificateIssued) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CertificateIssued.ProtoReflect.Descriptor instead.
 func (*CertificateIssued) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{36}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CertificateIssued) GetCertificate() string {
@@ -3526,7 +4428,7 @@ type LogBatch struct {
 
 func (x *LogBatch) Reset() {
 	*x = LogBatch{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[37]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3538,7 +4440,7 @@ func (x *LogBatch) String() string {
 func (*LogBatch) ProtoMessage() {}
 
 func (x *LogBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[37]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3551,7 +4453,7 @@ func (x *LogBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogBatch.ProtoReflect.Descriptor instead.
 func (*LogBatch) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{37}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *LogBatch) GetLines() []*LogLine {
@@ -3580,7 +4482,7 @@ type LogLine struct {
 
 func (x *LogLine) Reset() {
 	*x = LogLine{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[38]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3592,7 +4494,7 @@ func (x *LogLine) String() string {
 func (*LogLine) ProtoMessage() {}
 
 func (x *LogLine) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[38]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3605,7 +4507,7 @@ func (x *LogLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogLine.ProtoReflect.Descriptor instead.
 func (*LogLine) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{38}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *LogLine) GetTaskId() string {
@@ -3650,7 +4552,7 @@ type Discovery struct {
 
 func (x *Discovery) Reset() {
 	*x = Discovery{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[39]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3662,7 +4564,7 @@ func (x *Discovery) String() string {
 func (*Discovery) ProtoMessage() {}
 
 func (x *Discovery) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[39]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3675,7 +4577,7 @@ func (x *Discovery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Discovery.ProtoReflect.Descriptor instead.
 func (*Discovery) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{39}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *Discovery) GetGeneration() uint64 {
@@ -3720,7 +4622,7 @@ type SecurityPolicy struct {
 
 func (x *SecurityPolicy) Reset() {
 	*x = SecurityPolicy{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[40]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3732,7 +4634,7 @@ func (x *SecurityPolicy) String() string {
 func (*SecurityPolicy) ProtoMessage() {}
 
 func (x *SecurityPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[40]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3745,7 +4647,7 @@ func (x *SecurityPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecurityPolicy.ProtoReflect.Descriptor instead.
 func (*SecurityPolicy) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{40}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *SecurityPolicy) GetSets() []*SecuritySet {
@@ -3784,7 +4686,7 @@ type SecuritySet struct {
 
 func (x *SecuritySet) Reset() {
 	*x = SecuritySet{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[41]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3796,7 +4698,7 @@ func (x *SecuritySet) String() string {
 func (*SecuritySet) ProtoMessage() {}
 
 func (x *SecuritySet) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[41]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3809,7 +4711,7 @@ func (x *SecuritySet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecuritySet.ProtoReflect.Descriptor instead.
 func (*SecuritySet) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{41}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *SecuritySet) GetName() string {
@@ -3848,7 +4750,7 @@ type SecurityRule struct {
 
 func (x *SecurityRule) Reset() {
 	*x = SecurityRule{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[42]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3860,7 +4762,7 @@ func (x *SecurityRule) String() string {
 func (*SecurityRule) ProtoMessage() {}
 
 func (x *SecurityRule) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[42]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3873,7 +4775,7 @@ func (x *SecurityRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecurityRule.ProtoReflect.Descriptor instead.
 func (*SecurityRule) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{42}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *SecurityRule) GetId() string {
@@ -3935,7 +4837,7 @@ type DNSRecord struct {
 
 func (x *DNSRecord) Reset() {
 	*x = DNSRecord{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[43]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3947,7 +4849,7 @@ func (x *DNSRecord) String() string {
 func (*DNSRecord) ProtoMessage() {}
 
 func (x *DNSRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[43]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3960,7 +4862,7 @@ func (x *DNSRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DNSRecord.ProtoReflect.Descriptor instead.
 func (*DNSRecord) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{43}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *DNSRecord) GetName() string {
@@ -3988,7 +4890,7 @@ type VirtualService struct {
 
 func (x *VirtualService) Reset() {
 	*x = VirtualService{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[44]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4000,7 +4902,7 @@ func (x *VirtualService) String() string {
 func (*VirtualService) ProtoMessage() {}
 
 func (x *VirtualService) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[44]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4013,7 +4915,7 @@ func (x *VirtualService) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VirtualService.ProtoReflect.Descriptor instead.
 func (*VirtualService) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{44}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *VirtualService) GetId() string {
@@ -4038,17 +4940,23 @@ func (x *VirtualService) GetPorts() []*VirtualPort {
 }
 
 type VirtualPort struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Protocol      string                 `protobuf:"bytes,1,opt,name=protocol,proto3" json:"protocol,omitempty"` // tcp | udp
-	Port          uint32                 `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
-	Backends      []string               `protobuf:"bytes,3,rep,name=backends,proto3" json:"backends,omitempty"` // ip:port of running tasks
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Protocol string                 `protobuf:"bytes,1,opt,name=protocol,proto3" json:"protocol,omitempty"` // tcp | udp
+	Port     uint32                 `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
+	Backends []string               `protobuf:"bytes,3,rep,name=backends,proto3" json:"backends,omitempty"` // ip:port of running tasks
+	// Lets the agent move the backends itself while the controller is away.
+	Leader   *LeaderCheck `protobuf:"bytes,4,opt,name=leader,proto3" json:"leader,omitempty"`
+	Replicas bool         `protobuf:"varint,5,opt,name=replicas,proto3" json:"replicas,omitempty"` // the backends are the replicas, not the primary
+	// Every copy, when backends holds only the nearest (Phase 30b): the agent
+	// uses them while the controller is away, as nobody else would widen them.
+	AllBackends   []string `protobuf:"bytes,6,rep,name=all_backends,json=allBackends,proto3" json:"all_backends,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *VirtualPort) Reset() {
 	*x = VirtualPort{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[45]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4060,7 +4968,7 @@ func (x *VirtualPort) String() string {
 func (*VirtualPort) ProtoMessage() {}
 
 func (x *VirtualPort) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[45]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4073,7 +4981,7 @@ func (x *VirtualPort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VirtualPort.ProtoReflect.Descriptor instead.
 func (*VirtualPort) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{45}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *VirtualPort) GetProtocol() string {
@@ -4097,6 +5005,96 @@ func (x *VirtualPort) GetBackends() []string {
 	return nil
 }
 
+func (x *VirtualPort) GetLeader() *LeaderCheck {
+	if x != nil {
+		return x.Leader
+	}
+	return nil
+}
+
+func (x *VirtualPort) GetReplicas() bool {
+	if x != nil {
+		return x.Replicas
+	}
+	return false
+}
+
+func (x *VirtualPort) GetAllBackends() []string {
+	if x != nil {
+		return x.AllBackends
+	}
+	return nil
+}
+
+// LeaderCheck is how to ask a database's members which one is the primary.
+type LeaderCheck struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`         // patroni | valkey
+	Members       []string               `protobuf:"bytes,2,rep,name=members,proto3" json:"members,omitempty"`   // ip:port to ask, one per data member
+	Username      string                 `protobuf:"bytes,3,opt,name=username,proto3" json:"username,omitempty"` // valkey: a user limited to ROLE and PING
+	Password      string                 `protobuf:"bytes,4,opt,name=password,proto3" json:"password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LeaderCheck) Reset() {
+	*x = LeaderCheck{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LeaderCheck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LeaderCheck) ProtoMessage() {}
+
+func (x *LeaderCheck) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LeaderCheck.ProtoReflect.Descriptor instead.
+func (*LeaderCheck) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *LeaderCheck) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *LeaderCheck) GetMembers() []string {
+	if x != nil {
+		return x.Members
+	}
+	return nil
+}
+
+func (x *LeaderCheck) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *LeaderCheck) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
 // Interactive exec into a task container (§10, kubectl exec). Sessions are
 // multiplexed on the agent stream by session_id.
 type ExecInput struct {
@@ -4116,7 +5114,7 @@ type ExecInput struct {
 
 func (x *ExecInput) Reset() {
 	*x = ExecInput{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[46]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4128,7 +5126,7 @@ func (x *ExecInput) String() string {
 func (*ExecInput) ProtoMessage() {}
 
 func (x *ExecInput) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[46]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4141,7 +5139,7 @@ func (x *ExecInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecInput.ProtoReflect.Descriptor instead.
 func (*ExecInput) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{46}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ExecInput) GetSessionId() string {
@@ -4251,7 +5249,7 @@ type ExecStart struct {
 
 func (x *ExecStart) Reset() {
 	*x = ExecStart{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[47]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4263,7 +5261,7 @@ func (x *ExecStart) String() string {
 func (*ExecStart) ProtoMessage() {}
 
 func (x *ExecStart) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[47]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4276,7 +5274,7 @@ func (x *ExecStart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecStart.ProtoReflect.Descriptor instead.
 func (*ExecStart) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{47}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ExecStart) GetTaskId() string {
@@ -4331,7 +5329,7 @@ type ExecResize struct {
 
 func (x *ExecResize) Reset() {
 	*x = ExecResize{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[48]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4343,7 +5341,7 @@ func (x *ExecResize) String() string {
 func (*ExecResize) ProtoMessage() {}
 
 func (x *ExecResize) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[48]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4356,7 +5354,7 @@ func (x *ExecResize) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecResize.ProtoReflect.Descriptor instead.
 func (*ExecResize) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{48}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ExecResize) GetCols() uint32 {
@@ -4386,7 +5384,7 @@ type ExecOutput struct {
 
 func (x *ExecOutput) Reset() {
 	*x = ExecOutput{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[49]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4398,7 +5396,7 @@ func (x *ExecOutput) String() string {
 func (*ExecOutput) ProtoMessage() {}
 
 func (x *ExecOutput) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[49]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4411,7 +5409,7 @@ func (x *ExecOutput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecOutput.ProtoReflect.Descriptor instead.
 func (*ExecOutput) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{49}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ExecOutput) GetSessionId() string {
@@ -4469,7 +5467,7 @@ type HealthCheck struct {
 
 func (x *HealthCheck) Reset() {
 	*x = HealthCheck{}
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[50]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4481,7 +5479,7 @@ func (x *HealthCheck) String() string {
 func (*HealthCheck) ProtoMessage() {}
 
 func (x *HealthCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[50]
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4494,7 +5492,7 @@ func (x *HealthCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HealthCheck.ProtoReflect.Descriptor instead.
 func (*HealthCheck) Descriptor() ([]byte, []int) {
-	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{50}
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *HealthCheck) GetType() string {
@@ -4553,11 +5551,316 @@ func (x *HealthCheck) GetStartPeriodSeconds() uint32 {
 	return 0
 }
 
+type DNSZones_NameServer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Host          string                 `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	Address       string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DNSZones_NameServer) Reset() {
+	*x = DNSZones_NameServer{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DNSZones_NameServer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DNSZones_NameServer) ProtoMessage() {}
+
+func (x *DNSZones_NameServer) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DNSZones_NameServer.ProtoReflect.Descriptor instead.
+func (*DNSZones_NameServer) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{9, 0}
+}
+
+func (x *DNSZones_NameServer) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *DNSZones_NameServer) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+type DNSZones_Target struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Address       string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	Region        string                 `protobuf:"bytes,2,opt,name=region,proto3" json:"region,omitempty"`
+	Lat           float64                `protobuf:"fixed64,3,opt,name=lat,proto3" json:"lat,omitempty"`
+	Lon           float64                `protobuf:"fixed64,4,opt,name=lon,proto3" json:"lon,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DNSZones_Target) Reset() {
+	*x = DNSZones_Target{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DNSZones_Target) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DNSZones_Target) ProtoMessage() {}
+
+func (x *DNSZones_Target) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DNSZones_Target.ProtoReflect.Descriptor instead.
+func (*DNSZones_Target) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{9, 1}
+}
+
+func (x *DNSZones_Target) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *DNSZones_Target) GetRegion() string {
+	if x != nil {
+		return x.Region
+	}
+	return ""
+}
+
+func (x *DNSZones_Target) GetLat() float64 {
+	if x != nil {
+		return x.Lat
+	}
+	return 0
+}
+
+func (x *DNSZones_Target) GetLon() float64 {
+	if x != nil {
+		return x.Lon
+	}
+	return 0
+}
+
+type DNSZones_Pool struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Name    string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"` // <name>.<zone>
+	Targets []*DNSZones_Target     `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
+	// The project's home region, for visitors nothing is known about.
+	Home          string `protobuf:"bytes,3,opt,name=home,proto3" json:"home,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DNSZones_Pool) Reset() {
+	*x = DNSZones_Pool{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DNSZones_Pool) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DNSZones_Pool) ProtoMessage() {}
+
+func (x *DNSZones_Pool) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DNSZones_Pool.ProtoReflect.Descriptor instead.
+func (*DNSZones_Pool) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{9, 2}
+}
+
+func (x *DNSZones_Pool) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DNSZones_Pool) GetTargets() []*DNSZones_Target {
+	if x != nil {
+		return x.Targets
+	}
+	return nil
+}
+
+func (x *DNSZones_Pool) GetHome() string {
+	if x != nil {
+		return x.Home
+	}
+	return ""
+}
+
+type DNSZones_Zone struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	NameServers   []*DNSZones_NameServer `protobuf:"bytes,2,rep,name=name_servers,json=nameServers,proto3" json:"name_servers,omitempty"`
+	Pools         []*DNSZones_Pool       `protobuf:"bytes,3,rep,name=pools,proto3" json:"pools,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DNSZones_Zone) Reset() {
+	*x = DNSZones_Zone{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DNSZones_Zone) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DNSZones_Zone) ProtoMessage() {}
+
+func (x *DNSZones_Zone) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DNSZones_Zone.ProtoReflect.Descriptor instead.
+func (*DNSZones_Zone) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{9, 3}
+}
+
+func (x *DNSZones_Zone) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DNSZones_Zone) GetNameServers() []*DNSZones_NameServer {
+	if x != nil {
+		return x.NameServers
+	}
+	return nil
+}
+
+func (x *DNSZones_Zone) GetPools() []*DNSZones_Pool {
+	if x != nil {
+		return x.Pools
+	}
+	return nil
+}
+
+type Voters_Voter struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Addr          string                 `protobuf:"bytes,2,opt,name=addr,proto3" json:"addr,omitempty"` // on the private network
+	Role          string                 `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"` // standby | witness
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Voters_Voter) Reset() {
+	*x = Voters_Voter{}
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Voters_Voter) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Voters_Voter) ProtoMessage() {}
+
+func (x *Voters_Voter) ProtoReflect() protoreflect.Message {
+	mi := &file_syncloud_agent_v1_agent_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Voters_Voter.ProtoReflect.Descriptor instead.
+func (*Voters_Voter) Descriptor() ([]byte, []int) {
+	return file_syncloud_agent_v1_agent_proto_rawDescGZIP(), []int{10, 0}
+}
+
+func (x *Voters_Voter) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Voters_Voter) GetAddr() string {
+	if x != nil {
+		return x.Addr
+	}
+	return ""
+}
+
+func (x *Voters_Voter) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
 var File_syncloud_agent_v1_agent_proto protoreflect.FileDescriptor
 
 const file_syncloud_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x1dsyncloud/agent/v1/agent.proto\x12\x11syncloud.agent.v1\"\x9d\x05\n" +
+	"\x1dsyncloud/agent/v1/agent.proto\x12\x11syncloud.agent.v1\"\x0f\n" +
+	"\rLeaderRequest\"@\n" +
+	"\x0eLeaderResponse\x12\x18\n" +
+	"\aleading\x18\x01 \x01(\bR\aleading\x12\x14\n" +
+	"\x05epoch\x18\x02 \x01(\x04R\x05epoch\"\x9e\x06\n" +
 	"\x0eConnectRequest\x120\n" +
 	"\x05hello\x18\x01 \x01(\v2\x18.syncloud.agent.v1.HelloH\x00R\x05hello\x12<\n" +
 	"\theartbeat\x18\x02 \x01(\v2\x1c.syncloud.agent.v1.HeartbeatH\x00R\theartbeat\x12:\n" +
@@ -4572,8 +5875,12 @@ const file_syncloud_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"task_event\x18\t \x01(\v2\x1c.syncloud.agent.v1.TaskEventH\x00R\ttaskEvent\x12C\n" +
 	"\fdocker_reply\x18\n" +
-	" \x01(\v2\x1e.syncloud.agent.v1.DockerReplyH\x00R\vdockerReplyB\x05\n" +
-	"\x03msg\"\xb5\x06\n" +
+	" \x01(\v2\x1e.syncloud.agent.v1.DockerReplyH\x00R\vdockerReply\x12@\n" +
+	"\vprobe_reply\x18\v \x01(\v2\x1d.syncloud.agent.v1.ProbeReplyH\x00R\n" +
+	"probeReply\x12=\n" +
+	"\n" +
+	"rtt_report\x18\f \x01(\v2\x1c.syncloud.agent.v1.RttReportH\x00R\trttReportB\x05\n" +
+	"\x03msg\"\xf5\b\n" +
 	"\x0fConnectResponse\x126\n" +
 	"\awelcome\x18\x01 \x01(\v2\x1a.syncloud.agent.v1.WelcomeH\x00R\awelcome\x127\n" +
 	"\brun_task\x18\x02 \x01(\v2\x1a.syncloud.agent.v1.RunTaskH\x00R\arunTask\x12:\n" +
@@ -4589,8 +5896,73 @@ const file_syncloud_agent_v1_agent_proto_rawDesc = "" +
 	"\rupgrade_agent\x18\n" +
 	" \x01(\v2\x1f.syncloud.agent.v1.UpgradeAgentH\x00R\fupgradeAgent\x12I\n" +
 	"\x0edocker_request\x18\v \x01(\v2 .syncloud.agent.v1.DockerRequestH\x00R\rdockerRequest\x12I\n" +
-	"\x0efollow_address\x18\f \x01(\v2 .syncloud.agent.v1.FollowAddressH\x00R\rfollowAddressB\x05\n" +
-	"\x03msg\"c\n" +
+	"\x0efollow_address\x18\f \x01(\v2 .syncloud.agent.v1.FollowAddressH\x00R\rfollowAddress\x12F\n" +
+	"\rprobe_request\x18\r \x01(\v2\x1f.syncloud.agent.v1.ProbeRequestH\x00R\fprobeRequest\x123\n" +
+	"\x06voters\x18\x0e \x01(\v2\x19.syncloud.agent.v1.VotersH\x00R\x06voters\x12:\n" +
+	"\tdns_zones\x18\x0f \x01(\v2\x1b.syncloud.agent.v1.DNSZonesH\x00R\bdnsZones\x12:\n" +
+	"\tgeo_table\x18\x10 \x01(\v2\x1b.syncloud.agent.v1.GeoTableH\x00R\bgeoTable\x12I\n" +
+	"\x0emeasured_times\x18\x11 \x01(\v2 .syncloud.agent.v1.MeasuredTimesH\x00R\rmeasuredTimesB\x05\n" +
+	"\x03msg\"=\n" +
+	"\tRttReport\x120\n" +
+	"\x05areas\x18\x01 \x03(\v2\x1a.syncloud.agent.v1.RttAreaR\x05areas\"P\n" +
+	"\aRttArea\x12\x12\n" +
+	"\x04area\x18\x01 \x01(\tR\x04area\x12\x1b\n" +
+	"\tmedian_ms\x18\x02 \x01(\rR\bmedianMs\x12\x14\n" +
+	"\x05count\x18\x03 \x01(\rR\x05count\"F\n" +
+	"\rMeasuredTimes\x125\n" +
+	"\x05times\x18\x01 \x03(\v2\x1f.syncloud.agent.v1.MeasuredTimeR\x05times\"J\n" +
+	"\fMeasuredTime\x12\x12\n" +
+	"\x04area\x18\x01 \x01(\tR\x04area\x12\x16\n" +
+	"\x06region\x18\x02 \x01(\tR\x06region\x12\x0e\n" +
+	"\x02ms\x18\x03 \x01(\rR\x02ms\"b\n" +
+	"\bGeoTable\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\x12\x12\n" +
+	"\x04part\x18\x02 \x01(\rR\x04part\x12\x14\n" +
+	"\x05parts\x18\x03 \x01(\rR\x05parts\x12\x12\n" +
+	"\x04data\x18\x04 \x01(\fR\x04data\"\xe9\x04\n" +
+	"\bDNSZones\x126\n" +
+	"\x05zones\x18\x01 \x03(\v2 .syncloud.agent.v1.DNSZones.ZoneR\x05zones\x12\x14\n" +
+	"\x05serve\x18\x02 \x01(\bR\x05serve\x12!\n" +
+	"\fself_address\x18\x03 \x01(\tR\vselfAddress\x12#\n" +
+	"\rforward_zones\x18\x04 \x03(\tR\fforwardZones\x12\x1d\n" +
+	"\n" +
+	"forward_to\x18\x05 \x01(\tR\tforwardTo\x1a:\n" +
+	"\n" +
+	"NameServer\x12\x12\n" +
+	"\x04host\x18\x01 \x01(\tR\x04host\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\x1a^\n" +
+	"\x06Target\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x16\n" +
+	"\x06region\x18\x02 \x01(\tR\x06region\x12\x10\n" +
+	"\x03lat\x18\x03 \x01(\x01R\x03lat\x12\x10\n" +
+	"\x03lon\x18\x04 \x01(\x01R\x03lon\x1al\n" +
+	"\x04Pool\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12<\n" +
+	"\atargets\x18\x02 \x03(\v2\".syncloud.agent.v1.DNSZones.TargetR\atargets\x12\x12\n" +
+	"\x04home\x18\x03 \x01(\tR\x04home\x1a\x9d\x01\n" +
+	"\x04Zone\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12I\n" +
+	"\fname_servers\x18\x02 \x03(\v2&.syncloud.agent.v1.DNSZones.NameServerR\vnameServers\x126\n" +
+	"\x05pools\x18\x03 \x03(\v2 .syncloud.agent.v1.DNSZones.PoolR\x05pools\"\x82\x01\n" +
+	"\x06Voters\x127\n" +
+	"\x06voters\x18\x01 \x03(\v2\x1f.syncloud.agent.v1.Voters.VoterR\x06voters\x1a?\n" +
+	"\x05Voter\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04addr\x18\x02 \x01(\tR\x04addr\x12\x12\n" +
+	"\x04role\x18\x03 \x01(\tR\x04role\"|\n" +
+	"\fProbeRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x12\n" +
+	"\x04port\x18\x03 \x01(\rR\x04port\x12\x1f\n" +
+	"\vserver_name\x18\x04 \x01(\tR\n" +
+	"serverName\"e\n" +
+	"\n" +
+	"ProbeReply\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12\"\n" +
+	"\fmilliseconds\x18\x02 \x01(\x01R\fmilliseconds\x12\x14\n" +
+	"\x05error\x18\x03 \x01(\tR\x05error\"c\n" +
 	"\rFollowAddress\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x1d\n" +
 	"\n" +
@@ -4620,13 +5992,16 @@ const file_syncloud_agent_v1_agent_proto_rawDesc = "" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12#\n" +
 	"\rregistry_auth\x18\x02 \x01(\tR\fregistryAuth\x12\x1f\n" +
 	"\vregistry_ca\x18\x03 \x01(\tR\n" +
-	"registryCa\"\xd5\x01\n" +
+	"registryCa\"\x92\x02\n" +
 	"\x05Hello\x12#\n" +
 	"\ragent_version\x18\x01 \x01(\tR\fagentVersion\x12/\n" +
 	"\x04info\x18\x02 \x01(\v2\x1b.syncloud.agent.v1.NodeInfoR\x04info\x123\n" +
 	"\x05tasks\x18\x03 \x03(\v2\x1d.syncloud.agent.v1.TaskStatusR\x05tasks\x12\x18\n" +
 	"\avolumes\x18\x04 \x03(\tR\avolumes\x12'\n" +
-	"\x0freports_volumes\x18\x05 \x01(\bR\x0ereportsVolumes\"\xc7\x02\n" +
+	"\x0freports_volumes\x18\x05 \x01(\bR\x0ereportsVolumes\x12\x1a\n" +
+	"\bfeatures\x18\x06 \x03(\tR\bfeatures\x12\x1f\n" +
+	"\vgeo_version\x18\a \x01(\tR\n" +
+	"geoVersion\"\xad\x03\n" +
 	"\bNodeInfo\x12\x1a\n" +
 	"\bhostname\x18\x01 \x01(\tR\bhostname\x12\x0e\n" +
 	"\x02os\x18\x02 \x01(\tR\x02os\x12\x16\n" +
@@ -4639,11 +6014,18 @@ const file_syncloud_agent_v1_agent_proto_rawDesc = "" +
 	"\x0edocker_version\x18\b \x01(\tR\rdockerVersion\x120\n" +
 	"\x14wireguard_public_key\x18\t \x01(\tR\x12wireguardPublicKey\x12+\n" +
 	"\x11advertise_address\x18\n" +
-	" \x01(\tR\x10advertiseAddress\"\xa0\x01\n" +
+	" \x01(\tR\x10advertiseAddress\x12\x16\n" +
+	"\x06region\x18\v \x01(\tR\x06region\x12\x12\n" +
+	"\x04zone\x18\f \x01(\tR\x04zone\x12\x1a\n" +
+	"\bprovider\x18\r \x01(\tR\bprovider\x12\x1c\n" +
+	"\taddresses\x18\x0e \x03(\tR\taddresses\"\xd5\x01\n" +
 	"\aWelcome\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12<\n" +
 	"\x1aheartbeat_interval_seconds\x18\x02 \x01(\x05R\x18heartbeatIntervalSeconds\x12>\n" +
-	"\bgateways\x18\x03 \x03(\v2\".syncloud.agent.v1.GatewayEndpointR\bgateways\"L\n" +
+	"\bgateways\x18\x03 \x03(\v2\".syncloud.agent.v1.GatewayEndpointR\bgateways\x12\x14\n" +
+	"\x05epoch\x18\x04 \x01(\x04R\x05epoch\x12\x1d\n" +
+	"\n" +
+	"not_leader\x18\x05 \x01(\bR\tnotLeader\"L\n" +
 	"\x0fGatewayEndpoint\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1f\n" +
 	"\vserver_name\x18\x02 \x01(\tR\n" +
@@ -4779,7 +6161,7 @@ const file_syncloud_agent_v1_agent_proto_rawDesc = "" +
 	"\x05level\x18\x03 \x01(\tR\x05level\x12\x18\n" +
 	"\amessage\x18\x04 \x01(\tR\amessage\x12\x1c\n" +
 	"\n" +
-	"at_unix_ms\x18\x05 \x01(\x03R\batUnixMs\"\xed\x02\n" +
+	"at_unix_ms\x18\x05 \x01(\x03R\batUnixMs\"\xbb\x03\n" +
 	"\rNetworkConfig\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\x04R\n" +
@@ -4792,7 +6174,10 @@ const file_syncloud_agent_v1_agent_proto_rawDesc = "" +
 	"\tmesh_cidr\x18\x06 \x01(\tR\bmeshCidr\x12%\n" +
 	"\x0econtainer_cidr\x18\a \x01(\tR\rcontainerCidr\x12!\n" +
 	"\fservice_cidr\x18\b \x01(\tR\vserviceCidr\x127\n" +
-	"\bfirewall\x18\t \x01(\v2\x1b.syncloud.agent.v1.FirewallR\bfirewall\"\xb9\x02\n" +
+	"\bfirewall\x18\t \x01(\v2\x1b.syncloud.agent.v1.FirewallR\bfirewall\x12#\n" +
+	"\redge_upstream\x18\n" +
+	" \x01(\tR\fedgeUpstream\x12'\n" +
+	"\x0fextra_addresses\x18\v \x03(\tR\x0eextraAddresses\"\xb9\x02\n" +
 	"\bFirewall\x125\n" +
 	"\x05rules\x18\x01 \x03(\v2\x1f.syncloud.agent.v1.FirewallRuleR\x05rules\x12'\n" +
 	"\x0fcluster_sources\x18\x02 \x03(\tR\x0eclusterSources\x126\n" +
@@ -4817,7 +6202,15 @@ const file_syncloud_agent_v1_agent_proto_rawDesc = "" +
 	"\bprotocol\x18\x02 \x01(\tR\bprotocol\x12\x14\n" +
 	"\x05ports\x18\x03 \x01(\tR\x05ports\x12\x18\n" +
 	"\asources\x18\x04 \x03(\tR\asources\x12 \n" +
-	"\vdescription\x18\x05 \x01(\tR\vdescription\"0\n" +
+	"\vdescription\x18\x05 \x01(\tR\vdescription\"\xc5\x02\n" +
+	"\fSavedNetwork\x12:\n" +
+	"\anetwork\x18\x01 \x01(\v2 .syncloud.agent.v1.NetworkConfigR\anetwork\x12:\n" +
+	"\tdiscovery\x18\x02 \x01(\v2\x1c.syncloud.agent.v1.DiscoveryR\tdiscovery\x12G\n" +
+	"\btask_ips\x18\x03 \x03(\v2,.syncloud.agent.v1.SavedNetwork.TaskIpsEntryR\ataskIps\x128\n" +
+	"\tdns_zones\x18\x04 \x01(\v2\x1b.syncloud.agent.v1.DNSZonesR\bdnsZones\x1a:\n" +
+	"\fTaskIpsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"0\n" +
 	"\x0eConfirmNetwork\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\x04R\n" +
@@ -4912,11 +6305,19 @@ const file_syncloud_agent_v1_agent_proto_rawDesc = "" +
 	"\x0eVirtualService\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03vip\x18\x02 \x01(\tR\x03vip\x124\n" +
-	"\x05ports\x18\x03 \x03(\v2\x1e.syncloud.agent.v1.VirtualPortR\x05ports\"Y\n" +
+	"\x05ports\x18\x03 \x03(\v2\x1e.syncloud.agent.v1.VirtualPortR\x05ports\"\xd0\x01\n" +
 	"\vVirtualPort\x12\x1a\n" +
 	"\bprotocol\x18\x01 \x01(\tR\bprotocol\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\rR\x04port\x12\x1a\n" +
-	"\bbackends\x18\x03 \x03(\tR\bbackends\"\xef\x01\n" +
+	"\bbackends\x18\x03 \x03(\tR\bbackends\x126\n" +
+	"\x06leader\x18\x04 \x01(\v2\x1e.syncloud.agent.v1.LeaderCheckR\x06leader\x12\x1a\n" +
+	"\breplicas\x18\x05 \x01(\bR\breplicas\x12!\n" +
+	"\fall_backends\x18\x06 \x03(\tR\vallBackends\"s\n" +
+	"\vLeaderCheck\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x18\n" +
+	"\amembers\x18\x02 \x03(\tR\amembers\x12\x1a\n" +
+	"\busername\x18\x03 \x01(\tR\busername\x12\x1a\n" +
+	"\bpassword\x18\x04 \x01(\tR\bpassword\"\xef\x01\n" +
 	"\tExecInput\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x124\n" +
@@ -4967,9 +6368,10 @@ const file_syncloud_agent_v1_agent_proto_rawDesc = "" +
 	"\x12TASK_STATE_RUNNING\x10\x03\x12\x15\n" +
 	"\x11TASK_STATE_EXITED\x10\x04\x12\x15\n" +
 	"\x11TASK_STATE_FAILED\x10\x05\x12\x16\n" +
-	"\x12TASK_STATE_REMOVED\x10\x062k\n" +
+	"\x12TASK_STATE_REMOVED\x10\x062\xba\x01\n" +
 	"\x13AgentGatewayService\x12T\n" +
-	"\aConnect\x12!.syncloud.agent.v1.ConnectRequest\x1a\".syncloud.agent.v1.ConnectResponse(\x010\x01BHZFgithub.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1;agentv1b\x06proto3"
+	"\aConnect\x12!.syncloud.agent.v1.ConnectRequest\x1a\".syncloud.agent.v1.ConnectResponse(\x010\x01\x12M\n" +
+	"\x06Leader\x12 .syncloud.agent.v1.LeaderRequest\x1a!.syncloud.agent.v1.LeaderResponseBHZFgithub.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1;agentv1b\x06proto3"
 
 var (
 	file_syncloud_agent_v1_agent_proto_rawDescOnce sync.Once
@@ -4984,128 +6386,168 @@ func file_syncloud_agent_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_syncloud_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_syncloud_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
+var file_syncloud_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 72)
 var file_syncloud_agent_v1_agent_proto_goTypes = []any{
-	(RestartPolicy)(0),        // 0: syncloud.agent.v1.RestartPolicy
-	(TaskState)(0),            // 1: syncloud.agent.v1.TaskState
-	(Mount_Type)(0),           // 2: syncloud.agent.v1.Mount.Type
-	(*ConnectRequest)(nil),    // 3: syncloud.agent.v1.ConnectRequest
-	(*ConnectResponse)(nil),   // 4: syncloud.agent.v1.ConnectResponse
-	(*FollowAddress)(nil),     // 5: syncloud.agent.v1.FollowAddress
-	(*DockerRequest)(nil),     // 6: syncloud.agent.v1.DockerRequest
-	(*DockerReply)(nil),       // 7: syncloud.agent.v1.DockerReply
-	(*UpgradeAgent)(nil),      // 8: syncloud.agent.v1.UpgradeAgent
-	(*UpgradeResult)(nil),     // 9: syncloud.agent.v1.UpgradeResult
-	(*PullImage)(nil),         // 10: syncloud.agent.v1.PullImage
-	(*Hello)(nil),             // 11: syncloud.agent.v1.Hello
-	(*NodeInfo)(nil),          // 12: syncloud.agent.v1.NodeInfo
-	(*Welcome)(nil),           // 13: syncloud.agent.v1.Welcome
-	(*GatewayEndpoint)(nil),   // 14: syncloud.agent.v1.GatewayEndpoint
-	(*Heartbeat)(nil),         // 15: syncloud.agent.v1.Heartbeat
-	(*TaskMetrics)(nil),       // 16: syncloud.agent.v1.TaskMetrics
-	(*NodeMetrics)(nil),       // 17: syncloud.agent.v1.NodeMetrics
-	(*CommandResult)(nil),     // 18: syncloud.agent.v1.CommandResult
-	(*TaskSpec)(nil),          // 19: syncloud.agent.v1.TaskSpec
-	(*PortBinding)(nil),       // 20: syncloud.agent.v1.PortBinding
-	(*Mount)(nil),             // 21: syncloud.agent.v1.Mount
-	(*RunTask)(nil),           // 22: syncloud.agent.v1.RunTask
-	(*StopTask)(nil),          // 23: syncloud.agent.v1.StopTask
-	(*TaskStatus)(nil),        // 24: syncloud.agent.v1.TaskStatus
-	(*TaskEvent)(nil),         // 25: syncloud.agent.v1.TaskEvent
-	(*NetworkConfig)(nil),     // 26: syncloud.agent.v1.NetworkConfig
-	(*Firewall)(nil),          // 27: syncloud.agent.v1.Firewall
-	(*FirewallBlock)(nil),     // 28: syncloud.agent.v1.FirewallBlock
-	(*FirewallGuard)(nil),     // 29: syncloud.agent.v1.FirewallGuard
-	(*FirewallRule)(nil),      // 30: syncloud.agent.v1.FirewallRule
-	(*ConfirmNetwork)(nil),    // 31: syncloud.agent.v1.ConfirmNetwork
-	(*Peer)(nil),              // 32: syncloud.agent.v1.Peer
-	(*NetworkStatus)(nil),     // 33: syncloud.agent.v1.NetworkStatus
-	(*Listener)(nil),          // 34: syncloud.agent.v1.Listener
-	(*RuleCounter)(nil),       // 35: syncloud.agent.v1.RuleCounter
-	(*DropFlow)(nil),          // 36: syncloud.agent.v1.DropFlow
-	(*PeerStatus)(nil),        // 37: syncloud.agent.v1.PeerStatus
-	(*RenewCertificate)(nil),  // 38: syncloud.agent.v1.RenewCertificate
-	(*CertificateIssued)(nil), // 39: syncloud.agent.v1.CertificateIssued
-	(*LogBatch)(nil),          // 40: syncloud.agent.v1.LogBatch
-	(*LogLine)(nil),           // 41: syncloud.agent.v1.LogLine
-	(*Discovery)(nil),         // 42: syncloud.agent.v1.Discovery
-	(*SecurityPolicy)(nil),    // 43: syncloud.agent.v1.SecurityPolicy
-	(*SecuritySet)(nil),       // 44: syncloud.agent.v1.SecuritySet
-	(*SecurityRule)(nil),      // 45: syncloud.agent.v1.SecurityRule
-	(*DNSRecord)(nil),         // 46: syncloud.agent.v1.DNSRecord
-	(*VirtualService)(nil),    // 47: syncloud.agent.v1.VirtualService
-	(*VirtualPort)(nil),       // 48: syncloud.agent.v1.VirtualPort
-	(*ExecInput)(nil),         // 49: syncloud.agent.v1.ExecInput
-	(*ExecStart)(nil),         // 50: syncloud.agent.v1.ExecStart
-	(*ExecResize)(nil),        // 51: syncloud.agent.v1.ExecResize
-	(*ExecOutput)(nil),        // 52: syncloud.agent.v1.ExecOutput
-	(*HealthCheck)(nil),       // 53: syncloud.agent.v1.HealthCheck
-	nil,                       // 54: syncloud.agent.v1.TaskSpec.EnvEntry
-	nil,                       // 55: syncloud.agent.v1.TaskSpec.LabelsEntry
+	(RestartPolicy)(0),          // 0: syncloud.agent.v1.RestartPolicy
+	(TaskState)(0),              // 1: syncloud.agent.v1.TaskState
+	(Mount_Type)(0),             // 2: syncloud.agent.v1.Mount.Type
+	(*LeaderRequest)(nil),       // 3: syncloud.agent.v1.LeaderRequest
+	(*LeaderResponse)(nil),      // 4: syncloud.agent.v1.LeaderResponse
+	(*ConnectRequest)(nil),      // 5: syncloud.agent.v1.ConnectRequest
+	(*ConnectResponse)(nil),     // 6: syncloud.agent.v1.ConnectResponse
+	(*RttReport)(nil),           // 7: syncloud.agent.v1.RttReport
+	(*RttArea)(nil),             // 8: syncloud.agent.v1.RttArea
+	(*MeasuredTimes)(nil),       // 9: syncloud.agent.v1.MeasuredTimes
+	(*MeasuredTime)(nil),        // 10: syncloud.agent.v1.MeasuredTime
+	(*GeoTable)(nil),            // 11: syncloud.agent.v1.GeoTable
+	(*DNSZones)(nil),            // 12: syncloud.agent.v1.DNSZones
+	(*Voters)(nil),              // 13: syncloud.agent.v1.Voters
+	(*ProbeRequest)(nil),        // 14: syncloud.agent.v1.ProbeRequest
+	(*ProbeReply)(nil),          // 15: syncloud.agent.v1.ProbeReply
+	(*FollowAddress)(nil),       // 16: syncloud.agent.v1.FollowAddress
+	(*DockerRequest)(nil),       // 17: syncloud.agent.v1.DockerRequest
+	(*DockerReply)(nil),         // 18: syncloud.agent.v1.DockerReply
+	(*UpgradeAgent)(nil),        // 19: syncloud.agent.v1.UpgradeAgent
+	(*UpgradeResult)(nil),       // 20: syncloud.agent.v1.UpgradeResult
+	(*PullImage)(nil),           // 21: syncloud.agent.v1.PullImage
+	(*Hello)(nil),               // 22: syncloud.agent.v1.Hello
+	(*NodeInfo)(nil),            // 23: syncloud.agent.v1.NodeInfo
+	(*Welcome)(nil),             // 24: syncloud.agent.v1.Welcome
+	(*GatewayEndpoint)(nil),     // 25: syncloud.agent.v1.GatewayEndpoint
+	(*Heartbeat)(nil),           // 26: syncloud.agent.v1.Heartbeat
+	(*TaskMetrics)(nil),         // 27: syncloud.agent.v1.TaskMetrics
+	(*NodeMetrics)(nil),         // 28: syncloud.agent.v1.NodeMetrics
+	(*CommandResult)(nil),       // 29: syncloud.agent.v1.CommandResult
+	(*TaskSpec)(nil),            // 30: syncloud.agent.v1.TaskSpec
+	(*PortBinding)(nil),         // 31: syncloud.agent.v1.PortBinding
+	(*Mount)(nil),               // 32: syncloud.agent.v1.Mount
+	(*RunTask)(nil),             // 33: syncloud.agent.v1.RunTask
+	(*StopTask)(nil),            // 34: syncloud.agent.v1.StopTask
+	(*TaskStatus)(nil),          // 35: syncloud.agent.v1.TaskStatus
+	(*TaskEvent)(nil),           // 36: syncloud.agent.v1.TaskEvent
+	(*NetworkConfig)(nil),       // 37: syncloud.agent.v1.NetworkConfig
+	(*Firewall)(nil),            // 38: syncloud.agent.v1.Firewall
+	(*FirewallBlock)(nil),       // 39: syncloud.agent.v1.FirewallBlock
+	(*FirewallGuard)(nil),       // 40: syncloud.agent.v1.FirewallGuard
+	(*FirewallRule)(nil),        // 41: syncloud.agent.v1.FirewallRule
+	(*SavedNetwork)(nil),        // 42: syncloud.agent.v1.SavedNetwork
+	(*ConfirmNetwork)(nil),      // 43: syncloud.agent.v1.ConfirmNetwork
+	(*Peer)(nil),                // 44: syncloud.agent.v1.Peer
+	(*NetworkStatus)(nil),       // 45: syncloud.agent.v1.NetworkStatus
+	(*Listener)(nil),            // 46: syncloud.agent.v1.Listener
+	(*RuleCounter)(nil),         // 47: syncloud.agent.v1.RuleCounter
+	(*DropFlow)(nil),            // 48: syncloud.agent.v1.DropFlow
+	(*PeerStatus)(nil),          // 49: syncloud.agent.v1.PeerStatus
+	(*RenewCertificate)(nil),    // 50: syncloud.agent.v1.RenewCertificate
+	(*CertificateIssued)(nil),   // 51: syncloud.agent.v1.CertificateIssued
+	(*LogBatch)(nil),            // 52: syncloud.agent.v1.LogBatch
+	(*LogLine)(nil),             // 53: syncloud.agent.v1.LogLine
+	(*Discovery)(nil),           // 54: syncloud.agent.v1.Discovery
+	(*SecurityPolicy)(nil),      // 55: syncloud.agent.v1.SecurityPolicy
+	(*SecuritySet)(nil),         // 56: syncloud.agent.v1.SecuritySet
+	(*SecurityRule)(nil),        // 57: syncloud.agent.v1.SecurityRule
+	(*DNSRecord)(nil),           // 58: syncloud.agent.v1.DNSRecord
+	(*VirtualService)(nil),      // 59: syncloud.agent.v1.VirtualService
+	(*VirtualPort)(nil),         // 60: syncloud.agent.v1.VirtualPort
+	(*LeaderCheck)(nil),         // 61: syncloud.agent.v1.LeaderCheck
+	(*ExecInput)(nil),           // 62: syncloud.agent.v1.ExecInput
+	(*ExecStart)(nil),           // 63: syncloud.agent.v1.ExecStart
+	(*ExecResize)(nil),          // 64: syncloud.agent.v1.ExecResize
+	(*ExecOutput)(nil),          // 65: syncloud.agent.v1.ExecOutput
+	(*HealthCheck)(nil),         // 66: syncloud.agent.v1.HealthCheck
+	(*DNSZones_NameServer)(nil), // 67: syncloud.agent.v1.DNSZones.NameServer
+	(*DNSZones_Target)(nil),     // 68: syncloud.agent.v1.DNSZones.Target
+	(*DNSZones_Pool)(nil),       // 69: syncloud.agent.v1.DNSZones.Pool
+	(*DNSZones_Zone)(nil),       // 70: syncloud.agent.v1.DNSZones.Zone
+	(*Voters_Voter)(nil),        // 71: syncloud.agent.v1.Voters.Voter
+	nil,                         // 72: syncloud.agent.v1.TaskSpec.EnvEntry
+	nil,                         // 73: syncloud.agent.v1.TaskSpec.LabelsEntry
+	nil,                         // 74: syncloud.agent.v1.SavedNetwork.TaskIpsEntry
 }
 var file_syncloud_agent_v1_agent_proto_depIdxs = []int32{
-	11, // 0: syncloud.agent.v1.ConnectRequest.hello:type_name -> syncloud.agent.v1.Hello
-	15, // 1: syncloud.agent.v1.ConnectRequest.heartbeat:type_name -> syncloud.agent.v1.Heartbeat
-	18, // 2: syncloud.agent.v1.ConnectRequest.result:type_name -> syncloud.agent.v1.CommandResult
-	24, // 3: syncloud.agent.v1.ConnectRequest.task_status:type_name -> syncloud.agent.v1.TaskStatus
-	38, // 4: syncloud.agent.v1.ConnectRequest.renew_certificate:type_name -> syncloud.agent.v1.RenewCertificate
-	40, // 5: syncloud.agent.v1.ConnectRequest.logs:type_name -> syncloud.agent.v1.LogBatch
-	52, // 6: syncloud.agent.v1.ConnectRequest.exec_output:type_name -> syncloud.agent.v1.ExecOutput
-	9,  // 7: syncloud.agent.v1.ConnectRequest.upgrade_result:type_name -> syncloud.agent.v1.UpgradeResult
-	25, // 8: syncloud.agent.v1.ConnectRequest.task_event:type_name -> syncloud.agent.v1.TaskEvent
-	7,  // 9: syncloud.agent.v1.ConnectRequest.docker_reply:type_name -> syncloud.agent.v1.DockerReply
-	13, // 10: syncloud.agent.v1.ConnectResponse.welcome:type_name -> syncloud.agent.v1.Welcome
-	22, // 11: syncloud.agent.v1.ConnectResponse.run_task:type_name -> syncloud.agent.v1.RunTask
-	23, // 12: syncloud.agent.v1.ConnectResponse.stop_task:type_name -> syncloud.agent.v1.StopTask
-	26, // 13: syncloud.agent.v1.ConnectResponse.network:type_name -> syncloud.agent.v1.NetworkConfig
-	39, // 14: syncloud.agent.v1.ConnectResponse.certificate:type_name -> syncloud.agent.v1.CertificateIssued
-	31, // 15: syncloud.agent.v1.ConnectResponse.confirm_network:type_name -> syncloud.agent.v1.ConfirmNetwork
-	42, // 16: syncloud.agent.v1.ConnectResponse.discovery:type_name -> syncloud.agent.v1.Discovery
-	49, // 17: syncloud.agent.v1.ConnectResponse.exec_input:type_name -> syncloud.agent.v1.ExecInput
-	10, // 18: syncloud.agent.v1.ConnectResponse.pull_image:type_name -> syncloud.agent.v1.PullImage
-	8,  // 19: syncloud.agent.v1.ConnectResponse.upgrade_agent:type_name -> syncloud.agent.v1.UpgradeAgent
-	6,  // 20: syncloud.agent.v1.ConnectResponse.docker_request:type_name -> syncloud.agent.v1.DockerRequest
-	5,  // 21: syncloud.agent.v1.ConnectResponse.follow_address:type_name -> syncloud.agent.v1.FollowAddress
-	12, // 22: syncloud.agent.v1.Hello.info:type_name -> syncloud.agent.v1.NodeInfo
-	24, // 23: syncloud.agent.v1.Hello.tasks:type_name -> syncloud.agent.v1.TaskStatus
-	14, // 24: syncloud.agent.v1.Welcome.gateways:type_name -> syncloud.agent.v1.GatewayEndpoint
-	17, // 25: syncloud.agent.v1.Heartbeat.metrics:type_name -> syncloud.agent.v1.NodeMetrics
-	33, // 26: syncloud.agent.v1.Heartbeat.network:type_name -> syncloud.agent.v1.NetworkStatus
-	16, // 27: syncloud.agent.v1.Heartbeat.tasks:type_name -> syncloud.agent.v1.TaskMetrics
-	54, // 28: syncloud.agent.v1.TaskSpec.env:type_name -> syncloud.agent.v1.TaskSpec.EnvEntry
-	55, // 29: syncloud.agent.v1.TaskSpec.labels:type_name -> syncloud.agent.v1.TaskSpec.LabelsEntry
-	20, // 30: syncloud.agent.v1.TaskSpec.ports:type_name -> syncloud.agent.v1.PortBinding
-	21, // 31: syncloud.agent.v1.TaskSpec.mounts:type_name -> syncloud.agent.v1.Mount
-	0,  // 32: syncloud.agent.v1.TaskSpec.restart:type_name -> syncloud.agent.v1.RestartPolicy
-	53, // 33: syncloud.agent.v1.TaskSpec.health:type_name -> syncloud.agent.v1.HealthCheck
-	2,  // 34: syncloud.agent.v1.Mount.type:type_name -> syncloud.agent.v1.Mount.Type
-	19, // 35: syncloud.agent.v1.RunTask.spec:type_name -> syncloud.agent.v1.TaskSpec
-	1,  // 36: syncloud.agent.v1.TaskStatus.state:type_name -> syncloud.agent.v1.TaskState
-	32, // 37: syncloud.agent.v1.NetworkConfig.peers:type_name -> syncloud.agent.v1.Peer
-	27, // 38: syncloud.agent.v1.NetworkConfig.firewall:type_name -> syncloud.agent.v1.Firewall
-	30, // 39: syncloud.agent.v1.Firewall.rules:type_name -> syncloud.agent.v1.FirewallRule
-	28, // 40: syncloud.agent.v1.Firewall.blocks:type_name -> syncloud.agent.v1.FirewallBlock
-	29, // 41: syncloud.agent.v1.Firewall.guards:type_name -> syncloud.agent.v1.FirewallGuard
-	37, // 42: syncloud.agent.v1.NetworkStatus.peers:type_name -> syncloud.agent.v1.PeerStatus
-	35, // 43: syncloud.agent.v1.NetworkStatus.counters:type_name -> syncloud.agent.v1.RuleCounter
-	36, // 44: syncloud.agent.v1.NetworkStatus.drops:type_name -> syncloud.agent.v1.DropFlow
-	34, // 45: syncloud.agent.v1.NetworkStatus.listeners:type_name -> syncloud.agent.v1.Listener
-	41, // 46: syncloud.agent.v1.LogBatch.lines:type_name -> syncloud.agent.v1.LogLine
-	46, // 47: syncloud.agent.v1.Discovery.records:type_name -> syncloud.agent.v1.DNSRecord
-	47, // 48: syncloud.agent.v1.Discovery.services:type_name -> syncloud.agent.v1.VirtualService
-	43, // 49: syncloud.agent.v1.Discovery.security:type_name -> syncloud.agent.v1.SecurityPolicy
-	44, // 50: syncloud.agent.v1.SecurityPolicy.sets:type_name -> syncloud.agent.v1.SecuritySet
-	45, // 51: syncloud.agent.v1.SecurityPolicy.rules:type_name -> syncloud.agent.v1.SecurityRule
-	48, // 52: syncloud.agent.v1.VirtualService.ports:type_name -> syncloud.agent.v1.VirtualPort
-	50, // 53: syncloud.agent.v1.ExecInput.start:type_name -> syncloud.agent.v1.ExecStart
-	51, // 54: syncloud.agent.v1.ExecInput.resize:type_name -> syncloud.agent.v1.ExecResize
-	3,  // 55: syncloud.agent.v1.AgentGatewayService.Connect:input_type -> syncloud.agent.v1.ConnectRequest
-	4,  // 56: syncloud.agent.v1.AgentGatewayService.Connect:output_type -> syncloud.agent.v1.ConnectResponse
-	56, // [56:57] is the sub-list for method output_type
-	55, // [55:56] is the sub-list for method input_type
-	55, // [55:55] is the sub-list for extension type_name
-	55, // [55:55] is the sub-list for extension extendee
-	0,  // [0:55] is the sub-list for field type_name
+	22, // 0: syncloud.agent.v1.ConnectRequest.hello:type_name -> syncloud.agent.v1.Hello
+	26, // 1: syncloud.agent.v1.ConnectRequest.heartbeat:type_name -> syncloud.agent.v1.Heartbeat
+	29, // 2: syncloud.agent.v1.ConnectRequest.result:type_name -> syncloud.agent.v1.CommandResult
+	35, // 3: syncloud.agent.v1.ConnectRequest.task_status:type_name -> syncloud.agent.v1.TaskStatus
+	50, // 4: syncloud.agent.v1.ConnectRequest.renew_certificate:type_name -> syncloud.agent.v1.RenewCertificate
+	52, // 5: syncloud.agent.v1.ConnectRequest.logs:type_name -> syncloud.agent.v1.LogBatch
+	65, // 6: syncloud.agent.v1.ConnectRequest.exec_output:type_name -> syncloud.agent.v1.ExecOutput
+	20, // 7: syncloud.agent.v1.ConnectRequest.upgrade_result:type_name -> syncloud.agent.v1.UpgradeResult
+	36, // 8: syncloud.agent.v1.ConnectRequest.task_event:type_name -> syncloud.agent.v1.TaskEvent
+	18, // 9: syncloud.agent.v1.ConnectRequest.docker_reply:type_name -> syncloud.agent.v1.DockerReply
+	15, // 10: syncloud.agent.v1.ConnectRequest.probe_reply:type_name -> syncloud.agent.v1.ProbeReply
+	7,  // 11: syncloud.agent.v1.ConnectRequest.rtt_report:type_name -> syncloud.agent.v1.RttReport
+	24, // 12: syncloud.agent.v1.ConnectResponse.welcome:type_name -> syncloud.agent.v1.Welcome
+	33, // 13: syncloud.agent.v1.ConnectResponse.run_task:type_name -> syncloud.agent.v1.RunTask
+	34, // 14: syncloud.agent.v1.ConnectResponse.stop_task:type_name -> syncloud.agent.v1.StopTask
+	37, // 15: syncloud.agent.v1.ConnectResponse.network:type_name -> syncloud.agent.v1.NetworkConfig
+	51, // 16: syncloud.agent.v1.ConnectResponse.certificate:type_name -> syncloud.agent.v1.CertificateIssued
+	43, // 17: syncloud.agent.v1.ConnectResponse.confirm_network:type_name -> syncloud.agent.v1.ConfirmNetwork
+	54, // 18: syncloud.agent.v1.ConnectResponse.discovery:type_name -> syncloud.agent.v1.Discovery
+	62, // 19: syncloud.agent.v1.ConnectResponse.exec_input:type_name -> syncloud.agent.v1.ExecInput
+	21, // 20: syncloud.agent.v1.ConnectResponse.pull_image:type_name -> syncloud.agent.v1.PullImage
+	19, // 21: syncloud.agent.v1.ConnectResponse.upgrade_agent:type_name -> syncloud.agent.v1.UpgradeAgent
+	17, // 22: syncloud.agent.v1.ConnectResponse.docker_request:type_name -> syncloud.agent.v1.DockerRequest
+	16, // 23: syncloud.agent.v1.ConnectResponse.follow_address:type_name -> syncloud.agent.v1.FollowAddress
+	14, // 24: syncloud.agent.v1.ConnectResponse.probe_request:type_name -> syncloud.agent.v1.ProbeRequest
+	13, // 25: syncloud.agent.v1.ConnectResponse.voters:type_name -> syncloud.agent.v1.Voters
+	12, // 26: syncloud.agent.v1.ConnectResponse.dns_zones:type_name -> syncloud.agent.v1.DNSZones
+	11, // 27: syncloud.agent.v1.ConnectResponse.geo_table:type_name -> syncloud.agent.v1.GeoTable
+	9,  // 28: syncloud.agent.v1.ConnectResponse.measured_times:type_name -> syncloud.agent.v1.MeasuredTimes
+	8,  // 29: syncloud.agent.v1.RttReport.areas:type_name -> syncloud.agent.v1.RttArea
+	10, // 30: syncloud.agent.v1.MeasuredTimes.times:type_name -> syncloud.agent.v1.MeasuredTime
+	70, // 31: syncloud.agent.v1.DNSZones.zones:type_name -> syncloud.agent.v1.DNSZones.Zone
+	71, // 32: syncloud.agent.v1.Voters.voters:type_name -> syncloud.agent.v1.Voters.Voter
+	23, // 33: syncloud.agent.v1.Hello.info:type_name -> syncloud.agent.v1.NodeInfo
+	35, // 34: syncloud.agent.v1.Hello.tasks:type_name -> syncloud.agent.v1.TaskStatus
+	25, // 35: syncloud.agent.v1.Welcome.gateways:type_name -> syncloud.agent.v1.GatewayEndpoint
+	28, // 36: syncloud.agent.v1.Heartbeat.metrics:type_name -> syncloud.agent.v1.NodeMetrics
+	45, // 37: syncloud.agent.v1.Heartbeat.network:type_name -> syncloud.agent.v1.NetworkStatus
+	27, // 38: syncloud.agent.v1.Heartbeat.tasks:type_name -> syncloud.agent.v1.TaskMetrics
+	72, // 39: syncloud.agent.v1.TaskSpec.env:type_name -> syncloud.agent.v1.TaskSpec.EnvEntry
+	73, // 40: syncloud.agent.v1.TaskSpec.labels:type_name -> syncloud.agent.v1.TaskSpec.LabelsEntry
+	31, // 41: syncloud.agent.v1.TaskSpec.ports:type_name -> syncloud.agent.v1.PortBinding
+	32, // 42: syncloud.agent.v1.TaskSpec.mounts:type_name -> syncloud.agent.v1.Mount
+	0,  // 43: syncloud.agent.v1.TaskSpec.restart:type_name -> syncloud.agent.v1.RestartPolicy
+	66, // 44: syncloud.agent.v1.TaskSpec.health:type_name -> syncloud.agent.v1.HealthCheck
+	2,  // 45: syncloud.agent.v1.Mount.type:type_name -> syncloud.agent.v1.Mount.Type
+	30, // 46: syncloud.agent.v1.RunTask.spec:type_name -> syncloud.agent.v1.TaskSpec
+	1,  // 47: syncloud.agent.v1.TaskStatus.state:type_name -> syncloud.agent.v1.TaskState
+	44, // 48: syncloud.agent.v1.NetworkConfig.peers:type_name -> syncloud.agent.v1.Peer
+	38, // 49: syncloud.agent.v1.NetworkConfig.firewall:type_name -> syncloud.agent.v1.Firewall
+	41, // 50: syncloud.agent.v1.Firewall.rules:type_name -> syncloud.agent.v1.FirewallRule
+	39, // 51: syncloud.agent.v1.Firewall.blocks:type_name -> syncloud.agent.v1.FirewallBlock
+	40, // 52: syncloud.agent.v1.Firewall.guards:type_name -> syncloud.agent.v1.FirewallGuard
+	37, // 53: syncloud.agent.v1.SavedNetwork.network:type_name -> syncloud.agent.v1.NetworkConfig
+	54, // 54: syncloud.agent.v1.SavedNetwork.discovery:type_name -> syncloud.agent.v1.Discovery
+	74, // 55: syncloud.agent.v1.SavedNetwork.task_ips:type_name -> syncloud.agent.v1.SavedNetwork.TaskIpsEntry
+	12, // 56: syncloud.agent.v1.SavedNetwork.dns_zones:type_name -> syncloud.agent.v1.DNSZones
+	49, // 57: syncloud.agent.v1.NetworkStatus.peers:type_name -> syncloud.agent.v1.PeerStatus
+	47, // 58: syncloud.agent.v1.NetworkStatus.counters:type_name -> syncloud.agent.v1.RuleCounter
+	48, // 59: syncloud.agent.v1.NetworkStatus.drops:type_name -> syncloud.agent.v1.DropFlow
+	46, // 60: syncloud.agent.v1.NetworkStatus.listeners:type_name -> syncloud.agent.v1.Listener
+	53, // 61: syncloud.agent.v1.LogBatch.lines:type_name -> syncloud.agent.v1.LogLine
+	58, // 62: syncloud.agent.v1.Discovery.records:type_name -> syncloud.agent.v1.DNSRecord
+	59, // 63: syncloud.agent.v1.Discovery.services:type_name -> syncloud.agent.v1.VirtualService
+	55, // 64: syncloud.agent.v1.Discovery.security:type_name -> syncloud.agent.v1.SecurityPolicy
+	56, // 65: syncloud.agent.v1.SecurityPolicy.sets:type_name -> syncloud.agent.v1.SecuritySet
+	57, // 66: syncloud.agent.v1.SecurityPolicy.rules:type_name -> syncloud.agent.v1.SecurityRule
+	60, // 67: syncloud.agent.v1.VirtualService.ports:type_name -> syncloud.agent.v1.VirtualPort
+	61, // 68: syncloud.agent.v1.VirtualPort.leader:type_name -> syncloud.agent.v1.LeaderCheck
+	63, // 69: syncloud.agent.v1.ExecInput.start:type_name -> syncloud.agent.v1.ExecStart
+	64, // 70: syncloud.agent.v1.ExecInput.resize:type_name -> syncloud.agent.v1.ExecResize
+	68, // 71: syncloud.agent.v1.DNSZones.Pool.targets:type_name -> syncloud.agent.v1.DNSZones.Target
+	67, // 72: syncloud.agent.v1.DNSZones.Zone.name_servers:type_name -> syncloud.agent.v1.DNSZones.NameServer
+	69, // 73: syncloud.agent.v1.DNSZones.Zone.pools:type_name -> syncloud.agent.v1.DNSZones.Pool
+	5,  // 74: syncloud.agent.v1.AgentGatewayService.Connect:input_type -> syncloud.agent.v1.ConnectRequest
+	3,  // 75: syncloud.agent.v1.AgentGatewayService.Leader:input_type -> syncloud.agent.v1.LeaderRequest
+	6,  // 76: syncloud.agent.v1.AgentGatewayService.Connect:output_type -> syncloud.agent.v1.ConnectResponse
+	4,  // 77: syncloud.agent.v1.AgentGatewayService.Leader:output_type -> syncloud.agent.v1.LeaderResponse
+	76, // [76:78] is the sub-list for method output_type
+	74, // [74:76] is the sub-list for method input_type
+	74, // [74:74] is the sub-list for extension type_name
+	74, // [74:74] is the sub-list for extension extendee
+	0,  // [0:74] is the sub-list for field type_name
 }
 
 func init() { file_syncloud_agent_v1_agent_proto_init() }
@@ -5113,7 +6555,7 @@ func file_syncloud_agent_v1_agent_proto_init() {
 	if File_syncloud_agent_v1_agent_proto != nil {
 		return
 	}
-	file_syncloud_agent_v1_agent_proto_msgTypes[0].OneofWrappers = []any{
+	file_syncloud_agent_v1_agent_proto_msgTypes[2].OneofWrappers = []any{
 		(*ConnectRequest_Hello)(nil),
 		(*ConnectRequest_Heartbeat)(nil),
 		(*ConnectRequest_Result)(nil),
@@ -5124,8 +6566,10 @@ func file_syncloud_agent_v1_agent_proto_init() {
 		(*ConnectRequest_UpgradeResult)(nil),
 		(*ConnectRequest_TaskEvent)(nil),
 		(*ConnectRequest_DockerReply)(nil),
+		(*ConnectRequest_ProbeReply)(nil),
+		(*ConnectRequest_RttReport)(nil),
 	}
-	file_syncloud_agent_v1_agent_proto_msgTypes[1].OneofWrappers = []any{
+	file_syncloud_agent_v1_agent_proto_msgTypes[3].OneofWrappers = []any{
 		(*ConnectResponse_Welcome)(nil),
 		(*ConnectResponse_RunTask)(nil),
 		(*ConnectResponse_StopTask)(nil),
@@ -5138,8 +6582,13 @@ func file_syncloud_agent_v1_agent_proto_init() {
 		(*ConnectResponse_UpgradeAgent)(nil),
 		(*ConnectResponse_DockerRequest)(nil),
 		(*ConnectResponse_FollowAddress)(nil),
+		(*ConnectResponse_ProbeRequest)(nil),
+		(*ConnectResponse_Voters)(nil),
+		(*ConnectResponse_DnsZones)(nil),
+		(*ConnectResponse_GeoTable)(nil),
+		(*ConnectResponse_MeasuredTimes)(nil),
 	}
-	file_syncloud_agent_v1_agent_proto_msgTypes[46].OneofWrappers = []any{
+	file_syncloud_agent_v1_agent_proto_msgTypes[59].OneofWrappers = []any{
 		(*ExecInput_Start)(nil),
 		(*ExecInput_Stdin)(nil),
 		(*ExecInput_Resize)(nil),
@@ -5152,7 +6601,7 @@ func file_syncloud_agent_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_syncloud_agent_v1_agent_proto_rawDesc), len(file_syncloud_agent_v1_agent_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   53,
+			NumMessages:   72,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

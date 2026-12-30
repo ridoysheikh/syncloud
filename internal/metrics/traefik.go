@@ -88,17 +88,8 @@ func (s *Store) scrapeOnce(ctx context.Context, metricsURL, edge string, names S
 		return nil
 	}
 	q := url.Values{"extra_label": {"edge=" + edge}}
-	ireq, err := http.NewRequestWithContext(ctx, http.MethodPost, s.url+"/api/v1/import/prometheus?"+q.Encode(), bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	iresp, err := s.http.Do(ireq)
-	if err != nil {
-		return err
-	}
-	iresp.Body.Close()
-	if iresp.StatusCode >= 300 {
-		return fmt.Errorf("import into VictoriaMetrics: HTTP %d", iresp.StatusCode)
+	if err := s.post(ctx, "/api/v1/import/prometheus?"+q.Encode(), body); err != nil {
+		return fmt.Errorf("import into VictoriaMetrics: %w", err)
 	}
 	return nil
 }

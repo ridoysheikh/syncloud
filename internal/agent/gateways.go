@@ -27,7 +27,7 @@ type Endpoint struct {
 }
 
 // ViaTraefik reports whether e goes through Traefik.
-func (e Endpoint) ViaTraefik() bool { return e.ServerName != "" }
+func (e Endpoint) ViaTraefik() bool { return e.ServerName != "" && e.ServerName != pki.GatewayName }
 
 // endpoints are the addresses to try, in order: the controller's list,
 // then the address the node joined with as the last resort.

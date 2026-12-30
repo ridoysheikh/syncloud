@@ -64,6 +64,7 @@ type ZoneView struct {
 	Mode           string   `json:"mode"` // managed | manual
 	ProviderID     string   `json:"providerId,omitempty"`
 	Provider       string   `json:"provider,omitempty"`
+	ProviderType   string   `json:"providerType,omitempty"`
 	NameServers    []string `json:"nameServers,omitempty"`
 	WildcardPolicy string   `json:"wildcardPolicy"`
 	AuthorityID    string   `json:"authorityId,omitempty"`
@@ -91,14 +92,19 @@ type Service struct {
 	// Standby holds back every write outside the cluster while this
 	// controller does not own it (Phase 29c); may be nil.
 	Standby func() (string, bool)
-	st      *store.Store
-	box     *secrets.Box
-	log     *slog.Logger
-	now     func() time.Time
+	// Hold, while true, leaves followed names as they are (a recovery or a
+	// planned move is running).
+	Hold func() bool
+	st   *store.Store
+	box  *secrets.Box
+	log  *slog.Logger
+	now  func() time.Time
 
 	// CloudflareBase overrides Cloudflare's API address (tests, a lab).
 	CloudflareBase string
-	HTTPClient     *http.Client
+	// The same for the other providers ("" = their public APIs).
+	HetznerBase, DigitalOceanBase, Route53Base string
+	HTTPClient                                 *http.Client
 	// Resolvers answer lookups and the challenge checks (default: public ones).
 	Resolvers []string
 	// Factory builds a provider; tests replace it.
@@ -107,6 +113,11 @@ type Service struct {
 	Builtin *acmedns.Server
 	// OnChange runs after a domain is added, changed or removed.
 	OnChange func()
+	// Balancers are the addresses of a project's load balancer ("" = the
+	// default one): what followed names hold while all are healthy.
+	Balancers func(ctx context.Context, project string) []string
+
+	follow follower
 
 	mu    sync.Mutex
 	cache map[string]cachedProvider
@@ -119,6 +130,7 @@ type cachedProvider struct {
 
 func NewService(st *store.Store, box *secrets.Box, log *slog.Logger) *Service {
 	s := &Service{st: st, box: box, log: log, now: time.Now, cache: map[string]cachedProvider{}}
+	s.follow.kick = make(chan struct{}, 1)
 	s.Factory = s.build
 	return s
 }
@@ -127,8 +139,24 @@ func (s *Service) build(typ, token string) (Provider, error) {
 	switch typ {
 	case "cloudflare":
 		return NewCloudflare(token, s.CloudflareBase, s.HTTPClient), nil
+	case "hetzner":
+		return newHetzner(token, s.HetznerBase, s.HTTPClient), nil
+	case "digitalocean":
+		return newDigitalOcean(token, s.DigitalOceanBase, s.HTTPClient), nil
+	case "route53":
+		id, secret, ok := strings.Cut(token, ":")
+		if !ok || id == "" || secret == "" {
+			return nil, invalid("route53: give the access key ID and the secret access key")
+		}
+		return newRoute53(id, secret, s.Route53Base, s.HTTPClient), nil
+	case "webhook":
+		w, err := newWebhook(token, s.HTTPClient)
+		if err != nil {
+			return nil, err
+		}
+		return w, nil
 	}
-	return nil, invalid("unknown DNS provider type %q (cloudflare)", typ)
+	return nil, invalid("unknown DNS provider type %q (cloudflare, route53, digitalocean, hetzner or webhook)", typ)
 }
 
 func newID(prefix string) string {
@@ -433,7 +461,7 @@ func (s *Service) view(ctx context.Context, z store.Zone, providers map[string]s
 		v.Grants = []store.ZoneGrant{}
 	}
 	if p, ok := providers[z.ProviderID]; ok {
-		v.Provider = p.Name
+		v.Provider, v.ProviderType = p.Name, p.Type
 	}
 	return v
 }
@@ -867,6 +895,7 @@ func (t *tracker) Removed(id string) error {
 
 // PointInput asks for the records that make a name reach some addresses.
 type PointInput struct {
+	Project string // Follow: whose load balancer ("" = the default)
 	Name    string
 	Targets []string // IPv4 and IPv6 addresses
 	Proxied *bool
@@ -897,6 +926,7 @@ func (s *Service) Point(ctx context.Context, zone string, in PointInput, plan, r
 		return PointResult{}, err
 	}
 	name := r.Name
+	in.Proxied = s.proxy(ctx, z, in.Proxied)
 	var wants []Want
 	var manual []Record
 	for _, t := range in.Targets {
@@ -933,6 +963,15 @@ func (s *Service) Point(ctx context.Context, zone string, in PointInput, plan, r
 	got, err := Apply(ctx, p, z.ProviderZoneID, pl, replace, &tracker{s: s, ctx: ctx, zone: z})
 	res.Applied = &got
 	return res, err
+}
+
+// proxy is the proxied setting a zone's provider understands: only
+// Cloudflare has a proxy.
+func (s *Service) proxy(ctx context.Context, z store.Zone, v *bool) *bool {
+	if p, err := s.st.DNSProvider(ctx, z.ProviderID); err != nil || p.Type != "cloudflare" {
+		return nil
+	}
+	return v
 }
 
 // Cleanup lists duplicates and leftover challenge records of a domain's

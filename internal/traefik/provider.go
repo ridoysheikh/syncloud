@@ -6,8 +6,10 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
+	"github.com/ridoysheikh/syncloud/internal/agent/edgecache"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/ridoysheikh/syncloud/internal/ingress"
@@ -258,6 +260,13 @@ type Provider struct {
 	TokenHeader string
 	// ControllerURL is where Traefik reaches the controller.
 	ControllerURL string
+	// ControlPeer reports a standby controller's node: its load balancer
+	// passes the registry and Git to the leader too.
+	ControlPeer func(node string) bool
+	// LocalRegistry reports a standby that runs a registry of its own
+	// (Phase 30g): it serves images itself, and its token requests go to the
+	// standby program at ControllerURL.
+	LocalRegistry func(node string) bool
 	// RegistryURL is where Traefik reaches the registry ("" disables its route).
 	RegistryURL string
 	// RegistryEntrypoint is the address of Traefik's own registry entrypoint
@@ -280,6 +289,9 @@ type Provider struct {
 	// Custom returns the validated raw configuration merged into the
 	// generated one ("Advanced", §5.7).
 	Custom func() map[string]any
+	// Near keeps the task addresses nearest to an edge node's load balancer
+	// (Phase 30b). Nil: all of them.
+	Near func(node string, addrs []string) []string
 	// MeshControllerURL is the controller as edge nodes reach it over the
 	// private network (§8.5).
 	MeshControllerURL func() string
@@ -329,6 +341,7 @@ const RegistryRouteName = "syncloud-registry-tls"
 const (
 	svcController = "syncloud-controller"
 	svcRegistry   = "syncloud-registry"
+	svcToken      = "syncloud-registry-token"
 	svcGit        = "syncloud-git"
 	// DevRegistryHost is the registry's hostname before a base domain exists.
 	DevRegistryHost = "registry.localhost"
@@ -681,9 +694,16 @@ func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	ports := r.URL.Query().Get("ports") != ""
 	if node := r.URL.Query().Get("edge"); node != "" {
-		_ = json.NewEncoder(w).Encode(splitPorts(p.EdgeConfig(node), ports))
+		out := p.edgeConfig(node)
+		// full=1: the copy a node keeps for while the controller is away.
+		if r.URL.Query().Get("full") == "" && p.nearest(out, node) {
+			w.Header().Set(NarrowedHeader, "1")
+		}
+		_ = json.NewEncoder(w).Encode(splitPorts(out, ports))
 		return
 	}
+	// The controller's own Traefik keeps every server: nothing could widen
+	// its list while the controller is down.
 	_ = json.NewEncoder(w).Encode(splitPorts(p.Merged(), ports))
 }
 
@@ -693,6 +713,13 @@ func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // reached over the private network; the registry stays on the controller's
 // own Traefik.
 func (p *Provider) EdgeConfig(node string) map[string]any {
+	out := p.edgeConfig(node)
+	p.nearest(out, node)
+	return out
+}
+
+// edgeConfig is EdgeConfig with every server.
+func (p *Provider) edgeConfig(node string) map[string]any {
 	sc := Scope{Node: node, Platform: p.EdgePool != nil && p.EdgePool(node)}
 	var out map[string]any
 	b, _ := json.Marshal(p.ConfigFor(sc))
@@ -714,16 +741,41 @@ func (p *Provider) EdgeConfig(node string) map[string]any {
 	if h == nil {
 		return out
 	}
+	// The registry and Git listen on the leader only: ordinary edges leave
+	// them out; a standby passes them to the leader's private listener.
+	peer := p.ControlPeer != nil && p.MeshControllerURL != nil && p.ControlPeer(node)
+	own := peer && p.LocalRegistry != nil && p.LocalRegistry(node)
 	if svcs, ok := h["services"].(map[string]any); ok {
-		delete(svcs, svcRegistry)
-		delete(svcs, svcGit)
 		if p.MeshControllerURL != nil {
-			svcs[svcController] = map[string]any{"loadBalancer": map[string]any{"servers": []any{map[string]any{"url": p.MeshControllerURL()}}, "passHostHeader": true}}
+			toLeader := map[string]any{"loadBalancer": map[string]any{"servers": []any{map[string]any{"url": p.MeshControllerURL()}}, "passHostHeader": true}}
+			svcs[svcController] = toLeader
+			for _, name := range []string{svcRegistry, svcGit} {
+				if _, ok := svcs[name]; ok && peer && !(own && name == svcRegistry) {
+					svcs[name] = toLeader
+				}
+			}
+		}
+		if !peer {
+			delete(svcs, svcRegistry)
+			delete(svcs, svcGit)
 		}
 	}
 	if routers, ok := h["routers"].(map[string]any); ok {
-		delete(routers, "syncloud-registry")
-		delete(routers, svcGit)
+		if !peer {
+			delete(routers, "syncloud-registry")
+			delete(routers, svcGit)
+		} else if r, ok := routers["syncloud-registry"].(map[string]any); ok && r["tls"] != nil {
+			// The loopback entrypoint behind the registry's own route is
+			// the controller's alone.
+			r["entryPoints"] = []any{"websecure"}
+		}
+		if _, ok := routers["syncloud-registry"]; ok && own && p.BaseDomain() != "" {
+			routers[svcToken] = map[string]any{"rule": "Host(`" + p.BaseDomain() + "`) && Path(`/api/v1/registry/token`)",
+				"priority": 100, "entryPoints": []any{"websecure"}, "service": svcToken, "tls": map[string]any{}}
+			if svcs, ok := h["services"].(map[string]any); ok {
+				svcs[svcToken] = map[string]any{"loadBalancer": map[string]any{"servers": []any{map[string]any{"url": p.ControllerURL}}, "passHostHeader": true}}
+			}
+		}
 	}
 	return out
 }
@@ -839,3 +891,45 @@ func (p *Provider) Redacted() map[string]any {
 }
 
 var headerValue = regexp.MustCompile("Header\\(`([^`]+)`, `[^`]*`\\)")
+
+// NarrowedHeader marks an answer that holds only the nearest servers.
+const NarrowedHeader = edgecache.NarrowedHeader
+
+// nearest narrows every load balancer of a configuration to the servers
+// nearest to the node. One with sticky sessions keeps them all: a visitor
+// would change server when the list widens. It reports whether it left any
+// server out.
+func (p *Provider) nearest(out map[string]any, node string) (narrowed bool) {
+	if p.Near == nil {
+		return false
+	}
+	for _, proto := range []string{"http", "tcp", "udp"} {
+		sec, _ := out[proto].(map[string]any)
+		services, _ := sec["services"].(map[string]any)
+		for _, svc := range services {
+			m, _ := svc.(map[string]any)
+			lb, _ := m["loadBalancer"].(map[string]any)
+			servers, _ := lb["servers"].([]any)
+			if len(servers) < 2 || lb["sticky"] != nil {
+				continue
+			}
+			addr := func(server any) string {
+				s, _ := server.(map[string]any)
+				if u, ok := s["url"].(string); ok {
+					return u
+				}
+				a, _ := s["address"].(string)
+				return a
+			}
+			addrs := make([]string, len(servers))
+			for i, s := range servers {
+				addrs[i] = addr(s)
+			}
+			near := p.Near(node, addrs)
+			kept := slices.DeleteFunc(slices.Clone(servers), func(s any) bool { return !slices.Contains(near, addr(s)) })
+			narrowed = narrowed || len(kept) < len(servers)
+			lb["servers"] = kept
+		}
+	}
+	return narrowed
+}

@@ -63,6 +63,16 @@ A task's real use is on the **Metrics** tab. Shared suits most services. Reserve
 
 Set these on the service's **Placement** tab. Changing them moves tasks with a rolling update. A project can also be limited to some nodes ([Which nodes a project may use](../operations/nodes-and-pools.md#which-nodes-a-project-may-use)).
 
+### Regions and zones
+
+Every server has a **region** (such as `eu-central`) and a **zone** (one data center or provider). SynCloud takes them from what you set on the node, then the node pool's labels, then the provider's metadata. It can also suggest them from the round trips between your servers: see [Regions and zones](../operations/nodes-and-pools.md#regions-and-zones). Without them, placement is as described above.
+
+- Each project has a **home region** (project **Settings**, or `synctl projects update NAME --home-region eu-central`). A new project gets the region with the most ready servers. A project made before this has none until you choose one.
+- Services run in the home region, spread over its zones and then over its servers. Pack keeps packing, inside that region.
+- To run one service in more regions, tick them on its **Placement** tab (`"placement": {"regions": ["eu-central", "us-east"]}`). Each gets at least one task, so give the service at least that many.
+- If those regions have no room, tasks run in another region and the service's status says why. They move back one at a time once there is room again.
+- A service pinned to named nodes runs on them, whatever the home region.
+
 ## Quotas
 
 Administrators can cap a project's CPU, memory, tasks and more under **Projects → Quotas & usage**, or with `synctl quota set`. A change that would exceed a quota is refused, and says which limit it hit. Daily usage per project is under the same page and in `synctl usage`.

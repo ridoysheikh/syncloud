@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"time"
 )
 
@@ -14,6 +16,19 @@ type AuditEvent struct {
 	IP        string
 	UserAgent string
 	Detail    map[string]any
+}
+
+// LastChange is the id of the newest audit event that changed something:
+// reads and sign-ins do not count (0: none).
+func (s *Store) LastChange(ctx context.Context) (int64, error) {
+	var id int64
+	err := s.R.QueryRowContext(ctx, `SELECT id FROM audit_events WHERE action NOT LIKE 'auth:%'
+		AND action NOT LIKE '%:Get%' AND action NOT LIKE '%:List%' AND action NOT LIKE '%:Describe%'
+		ORDER BY id DESC LIMIT 1`).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
 }
 
 func (s *Store) WriteAudit(ctx context.Context, e AuditEvent) error {

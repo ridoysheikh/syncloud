@@ -347,9 +347,13 @@ func loadSnapshot(ctx context.Context, c *redis.Client, r io.Reader) (int, error
 
 func snapshotName(t time.Time) string { return "snap-" + t.UTC().Format("20060102T150405Z") + ".svk" }
 
-// snapshotsToKeep splits snapshot names into the newest keep and the rest;
-// other objects are ignored.
-func snapshotsToKeep(names []string, keep int) (kept, drop []string) {
+// snapshotRecent are the copies never thinned.
+const snapshotRecent = 12
+
+// pruneSnapshots lists the copies to remove: all but the newest twelve and,
+// older than those, the first of every window, at most keep of each. Other
+// objects are never touched.
+func pruneSnapshots(names []string, keep int, every time.Duration) (drop []string) {
 	var snaps []string
 	for _, n := range names {
 		if strings.HasPrefix(n, "snap-") && strings.HasSuffix(n, ".svk") {
@@ -358,10 +362,30 @@ func snapshotsToKeep(names []string, keep int) (kept, drop []string) {
 	}
 	slices.Sort(snaps)
 	slices.Reverse(snaps) // names hold the UTC time: newest first
-	if len(snaps) <= keep {
-		return snaps, nil
+	if len(snaps) <= min(snapshotRecent, keep) {
+		return nil
 	}
-	return snaps[:keep], snaps[keep:]
+	older := snaps[min(snapshotRecent, keep):]
+	window := func(name string) int64 {
+		at, err := time.Parse("snap-20060102T150405Z.svk", name)
+		if err != nil {
+			return 0
+		}
+		return at.Unix() / int64(every/time.Second)
+	}
+	first := map[int64]string{}
+	for _, n := range older {
+		first[window(n)] = n // the later one in the list is the older
+	}
+	kept := 0
+	for _, n := range older {
+		if first[window(n)] == n && kept < keep {
+			kept++
+			continue
+		}
+		drop = append(drop, n)
+	}
+	return drop
 }
 
 // Snapshot is one stored snapshot.
@@ -423,6 +447,9 @@ type SnapshotStatus struct {
 	// existing ones are.
 	Location string     `json:"location,omitempty"`
 	LastAt   *time.Time `json:"lastAt,omitempty"`
+	// EverySeconds is how soon a change is copied: five minutes, or longer
+	// when copies are slow.
+	EverySeconds int `json:"everySeconds,omitempty"`
 	// Error is the last attempt's; ListError why Items could not be read.
 	Error     string `json:"error,omitempty"`
 	ListError string `json:"listError,omitempty"`
@@ -440,6 +467,9 @@ func (m *Manager) SnapshotStatus(ctx context.Context, d store.Database) (Snapsho
 	}
 	r := parseSnapRecord(d.Snapshots)
 	out := SnapshotStatus{Items: []Snapshot{}, Off: spec.snapshots().Off, LastAt: r.At, Error: r.Error}
+	if !out.Off && spec.Persistence != "none" {
+		out.EverySeconds = int(snapshotInterval(r) / time.Second)
+	}
 	to, ok := m.snapshotStorage(d)
 	if !ok {
 		to, ok = m.snapshotLocation(d)
@@ -538,6 +568,12 @@ func (m *Manager) TakeSnapshot(ctx context.Context, d store.Database) (Snapshot,
 	if err != nil {
 		return Snapshot{}, err
 	}
+	// Before the copy: what is written while it runs is copied next time.
+	mark := ""
+	if raw, err := c.Info(ctx, "persistence").Result(); err == nil {
+		mark = writeMark(parseInfo(raw))
+	}
+	started := time.Now()
 	now := m.now().UTC()
 	name := snapshotName(now)
 	pr, pw := io.Pipe()
@@ -558,7 +594,7 @@ func (m *Manager) TakeSnapshot(ctx context.Context, d store.Database) (Snapshot,
 	}()
 	info, err := cl.PutObject(ctx, s.Bucket, s.Path(name), pr, -1, minio.PutObjectOptions{ContentType: "application/octet-stream", PartSize: 16 << 20})
 	_ = pr.CloseWithError(err)
-	m.recordSnapshot(ctx, d.ID, s, now, err)
+	m.recordSnapshot(ctx, d.ID, s, now, mark, time.Since(started), err)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("snapshot of %s: %w", d.Name, err)
 	}
@@ -568,8 +604,7 @@ func (m *Manager) TakeSnapshot(ctx context.Context, d store.Database) (Snapshot,
 		for i, x := range all {
 			names[i] = x.Name
 		}
-		_, drop := snapshotsToKeep(names, settings.Keep)
-		for _, n := range drop {
+		for _, n := range pruneSnapshots(names, settings.Keep, time.Duration(settings.EveryHours)*time.Hour) {
 			_ = cl.RemoveObject(ctx, s.Bucket, s.Path(n), minio.RemoveObjectOptions{})
 		}
 	}
@@ -578,7 +613,7 @@ func (m *Manager) TakeSnapshot(ctx context.Context, d store.Database) (Snapshot,
 
 // recordSnapshot notes when the last snapshot ran, how it went and, when it
 // succeeded, where it is.
-func (m *Manager) recordSnapshot(ctx context.Context, id string, to backup.Storage, at time.Time, err error) {
+func (m *Manager) recordSnapshot(ctx context.Context, id string, to backup.Storage, at time.Time, mark string, took time.Duration, err error) {
 	if err == nil {
 		if kerr := m.keepFormerSnapshots(ctx, id, to); kerr != nil {
 			// The record keeps pointing at the old storage; tried again.
@@ -590,8 +625,10 @@ func (m *Manager) recordSnapshot(ctx context.Context, id string, to backup.Stora
 		r.TriedAt, r.Error = &at, ""
 		if err != nil {
 			r.Error = err.Error()
+			r.Failures++
 		} else {
-			r.At, r.Store = &at, &to
+			r.At, r.Store, r.Changes, r.SameAt = &at, &to, mark, nil
+			r.TookSeconds, r.Failures = int(took/time.Second), 0
 		}
 	})
 	if uerr != nil {
@@ -617,19 +654,59 @@ func (m *Manager) keepFormerSnapshots(ctx context.Context, id string, to backup.
 	return m.keepSnapshots(ctx, d, *r.Store, sec)
 }
 
+// snapshotEvery is the longest a written change waits for its copy (Phase
+// 30f), and snapshotSlow the copy time after which copies space out.
+const (
+	snapshotEvery = 5 * time.Minute
+	snapshotSlow  = time.Minute
+	// snapshotQuick is how many failures are retried soon.
+	snapshotQuick = 3
+)
+
+// snapshotInterval is the wait from one copy to the next.
+func snapshotInterval(r snapRecord) time.Duration {
+	if took := time.Duration(r.TookSeconds) * time.Second; took > snapshotSlow {
+		return max(snapshotEvery, 10*took)
+	}
+	return snapshotEvery
+}
+
+// writeMark says where a Valkey primary's writes stand: it moves with every
+// write, and with every save.
+func writeMark(i Info) string {
+	if i["rdb_changes_since_last_save"] == "" {
+		return ""
+	}
+	return i["rdb_changes_since_last_save"] + "@" + i["rdb_last_save_time"]
+}
+
 // snapshotDue reports whether a Valkey database should be copied now, to the
-// current storage.
-func snapshotDue(spec Spec, r snapRecord, current backup.Storage, now time.Time) bool {
+// current storage. mark is the primary's writeMark, "" when unknown.
+func snapshotDue(spec Spec, r snapRecord, current backup.Storage, now time.Time, mark string) bool {
 	if spec.Persistence == "none" {
 		return false
 	}
 	if x := r.Restore; x != nil && !x.Done {
 		return false // a copy now would be of half-loaded data
 	}
-	if r.TriedAt != nil && r.Error != "" && now.Sub(*r.TriedAt) < snapshotRetry {
-		return false
+	if r.TriedAt != nil && r.Error != "" {
+		wait := snapshotRetry
+		if r.Failures < snapshotQuick {
+			wait = snapshotEvery
+		}
+		if now.Sub(*r.TriedAt) < wait {
+			return false
+		}
 	}
-	return r.At == nil || r.stale(current) || now.Sub(*r.At) >= time.Duration(spec.snapshots().EveryHours)*time.Hour
+	if r.At == nil || r.stale(current) {
+		return true
+	}
+	since := now.Sub(*r.At)
+	if mark == "" || r.Changes == "" {
+		// Nothing to compare: by the clock, as before.
+		return since >= time.Duration(spec.snapshots().EveryHours)*time.Hour
+	}
+	return mark != r.Changes && since >= snapshotInterval(r)
 }
 
 // snapshotTick starts a due snapshot in the background.
@@ -639,7 +716,18 @@ func (m *Manager) snapshotTick(ctx context.Context, d store.Database) {
 		return
 	}
 	spec.ForEngine(d.Engine)
-	if s, ok := m.snapshotStorage(d); !ok || backup.StandbyError(m.Standby) != nil || m.backupHeld(d.ID) || !snapshotDue(spec, parseSnapRecord(d.Snapshots), s, m.now()) {
+	s, ok := m.snapshotStorage(d)
+	if !ok || backup.StandbyError(m.Standby) != nil || m.backupHeld(d.ID) {
+		return
+	}
+	r, mark, now := parseSnapRecord(d.Snapshots), m.primaryMark(ctx, d), m.now()
+	if !snapshotDue(spec, r, s, now, mark) {
+		// Unchanged since its copy: said now and then, so that an idle
+		// database still counts as protected.
+		if r.At != nil && mark != "" && mark == r.Changes && (r.SameAt == nil || now.Sub(*r.SameAt) >= time.Hour) {
+			at := now.UTC()
+			_ = m.updateSnapRecord(ctx, d.ID, func(x *snapRecord) { x.SameAt = &at })
+		}
 		return
 	}
 	if _, err := m.primaryClient(ctx, d); err != nil {
@@ -651,6 +739,19 @@ func (m *Manager) snapshotTick(ctx context.Context, d store.Database) {
 			m.log.Warn("valkey snapshot", "database", d.Name, "err", err)
 		}
 	}()
+}
+
+// primaryMark is the writeMark of the primary as last probed.
+func (m *Manager) primaryMark(ctx context.Context, d store.Database) string {
+	members, err := m.st.DatabaseMembers(ctx, d.ID)
+	if err != nil {
+		return ""
+	}
+	p, ok := primaryMember(parseState(d.State), members)
+	if l := m.liveOf(p.ID); ok && l != nil && l.Role == "master" && l.Info != nil {
+		return writeMark(l.Info)
+	}
+	return ""
 }
 
 // SnapshotRestore creates a Valkey database from a snapshot: of a database

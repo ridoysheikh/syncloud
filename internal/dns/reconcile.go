@@ -169,7 +169,7 @@ func Plan(existing []Record, wants []Want, managed map[string]bool) PlanResult {
 			matched[found] = true
 			r := have[found]
 			handled[r.ID] = true
-			if (w.Proxied != nil && *w.Proxied != r.Proxied) || (w.TTL != 0 && w.TTL != r.TTL && w.TTL != 1 && r.TTL != 1) {
+			if (w.Proxied != nil && *w.Proxied != r.Proxied) || (w.TTL != 0 && w.TTL != r.TTL && w.TTL != 1 && (r.TTL != 1 || !r.Proxied)) {
 				nr := r
 				if w.Proxied != nil {
 					nr.Proxied = *w.Proxied

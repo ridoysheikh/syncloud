@@ -126,7 +126,7 @@ func TestSnapshotDueFollowsTheSchedule(t *testing.T) {
 	here := backup.Storage{EndpointID: "s3e_1", Bucket: "b", Prefix: "p"}
 	r := snapRecord{At: &at, Store: &here}
 	for every, want := range map[int]bool{2: true, 4: false} {
-		if got := snapshotDue(Spec{Persistence: "aof", Backup: &SnapshotSpec{EveryHours: every, Keep: 1}}, r, here, now); got != want {
+		if got := snapshotDue(Spec{Persistence: "aof", Backup: &SnapshotSpec{EveryHours: every, Keep: 1}}, r, here, now, ""); got != want {
 			t.Errorf("every %d h: %v", every, got)
 		}
 	}
@@ -137,7 +137,7 @@ func TestValkeyProtectionFollowsTheSettings(t *testing.T) {
 	m, d := valkeyDB(t, Spec{Backup: &SnapshotSpec{Endpoint: "offsite", Bucket: "copies", EveryHours: 48}})
 	now := m.now()
 	to, _ := m.snapshotStorage(d)
-	m.recordSnapshot(ctx, d.ID, to, now.Add(-72*time.Hour), nil)
+	m.recordSnapshot(ctx, d.ID, to, now.Add(-72*time.Hour), "", 0, nil)
 	it := itemOf(m.ProtectionItems(ctx), "cache")
 	if it.State != dr.StateProtected || it.Location != "s3://copies/syncloud-valkey/"+d.ID {
 		t.Errorf("a 3 day old copy of a 2 day schedule: %+v", it)
@@ -156,7 +156,7 @@ func TestRecoveryLeavesTurnedOffBackupsAlone(t *testing.T) {
 	ctx := context.Background()
 	m, d := valkeyDB(t, Spec{})
 	to, _ := m.snapshotStorage(d)
-	m.recordSnapshot(ctx, d.ID, to, m.now(), nil) // taken before they were turned off
+	m.recordSnapshot(ctx, d.ID, to, m.now(), "", 0, nil) // taken before they were turned off
 	spec := storedSpec(t, m, d.ID)
 	spec.Backup = &SnapshotSpec{Off: true}
 	if _, err := m.Update(ctx, d.ID, spec, "test"); err != nil {
@@ -187,7 +187,7 @@ func TestSnapshotStatus(t *testing.T) {
 	at := m.now().UTC()
 	s3.Put("copies", "syncloud-valkey/"+d.ID+"/"+snapshotName(at), []byte("data"), at)
 	to, _ := m.snapshotStorage(d)
-	m.recordSnapshot(ctx, d.ID, to, at, nil)
+	m.recordSnapshot(ctx, d.ID, to, at, "", 0, nil)
 	d, _ = m.st.DatabaseByID(ctx, d.ID)
 	st, err := m.SnapshotStatus(ctx, d)
 	if err != nil || st.Off || st.Location != "s3://copies/syncloud-valkey/"+d.ID || st.LastAt == nil || len(st.Items) != 1 || st.ListError != "" {

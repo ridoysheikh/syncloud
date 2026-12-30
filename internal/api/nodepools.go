@@ -89,7 +89,7 @@ func (s *Server) handleDeleteProvider(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, CodeNotFound, "no such provider")
 		return
 	case errors.Is(err, store.ErrInUse):
-		writeError(w, http.StatusConflict, CodeConflict, "node pools use this provider")
+		writeError(w, http.StatusConflict, CodeConflict, "node pools or floating IPs use this provider")
 		return
 	case err != nil:
 		s.internalError(w, "delete provider", err)
@@ -284,6 +284,10 @@ func (s *Server) saveNodePool(w http.ResponseWriter, r *http.Request, ref string
 		for _, p := range ps {
 			if p.Name == req.Provider || p.ID == req.Provider {
 				providerID = p.ID
+				if p.Type == "aws" || p.Type == "contabo" {
+					writeError(w, http.StatusBadRequest, CodeBadRequest, p.Type+" only moves floating IPs: it cannot back a node pool")
+					return
+				}
 			}
 		}
 		if providerID == "" {

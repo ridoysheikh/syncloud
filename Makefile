@@ -61,7 +61,10 @@ release: web
 	  done; \
 	done
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$(LDFLAGS)" -o dist/synctl-windows-amd64.exe ./cmd/synctl
-	cp scripts/install.sh dist/
+	for arch in amd64 arm64 arm; do \
+	  CGO_ENABLED=0 GOOS=linux GOARCH=$$arch GOARM=6 go build -trimpath -ldflags "$(LDFLAGS)" -o dist/syncloud-watchdog-linux-$$arch ./cmd/watchdog || exit 1; \
+	done
+	cp scripts/install.sh scripts/install-watchdog.sh dist/
 	@echo "== bundles"
 	set -e; for arch in amd64 arm64; do \
 	  b=syncloud_$(VERSION)_linux_$$arch; mkdir -p dist/.pkg/$$b; \

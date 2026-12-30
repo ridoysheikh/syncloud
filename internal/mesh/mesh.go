@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -101,12 +102,19 @@ const ConfirmTimeout = 60
 
 // Options configure the firewall rules the controller adds by itself.
 type Options struct {
+	// Controllers are the servers that run a controller, the leader and its
+	// standbys (nil: ctl-0 alone). Leader is where it leads ("": ctl-0).
+	Controllers func() []string
+	Leader      string
 	// ControllerPorts are opened to everyone on ctl-0 (HTTP, HTTPS, agent gateway).
 	ControllerPorts []string
 	// ControllerDNSPorts are opened to everyone on ctl-0 over both UDP and TCP:
 	// SynCloud's own ACME challenge DNS server (port 53), so a domain's
 	// _acme-challenge CNAME works without anyone editing the firewall.
 	ControllerDNSPorts []string
+	// IsNameServer reports nodes a subdomain is delegated to (Phase 30e):
+	// they take DNS queries from anyone.
+	IsNameServer func(nodeName string) bool
 	// Firewall turns the host firewall on.
 	Firewall bool
 	// IsEdge reports edge nodes, which open HTTP and HTTPS (§8.5).
@@ -121,6 +129,32 @@ type Options struct {
 	// controller and edge nodes (public databases, Phase 12e; public
 	// service ports, Phase 15c).
 	PublicPorts func() []PublicPort
+	// EdgeUpstream is the controller's URL on the private network, from which
+	// agents fetch their Traefik's configuration (Phase 30a).
+	EdgeUpstream string
+	// ExtraAddresses are the floating IPs each node holds, by node ID
+	// (Phase 30c).
+	ExtraAddresses func() map[string][]netip.Addr
+}
+
+// leader is the node the controller leads on.
+func (o Options) leader() string {
+	if o.Leader != "" {
+		return o.Leader
+	}
+	return ControllerNode
+}
+
+// runsController reports a server that serves as controller, now or after a
+// takeover.
+func (o Options) runsController(node string) bool {
+	if node == o.leader() {
+		return true
+	}
+	if o.Controllers == nil {
+		return false
+	}
+	return slices.Contains(o.Controllers(), node)
 }
 
 // PublicPort is a port the host firewall opens on the controller and edge
@@ -228,6 +262,16 @@ func (m *Manager) onConnect(c agentgw.Conn) {
 	if host != "" {
 		endpoint = net.JoinHostPort(host, fmt.Sprint(ListenPort))
 	}
+	// Connected over the private network (after a take-over): that address is
+	// inside the tunnel, so the outside one known before stays.
+	if ip, err := netip.ParseAddr(host); err == nil && MeshCIDR.Contains(ip.Unmap()) {
+		nn, err := m.st.NodeNetwork(ctx, c.Node.ID)
+		if err != nil {
+			m.log.Error("read the node's endpoint", "node", c.Node.Name, "err", err)
+			return
+		}
+		endpoint = nn.Endpoint
+	}
 	changed, err := m.st.SetNodeWireGuard(ctx, c.Node.ID, key, endpoint, time.Now())
 	if err != nil {
 		m.log.Error("store WireGuard key", "node", c.Node.Name, "err", err)
@@ -258,19 +302,37 @@ func (m *Manager) broadcast(ctx context.Context, onlyID string) {
 		return
 	}
 	gen := m.gen.Add(1)
+	extra := m.extraAddresses()
 	for _, self := range all {
 		if onlyID != "" && self.NodeID != onlyID {
 			continue
 		}
-		cfg := ConfigFor(self, all, gen)
-		if m.opts.Firewall {
-			cfg.Firewall = FirewallFor(self, all, policies, m.opts)
-		}
+		cfg := m.config(self, all, policies, gen, extra)
 		err := m.gw.Send(self.NodeID, &agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_Network{Network: cfg}})
 		if err != nil && !errors.Is(err, agentgw.ErrNotConnected) {
 			m.log.Warn("send mesh config", "node", self.NodeName, "err", err)
 		}
 	}
+}
+
+func (m *Manager) extraAddresses() map[string][]netip.Addr {
+	if m.opts.ExtraAddresses == nil {
+		return nil
+	}
+	return m.opts.ExtraAddresses()
+}
+
+// config is everything one node is told.
+func (m *Manager) config(self store.NodeNetwork, all []store.NodeNetwork, policies []store.FirewallPolicy, gen uint64, extra map[string][]netip.Addr) *agentv1.NetworkConfig {
+	cfg := ConfigFor(self, all, gen)
+	cfg.EdgeUpstream = m.opts.EdgeUpstream
+	if m.opts.Firewall {
+		cfg.Firewall = FirewallFor(self, all, policies, m.opts)
+	}
+	for _, a := range extra[self.NodeID] {
+		cfg.ExtraAddresses = append(cfg.ExtraAddresses, a.String())
+	}
+	return cfg
 }
 
 // ConfigFor builds self's view: every other member with a key is a peer.
@@ -330,7 +392,12 @@ func FirewallFor(self store.NodeNetwork, all []store.NodeNetwork, policies []sto
 		}
 		return &agentv1.FirewallRule{Id: "builtin:" + prefix + kind + "-" + proto + "-" + p.Port, Protocol: proto, Ports: p.Port, Sources: p.Sources, Description: desc}
 	}
-	if self.NodeName == ControllerNode {
+	if opts.IsNameServer != nil && opts.IsNameServer(self.NodeName) {
+		for _, proto := range []string{"udp", "tcp"} {
+			fw.Rules = append(fw.Rules, &agentv1.FirewallRule{Id: "builtin:nameserver-" + proto + "-53", Protocol: proto, Ports: "53", Description: "name server for the delegated subdomain (built-in)"})
+		}
+	}
+	if opts.runsController(self.NodeName) {
 		for _, p := range opts.ControllerPorts {
 			fw.Rules = append(fw.Rules, &agentv1.FirewallRule{Id: "builtin:controller-" + p, Protocol: "tcp", Ports: p, Description: "controller (built-in)"})
 		}
@@ -493,7 +560,7 @@ func (m *Manager) PathTo(ctx context.Context, nodeID string) string {
 	}
 	var ctl, target store.NodeNetwork
 	for _, n := range all {
-		if n.NodeName == ControllerNode {
+		if n.NodeName == m.opts.leader() {
 			ctl = n
 		}
 		if n.NodeID == nodeID {
@@ -539,7 +606,21 @@ func (m *Manager) PathTo(ctx context.Context, nodeID string) string {
 				target.NodeName, addr, hs, ep, ListenPort)
 		}
 		return fmt.Sprintf("the WireGuard tunnel to %s works (%s reaches %s in %.1f ms, %s), so the probe is lost between %s's host and the container: check the app listens on 0.0.0.0 and the node's forwarding (Docker's firewall rules, rp_filter)",
-			target.NodeName, ControllerNode, addr, p.GetRttMs(), hs, target.NodeName)
+			target.NodeName, m.opts.leader(), addr, p.GetRttMs(), hs, target.NodeName)
 	}
 	return fmt.Sprintf("the controller has no WireGuard peer for %s (endpoint %q)", target.NodeName, target.Endpoint)
+}
+
+// Distances are the measured round trips between nodes, by ID: each node
+// times its peers' mesh addresses.
+func Distances(views []NodeView) map[[2]string]time.Duration {
+	out := map[[2]string]time.Duration{}
+	for _, v := range views {
+		for _, p := range v.Peers {
+			if p.NodeID != "" && p.RTTMillis > 0 {
+				out[[2]string{v.NodeID, p.NodeID}] = time.Duration(p.RTTMillis * float64(time.Millisecond))
+			}
+		}
+	}
+	return out
 }

@@ -179,7 +179,7 @@ export function AddDomainWizard() {
                 to={"/domains/providers/new" as string}
                 className="underline"
               >
-                Connect Cloudflare
+                Connect a provider
               </Link>{" "}
               to manage records here, or continue with a manual domain.
             </Alert>

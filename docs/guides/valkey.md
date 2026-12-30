@@ -73,6 +73,19 @@ If a cloud firewall sits in front of your servers, allow 21000–21999/tcp from 
 
 The **Autoscaling** tab lists every change with its reason.
 
+## Across regions
+
+When servers are in [regions](../operations/nodes-and-pools.md), the primary and a replica live in the home region, in different zones, and further replicas go to the regions you choose (`--home-region`, `--regions`).
+
+- A replica at home is promoted first; one elsewhere only when home has none left. Turn that off with `--failover-across-regions=false`.
+- A takeover needs two of the three Sentinels alive. With servers in three regions, one Sentinel goes to each; with two regions, losing the home region cannot be survived, and the database page says so.
+- A takeover elsewhere loses the writes the distant replica had not received.
+- Adding regions moves nothing. The database page offers **Move to** for a replica or Sentinel that is elsewhere than asked (`synctl db replace-member NAME m2`).
+
+## A lost server
+
+By default a database whose servers are all lost waits for them. With `synctl db update NAME --restore-after 15` it is loaded from its last snapshot on another server after that long: writes of about the last 5 minutes are lost, and a cache starts empty. The old server's data is kept.
+
 ## Persistence
 
 | Setting | A crash loses |
@@ -85,15 +98,15 @@ Data lives in node-local volumes, and deleting the database deletes them.
 
 ## Snapshots
 
-With [recovery storage](../operations/backup-restore.md#recovery-storage) set up, every database with persistence is copied there every 6 hours. The newest 28 copies are kept, each encrypted with the database's own key. A cache with persistence `none` is not copied.
+With [recovery storage](../operations/backup-restore.md#recovery-storage) set up, every database with persistence is copied there within 5 minutes of a write; nothing is copied while nothing is written. The newest 12 copies are kept, and older ones thinned to one per 6 hours, each encrypted with the database's own key. If a copy takes more than a minute, the next waits ten times as long; the **Backups** tab shows the interval. A cache with persistence `none` is not copied.
 
 The database's **Backups** tab lists the snapshots, takes one now, loads one into a new database, and changes the settings:
 
 | Setting | Choices |
 | --- | --- |
 | **Store snapshots in** | the recovery storage (default), or an S3 connection and bucket of the database's own, in `syncloud-valkey/<database id>/` |
-| **Every** | 1–168 hours (default 6) |
-| **Keep** | the newest 1–500 (default 28) |
+| **Keep one older copy per** | 1–168 hours (default 6) |
+| **Older copies to keep** | 1–500 (default 28), besides the newest 12 |
 | **Off** | no new snapshots. Those taken stay, and you can load them by hand |
 
 - **A new place** gets a snapshot right away. The earlier ones stay where they were; the new database restore and the list use the new place once it has one.

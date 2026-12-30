@@ -2,6 +2,59 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org): from 1.0, breaking changes come only in a new major version. Releases before 1.0 could break things in a minor version, and each entry says how to upgrade.
 
+## [1.5.0] - 2026-12-30
+
+### Upgrading
+
+- Upgrade the controller **and the agents**: everything below about a node working on its own needs the new agent. Older agents keep working as before.
+- **Each edge's Traefik restarts once** after its agent is upgraded, one server at a time. No service or database container is recreated.
+- A cluster without standby controllers, regions or new DNS settings keeps behaving as before.
+
+### Added
+
+- **Standby controllers.** Another server keeps a live copy of the controller and leads when it dies; with a third voter (a second standby, or a witness that holds no secrets) this happens by itself, unless its copy is more than 5 minutes old. Add them under **Settings → Controllers** or with `synctl controllers`, then run `install.sh --standby` on a standby. With only two controllers, `syncloud-controller take-over` does it by hand. See [Controller failover](docs/operations/controller-ha.md).
+- **A change is reported as done once a standby has it.** The wait is at most 2 seconds; a standby that falls behind stops being waited for, and the new alert **The standby is behind** fires.
+- **Standbys upgrade before the leader,** which hands over to one of them when there are three voters.
+- **With the controller away, a load balancer stops using copies it cannot connect to.** Its saved routes list every copy of a service, in every region; a copy on a dead server no longer takes a share of the requests. Calls between services do the same.
+- **A dead load balancer stops receiving visitors.** Nodes elsewhere test every load balancer, and a name set to **follow the load balancers** drops the address that stops answering (TTL 60 s) and takes it back when it answers again.
+- **Floating IPs move to a healthy load balancer** at Hetzner, DigitalOcean, AWS, Contabo (not yet tried with a real account) and through a webhook. Link an address under **Compute → Node pools**.
+- **Hetzner and DigitalOcean load balancers can be linked:** their targets stay equal to your healthy load balancer servers.
+- **More DNS providers:** Amazon Route 53, DigitalOcean, Hetzner and a signed webhook for any other, next to Cloudflare.
+- **Global DNS.** Hand SynCloud one subdomain (**Domains → Global DNS**, `synctl global-dns`) and your load balancer servers answer for it: each visitor goes to the nearest region by location and measured round trips, and away from a load balancer that stops answering, without the controller. Certificate challenge names move under the subdomain; older ones keep working. See [Global DNS](docs/guides/global-dns.md).
+- **Regions and zones.** Label servers by hand, per node pool, from the provider's metadata, or from suggestions based on measured round trips. Projects have a home region, services spread over its zones, and a service can run in several regions. A service running outside its region says whether it will be moved back or is waiting for room. Service addresses and edge load balancers use the nearest healthy tasks first. Existing projects have no home region, so nothing moves on upgrade.
+- **Databases across regions.** A PostgreSQL or Valkey database has a home region and can keep a copy in others. A new database gets its first primary at home. A copy far away takes over when the home region has none left (on by default, a switch per database). See [PostgreSQL](docs/guides/postgres.md) and [Valkey](docs/guides/valkey.md).
+- **Replace one member of a database** (**Move** on its members, or `synctl db replace-member`), and, if you set it, restore a database on another server once all of its own have been gone for a chosen time.
+- **A registry on every control server** when its images are in S3, so that images can be pulled while the leader is down. A standby then gives out pull tokens itself.
+- **Heartbeat.** The controller calls an address of your choice every minute while it is healthy, so that a ping service tells you when the whole platform is gone (**Settings → Watchdog**, `synctl settings heartbeat`).
+- **A watchdog program** for a machine outside the cluster: it asks your clusters and any web address, and tells you by Telegram, Slack, Discord, email or webhook after 3 minutes of silence. The card under **Settings → Watchdog** writes its install command.
+- **Readiness** (**Monitoring → Readiness**, `synctl readiness`): a list of weak points, such as a service with one task, a database without a replica, one load balancer, a domain that cannot switch, or no standby controller, each with its fix. A new alert rule, **Availability at risk**, fires when a new one that would cause an outage lasts 10 minutes, and **Accept this risk** (`synctl readiness accept KEY`) keeps one quiet until you stop accepting it, it gets worse, or it has been gone for an hour.
+- **A standby keeps a copy of the metrics and logs,** so they are still there after it takes over. It starts empty when added, and costs that much extra traffic between the two servers. **Settings → Controllers** shows which standby has them and since when.
+
+### Changed
+
+- **At most about 5 minutes of data is lost** when the only copy goes: Valkey snapshots every 5 minutes (more often where it is cheap), Git repositories are dumped a few minutes after a push, and the controller backs up its changes every 4 minutes. This adds requests to your S3 storage.
+
+- **Agents notice a lost connection sooner** (within about 17 seconds instead of 40).
+- **A move to a new server is refused while there are standbys or witnesses,** and a restored cluster starts without any.
+- **Most servers going silent together no longer moves everything.** With more than half of the nodes silent at once, their tasks and database members are kept while the controller checks whether it is the one cut off; one alert replaces the per-node ones.
+- **A node that reboots while the controller is down comes back as it was:** private network, service addresses, DNS names, firewall, containers and their addresses.
+- **An edge's Traefik that restarts while the controller is down still has its routes and certificates.**
+- **A database's `url` follows a failover while the controller is down**, and public database ports go through the database's own address.
+
+### Fixed
+
+- **A database failover is seen at once when other members do not answer.** The controller asked them one after another under one time limit, so dead or cut-off servers could hide the new primary for minutes and `url` kept pointing away from it.
+
+- **Connections from a server itself to a service address now reach backends on other servers.** They carried the server's public address, which the private network drops.
+
+- **The agent keeps the private network's port for itself.** UDP 51820 is among the ports the system gives to any program asking for a free one, and a program holding it kept the server out of the private network. It is now reserved, and the node's error names whoever holds it.
+
+- **Right after a controller start, services are not placed before node pools are known.**
+
+- **A Valkey primary is what most Sentinels say,** not what the first one to be read says.
+
+- **The overview no longer reports closed incidents as open.** It asked for open incidents in a form the API ignores, so old, closed ones showed under *Needs attention*.
+
 ## [1.4.3] - 2026-12-13
 
 ### Upgrading

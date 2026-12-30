@@ -26,6 +26,8 @@ interface SnapshotStatus {
   off: boolean;
   location?: string;
   lastAt?: string;
+  /** How soon a change is copied. */
+  everySeconds?: number;
   error?: string;
   listError?: string;
 }
@@ -76,11 +78,18 @@ export function ValkeyBackupsTab({ d, path }: { d: Database; path: string }) {
           hint={s.location ?? "no storage set up"}
         />
         <StatTile label="Last snapshot" value={fmt(s.lastAt)} />
-        <StatTile label="Every" value={settings.everyHours} unit="h" />
+        <StatTile
+          label="Changes copied within"
+          value={
+            s.everySeconds ? Math.round(s.everySeconds / 60) : "—"
+          }
+          unit={s.everySeconds ? "min" : undefined}
+          hint="nothing is copied while nothing changes"
+        />
         <StatTile
           label="Kept"
           value={s.items.length}
-          hint={`the newest ${settings.keep}`}
+          hint={`the newest 12, and one per ${settings.everyHours} h`}
         />
       </div>
       <Settings d={d} path={path} onSaved={() => void status.refetch()} />
@@ -249,7 +258,7 @@ function Settings({
               </Field>
             </>
           )}
-          <Field label="Snapshot every (hours)">
+          <Field label="Keep one older copy per (hours)">
             <Input
               type="number"
               min={1}
@@ -260,7 +269,7 @@ function Settings({
               }
             />
           </Field>
-          <Field label="Snapshots to keep">
+          <Field label="Older copies to keep">
             <Input
               type="number"
               min={1}

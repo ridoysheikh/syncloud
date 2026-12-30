@@ -51,6 +51,8 @@ export interface Spec {
     pools?: string[];
     /** Runs only on these nodes (within the project's allowed nodes). */
     nodes?: string[];
+    /** Runs in these regions, each with a task; empty = the home region. */
+    regions?: string[];
   };
   health?: {
     type: "http" | "tcp" | "cmd";
@@ -223,6 +225,8 @@ export interface Project {
   environments: string[];
   /** Revisions whose images registry cleanup keeps for rollbacks. */
   rollbackWindow: number;
+  /** Where the project's services run; "" = no preference. */
+  homeRegion: string;
   createdAt: string;
   /** Nodes serving its public traffic, in order; empty = the controller. */
   ingressNodes?: string[];

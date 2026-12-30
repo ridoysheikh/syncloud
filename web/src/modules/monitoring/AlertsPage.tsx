@@ -261,6 +261,9 @@ export const platformTypes = new Set([
   "certificate",
   "controller_disk",
   "protection",
+  "lb_failover",
+  "standby",
+  "availability",
 ]);
 
 export function describeRule(r: AlertRule) {
@@ -308,6 +311,15 @@ export function describeRule(r: AlertRule) {
       break;
     case "protection":
       cond = "some data is not backed up";
+      break;
+    case "lb_failover":
+      cond = "a followed name or floating IP cannot fail over";
+      break;
+    case "standby":
+      cond = "a standby controller is behind or missing";
+      break;
+    case "availability":
+      cond = "a new weak point would cause an outage";
       break;
     default:
       cond = `${r.type} failed`;

@@ -32,6 +32,8 @@ type Node struct {
 	PoolID string
 	// ScaleInProtected keeps the cluster autoscaler from removing the node.
 	ScaleInProtected bool
+	// Region and Zone were set by hand ("" = not set, see package topology).
+	Region, Zone string
 }
 
 type JoinToken struct {
@@ -205,6 +207,11 @@ func (s *Store) UpdateNodeInfo(ctx context.Context, id, info string) error {
 	return err
 }
 
+// SetNodePlace records where a node is, as set by hand ("" clears).
+func (s *Store) SetNodePlace(ctx context.Context, id, region, zone string) error {
+	return s.execOne(ctx, `UPDATE nodes SET region = ?, zone = ? WHERE id = ?`, region, zone, id)
+}
+
 // SetNodeStatus records a status transition.
 func (s *Store) SetNodeStatus(ctx context.Context, id, status string, at, lastSeen time.Time) error {
 	_, err := s.W.ExecContext(ctx, `UPDATE nodes SET status = ?, status_at = ?, last_seen_at = ? WHERE id = ?`,
@@ -223,13 +230,13 @@ func (s *Store) DeleteNode(ctx context.Context, id string) error {
 	return nil
 }
 
-const nodeCols = `SELECT id, name, status, info, cert_serial, created_at, status_at, last_seen_at, schedulable, draining, coalesce(pool_id, ''), scale_in_protected FROM nodes`
+const nodeCols = `SELECT id, name, status, info, cert_serial, created_at, status_at, last_seen_at, schedulable, draining, coalesce(pool_id, ''), scale_in_protected, region, zone FROM nodes`
 
 func scanNode(r scanner) (Node, error) {
 	var n Node
 	var created, statusAt int64
 	var seen sql.NullInt64
-	err := r.Scan(&n.ID, &n.Name, &n.Status, &n.Info, &n.CertSerial, &created, &statusAt, &seen, &n.Schedulable, &n.Draining, &n.PoolID, &n.ScaleInProtected)
+	err := r.Scan(&n.ID, &n.Name, &n.Status, &n.Info, &n.CertSerial, &created, &statusAt, &seen, &n.Schedulable, &n.Draining, &n.PoolID, &n.ScaleInProtected, &n.Region, &n.Zone)
 	n.CreatedAt, n.StatusAt, n.LastSeenAt = time.Unix(created, 0), time.Unix(statusAt, 0), nullTime(seen)
 	return n, err
 }

@@ -7,8 +7,8 @@
 /internal/web/dist/*
 !/internal/web/dist/.gitkeep
 
-# local dev data
-/.data/
+# local dev data (any DEV_DATA folder: it holds keys and the database)
+/.data*/
 
 # frontend
 /web/node_modules/

@@ -50,7 +50,9 @@ var ErrInUse = errors.New("in use")
 
 func (s *Store) DeleteCloudProvider(ctx context.Context, id string) error {
 	var n int
-	if err := s.R.QueryRowContext(ctx, `SELECT count(*) FROM node_pools WHERE provider_id = ?`, id).Scan(&n); err != nil {
+	if err := s.R.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM node_pools WHERE provider_id = ?)
+		+ (SELECT count(*) FROM floating_ips WHERE provider_id = ?)
+		+ (SELECT count(*) FROM cloud_balancers WHERE provider_id = ?)`, id, id, id).Scan(&n); err != nil {
 		return err
 	}
 	if n > 0 {

@@ -178,6 +178,17 @@ func (m *Manager) PublicRoutes(ctx context.Context, base string) []PublicRoute {
 		if len(ro) == 0 {
 			ro = rw
 		}
+		if m.VIP != nil {
+			// Through the database's own addresses, which every node can move
+			// when the controller is away.
+			port := portOf(d)
+			if ip, ok := m.VIP(d.VIPRW); ok && d.VIPRW != 0 && len(rw) > 0 {
+				rw = []string{addr(ip, port)}
+			}
+			if ip, ok := m.VIP(d.VIPRO); ok && d.VIPRO != 0 && len(ro) > 0 {
+				ro = []string{addr(ip, port)}
+			}
+		}
 		short := strings.TrimPrefix(d.ID, "db_")
 		if base != "" {
 			out = append(out,

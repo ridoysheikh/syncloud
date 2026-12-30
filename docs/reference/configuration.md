@@ -11,6 +11,8 @@ The installer writes `/etc/syncloud/controller.env`. Every flag of `syncloud-con
 | `--agent-listen` | `127.0.0.1:7443` (installer: `0.0.0.0:7443`) | where agents connect (mutual TLS) |
 | `--agent-advertise` | `--agent-listen` | the address nodes use to reach it (their last fallback) |
 | `--agent-proxy-listen` | `127.0.0.1:7444` | loopback port Traefik passes `agent.<domain>:443` to, with the agent's address in a PROXY header. Empty turns the route off. |
+| `--agent-data-dir` | `/var/lib/syncloud-agent` | this server's agent state, read when there are [standby controllers](../operations/controller-ha.md) |
+| `--ha-port` | `7445` | the port controllers vote on, on their private network addresses |
 | `--public-ip` | detected | public IPv4 address |
 | `--base-domain` | `<public-ip>.sslip.io` | the platform's domain. `off` means none. |
 | `--acme`, `--acme-email`, `--acme-directory`, `--acme-ca-file` | Let's Encrypt | certificate issuing |
@@ -33,7 +35,7 @@ The installer writes `/etc/syncloud/controller.env`. Every flag of `syncloud-con
 | `--shell-image` | `alpine:3.22` | the Cloud Shell container |
 | `--dev` | off | development mode (local addresses, no ACME) |
 
-`syncloud-controller --help` lists every flag. Other subcommands: `upgrade`, `restore`, `doctor`, `uninstall`.
+`syncloud-controller --help` lists every flag. Other subcommands: `upgrade`, `restore`, `doctor`, `uninstall`, and for [standby controllers](../operations/controller-ha.md) `become-standby` (run by `install.sh --standby`) and `take-over`.
 
 ## Agent
 
@@ -51,12 +53,15 @@ The agent is configured when it joins (`syncloud-agent join`). Its state lives i
 | Port | Who listens | Reached by |
 | --- | --- | --- |
 | 80, 443/tcp | Traefik (controller and edge nodes) | the internet |
-| 7443/tcp | controller (agent gateway) | nodes, when 443 doesn't work for them |
+| 7443/tcp | controller and standbys (agent gateway) | nodes, when 443 doesn't work for them; with standbys, every node |
+| 7445/tcp | controllers, on the private network | the other controllers (the vote) |
 | 51820/udp | every node (WireGuard) | other nodes |
 | 20000–20999 tcp/udp | Traefik | the internet, for ports you make public |
 | 21000–21999/tcp | Traefik | the internet, for public databases (TLS or plain) |
 | 5432, 6379/tcp | Traefik | the internet, for public databases (TLS with SNI) |
 | 7070/tcp | controller API, on loopback | Traefik |
+| 53/tcp and udp | the servers chosen as name servers ([Global DNS](../guides/global-dns.md)), or the certificate challenge server | the internet |
+| 5533/tcp and udp | controller, on the private network | the name servers, for certificate challenges |
 
 ## Files
 

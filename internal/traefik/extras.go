@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -22,13 +23,14 @@ type Extras struct {
 	st  *store.Store
 	log *slog.Logger
 
-	mu       sync.RWMutex
-	defs     map[string]Middleware // by Traefik name
-	chains   map[string][]string   // service ID -> middleware names, in order
-	ownRetry map[string]bool
-	custom   map[string]any
-	text     string
-	settings Settings
+	mu                       sync.RWMutex
+	defs                     map[string]Middleware // by Traefik name
+	chains                   map[string][]string   // service ID -> middleware names, in order
+	ownRetry                 map[string]bool
+	custom                   map[string]any
+	text                     string
+	settings                 Settings
+	proxyFrom, forwardedFrom []string // linked load balancers
 }
 
 func NewExtras(st *store.Store, log *slog.Logger) *Extras {
@@ -124,9 +126,23 @@ func (e *Extras) CustomText() string {
 	return e.text
 }
 
-// Settings returns the global settings.
+// Settings returns the global settings, with the linked load balancers.
 func (e *Extras) Settings() Settings {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	return e.settings
+	s := e.settings
+	s.ProxyFrom, s.ForwardedFrom = e.proxyFrom, e.forwardedFrom
+	return s
+}
+
+// SetTrust names the addresses of linked load balancers that may send the
+// PROXY protocol, and X-Forwarded-* headers. It reports whether they changed.
+func (e *Extras) SetTrust(proxy, forwarded []string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if slices.Equal(proxy, e.proxyFrom) && slices.Equal(forwarded, e.forwardedFrom) {
+		return false
+	}
+	e.proxyFrom, e.forwardedFrom = slices.Clone(proxy), slices.Clone(forwarded)
+	return true
 }

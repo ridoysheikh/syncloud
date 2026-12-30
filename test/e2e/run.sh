@@ -41,7 +41,9 @@ suites_for() {
     $DIR/lib.sh | $DIR/run.sh | $DIR/node.Dockerfile) echo upgrade ;;
     $DIR/*.sh) basename "$1" .sh ;;
     *_test.go | *.md | web/* | plan/*) ;;
+    internal/dbs/place* | internal/dbs/valkey_places*) echo dataregions ;;
     internal/dbs/* | images/postgres/*) echo pg-wipe postgres-single ;;
+    internal/lbhealth/* | internal/addresses/* | internal/agent/probe/*) echo lbfailover ;;
     internal/mesh/* | internal/agent/netcfg/* | internal/hostfw/* | internal/firewall/*) echo mesh ;;
     internal/workload/* | internal/health/*) echo services ;;
     internal/jobs/*) echo deploy ;;
@@ -55,8 +57,11 @@ suites_for() {
     internal/dr/*) echo protect ;;
     internal/upgrade/* | internal/uninstall/* | scripts/install.sh) echo upgrade ;;
     internal/traefik/* | internal/ingress/* | internal/discovery/*) echo routing ;;
+    internal/topology/*) echo regions ;;
+    internal/ha/* | internal/replica/* | cmd/controller/standby* | cmd/controller/become* | cmd/controller/control.go | cmd/controller/upgradestandby* | cmd/controller/copy* | internal/fanout/*) echo failover ;;
+    internal/geodns/* | internal/globaldns/* | internal/geodb/*) echo globaldns ;;
     internal/ports/*) echo ports ;;
-    internal/alerts/*) echo alerts ;;
+    internal/alerts/* | internal/notify/*) echo alerts ;;
     internal/iam/* | internal/quota/*) echo iam ;;
     internal/secgroup/*) echo secgroups ;;
     internal/autoscale/*) echo autoscale ;;

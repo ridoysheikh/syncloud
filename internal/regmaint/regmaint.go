@@ -633,28 +633,64 @@ func (m *Manager) checkMarks(ctx context.Context) error {
 	return nil
 }
 
-// SetReadOnly switches the registry in or out of read-only maintenance
-// mode and waits until it runs again.
+// SetReadOnly switches every registry in or out of read-only maintenance
+// mode. Read-only waits until every one runs again: when one does not confirm
+// it, all are made writable again and the error names it. Writable again
+// waits for the leader's only.
 func (m *Manager) SetReadOnly(ctx context.Context, ro bool) error {
-	before, _ := m.sys.Task(registryTask)
+	before := map[string]string{}
+	for _, r := range m.sys.Replicas(registryTask) {
+		before[r.Node] = r.ContainerID
+	}
 	m.sys.SetRegistryReadOnly(ro)
-	return m.WaitRestarted(ctx, before.ContainerID)
+	if !ro {
+		return m.waitRestarted(ctx, before, 1)
+	}
+	err := m.waitRestarted(ctx, before, 0)
+	if err != nil {
+		m.sys.SetRegistryReadOnly(false)
+	}
+	return err
 }
 
-// WaitRestarted waits until the registry runs in a container other than old.
+// WaitRestarted waits until the leader's registry runs in a container other
+// than old.
 func (m *Manager) WaitRestarted(ctx context.Context, old string) error {
+	before := map[string]string{}
+	if r := m.sys.Replicas(registryTask); len(r) > 0 {
+		before[r[0].Node] = old
+	}
+	return m.waitRestarted(ctx, before, 1)
+}
+
+// waitRestarted waits for the first count registries (0: all of them), the
+// leader's first.
+func (m *Manager) waitRestarted(ctx context.Context, before map[string]string, count int) error {
 	deadline := time.Now().Add(2 * time.Minute)
-	for time.Now().Before(deadline) {
-		if t, ok := m.sys.Task(registryTask); ok && t.State == "running" && t.ContainerID != "" && t.ContainerID != old {
+	for {
+		var waiting []string
+		replicas := m.sys.Replicas(registryTask)
+		if count > 0 {
+			replicas = replicas[:min(count, len(replicas))]
+		}
+		for _, r := range replicas {
+			if !r.Connected || r.State != "running" || r.ContainerID == "" || r.ContainerID == before[r.Node] {
+				waiting = append(waiting, r.Node)
+			}
+		}
+		if len(waiting) == 0 {
 			return nil
+		}
+		late := fmt.Errorf("the registry on %s did not restart in time", strings.Join(waiting, ", "))
+		if !time.Now().Before(deadline) {
+			return late
 		}
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(500 * time.Millisecond):
+			return fmt.Errorf("%w: %w", late, ctx.Err())
+		case <-time.After(100 * time.Millisecond):
 		}
 	}
-	return errors.New("the registry did not restart in time")
 }
 
 func (m *Manager) storageSize(ctx context.Context) (int64, error) {

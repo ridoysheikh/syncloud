@@ -8,6 +8,7 @@ import (
 
 	"github.com/ridoysheikh/syncloud/internal/jobs"
 	"github.com/ridoysheikh/syncloud/internal/store"
+	"github.com/ridoysheikh/syncloud/internal/topology"
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
@@ -246,6 +247,7 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Description    *string `json:"description"`
 		RollbackWindow *int    `json:"rollbackWindow"`
+		HomeRegion     *string `json:"homeRegion"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
@@ -264,11 +266,26 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
 		}
 		p.RollbackWindow = *req.RollbackWindow
 	}
+	if req.HomeRegion != nil && !topology.ValidLabel(*req.HomeRegion) {
+		writeError(w, http.StatusBadRequest, CodeBadRequest, "homeRegion is letters, digits, dots, dashes and underscores, at most 63")
+		return
+	}
 	if err := s.store.UpdateProjectSettings(r.Context(), p.ID, p.Description, p.RollbackWindow); err != nil {
 		s.internalError(w, "update project", err)
 		return
 	}
+	if req.HomeRegion != nil && *req.HomeRegion != p.HomeRegion {
+		if err := s.store.SetProjectHomeRegion(r.Context(), p.ID, *req.HomeRegion); err != nil {
+			s.internalError(w, "update project", err)
+			return
+		}
+		p.HomeRegion = *req.HomeRegion
+		// New tasks go there; running ones move by the rebalancer's steps.
+		if s.workloads != nil {
+			s.workloads.EnqueueAll()
+		}
+	}
 	u, _ := currentUser(r.Context())
-	s.audit(r, u.ID, "project:UpdateProject", projectSRN(p.Name), map[string]any{"rollbackWindow": p.RollbackWindow})
+	s.audit(r, u.ID, "project:UpdateProject", projectSRN(p.Name), map[string]any{"rollbackWindow": p.RollbackWindow, "homeRegion": p.HomeRegion})
 	writeJSON(w, http.StatusOK, p)
 }

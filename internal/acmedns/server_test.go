@@ -272,3 +272,88 @@ func TestListensBesideALoopbackResolver(t *testing.T) {
 		}
 	}
 }
+
+// With a delegated subdomain the challenge names live under it, and where
+// another server on this host owns port 53, this one answers it privately.
+func TestDelegatedZone(t *testing.T) {
+	ctx := context.Background()
+	s, _ := newServer(t)
+	old := ForIP("192.0.2.1")
+	if err := s.Configure(ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	d := Delegation{Zone: "acme.lb.example.com", NS: "lb-ns1.example.com", Private: "127.0.0.1:0"}
+	s.Delegate(d)
+	if s.Zone() != d.Zone || !slices.Equal(s.Zones(), []string{d.Zone, old.Zone}) {
+		t.Fatalf("zones %v", s.Zones())
+	}
+	for _, name := range []string{"x1." + d.Zone, "x2." + old.Zone} {
+		if _, err := s.Put(ctx, name, "token"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	private := s.PrivateAddr()
+	if private == "" || s.Addr() == "" {
+		t.Fatalf("listening: main %q private %q", s.Addr(), private)
+	}
+	for _, addr := range []string{private, s.Addr()} {
+		if got := txts(ask(t, addr, "x1."+d.Zone, mdns.TypeTXT, "udp")); !slices.Equal(got, []string{"token"}) {
+			t.Fatalf("%s: %v", addr, got)
+		}
+	}
+	if m := ask(t, private, d.Zone, mdns.TypeNS, "tcp"); len(m.Answer) != 1 || m.Answer[0].(*mdns.NS).Ns != "lb-ns1.example.com." {
+		t.Fatalf("NS %v", m)
+	}
+
+	// The name server on this host takes port 53: both zones come through it.
+	d.Yield = true
+	s.Delegate(d)
+	if s.Addr() != "" || s.PrivateAddr() == "" {
+		t.Fatalf("still holding port 53: %q", s.Addr())
+	}
+	if st := s.Status(ctx); !st.Listening || st.Error != "" {
+		t.Fatalf("answering through the name server is listening: %+v", st)
+	}
+	if got := txts(ask(t, s.PrivateAddr(), "x2."+old.Zone, mdns.TypeTXT, "udp")); len(got) != 1 {
+		t.Fatalf("the sslip.io zone: %v", got)
+	}
+
+	s.Delegate(Delegation{})
+	if s.PrivateAddr() != "" || s.Addr() == "" || s.Zone() != old.Zone {
+		t.Fatalf("back to the sslip.io zone alone: %q %q %v", s.Addr(), s.PrivateAddr(), s.Zones())
+	}
+
+	// Without the older server, the delegated zone works by itself.
+	if err := s.Configure(ctx, Config{}); err != nil {
+		t.Fatal(err)
+	}
+	s.Delegate(Delegation{Zone: d.Zone, NS: d.NS, Private: "127.0.0.1:0"})
+	if !s.Enabled() || s.Zone() != d.Zone || s.PrivateAddr() == "" || s.Addr() != "" {
+		t.Fatalf("delegated alone: %v %q %q", s.Zones(), s.Addr(), s.PrivateAddr())
+	}
+}
+
+// A TXT stored under the delegated zone also answers under the sslip.io zone,
+// where a CNAME made earlier still points.
+func TestOldNamesAnswerWhatIsStoredUnderTheNewZone(t *testing.T) {
+	ctx := context.Background()
+	s, _ := newServer(t)
+	old := ForIP("192.0.2.1")
+	if err := s.Configure(ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	s.Delegate(Delegation{Zone: "acme.lb.example.com", NS: "lb-ns1.example.com", Private: "127.0.0.1:0"})
+	id, err := s.Put(ctx, "abc123.acme.lb.example.com", "token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := txts(ask(t, s.PrivateAddr(), "abc123."+old.Zone, mdns.TypeTXT, "udp")); !slices.Equal(got, []string{"token"}) {
+		t.Fatalf("old name: %v", got)
+	}
+	if err := s.Delete(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if got := txts(ask(t, s.PrivateAddr(), "abc123."+old.Zone, mdns.TypeTXT, "udp")); len(got) != 0 {
+		t.Fatalf("after delete: %v", got)
+	}
+}

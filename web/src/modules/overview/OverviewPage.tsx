@@ -185,7 +185,7 @@ export function OverviewPage() {
   const { data: certs } = useList<Certificate>("certs", "/certificates");
   const { data: incidents } = useList<{ id: string; service: string }>(
     "incidents",
-    "/health/incidents?open=true",
+    "/health/incidents?open=1",
     30_000,
   );
   const { data: builds } = useList<Build>("builds", "/builds", 30_000);

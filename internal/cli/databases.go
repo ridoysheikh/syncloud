@@ -68,6 +68,8 @@ type dbView struct {
 	Members []struct {
 		Name     string  `json:"name"`
 		Node     string  `json:"node"`
+		Region   string  `json:"region"`
+		MoveTo   string  `json:"moveTo"`
 		State    string  `json:"state"`
 		Role     string  `json:"role"`
 		LagBytes int64   `json:"lagBytes"`
@@ -108,7 +110,10 @@ type dbSpecFlags struct {
 	memory, maxMemory, replicas, maxReplicas int
 	cpu, cpuTarget                           float64
 	persistence, eviction, memoryMode        string
-	nodes                                    []string
+	nodes, regions                           []string
+	homeRegion                               string
+	acrossRegions                            bool
+	restoreAfter                             int
 }
 
 func (f *dbSpecFlags) add(cmd *cobra.Command) {
@@ -122,6 +127,10 @@ func (f *dbSpecFlags) add(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&f.persistence, "persistence", "", "aof (default), rdb or none")
 	cmd.Flags().StringVar(&f.eviction, "eviction", "", "maxmemory-policy, e.g. allkeys-lru (default noeviction)")
 	cmd.Flags().StringSliceVar(&f.nodes, "nodes", nil, "run only on these nodes")
+	cmd.Flags().StringVar(&f.homeRegion, "home-region", "", "region of the primary and a replica (default: the project's)")
+	cmd.Flags().StringSliceVar(&f.regions, "regions", nil, "further regions for further replicas")
+	cmd.Flags().BoolVar(&f.acrossRegions, "failover-across-regions", true, "let a copy in another region take over when the home region has none left")
+	cmd.Flags().IntVar(&f.restoreAfter, "restore-after", 0, "restore on another server when every copy's server has been gone this many minutes (0: wait; at least 10)")
 }
 
 // apply sets the changed flags on a spec (a JSON object).
@@ -165,6 +174,18 @@ func (f *dbSpecFlags) apply(cmd *cobra.Command, spec map[string]any) {
 	}
 	if ch("cpu-target") {
 		sub("autoscaling")["cpuTarget"] = f.cpuTarget
+	}
+	if ch("home-region") {
+		spec["homeRegion"] = f.homeRegion
+	}
+	if ch("regions") {
+		spec["regions"] = f.regions
+	}
+	if ch("restore-after") {
+		spec["restoreAfterMinutes"] = f.restoreAfter
+	}
+	if ch("failover-across-regions") {
+		spec["failoverAcrossRegions"] = f.acrossRegions
 	}
 	if ch("persistence") {
 		spec["persistence"] = f.persistence
@@ -437,9 +458,13 @@ func (a *app) databasesCmd() *cobra.Command {
 				if m.Role == "replica" {
 					lag = bytesIEC(uint64(m.LagBytes))
 				}
-				rows = append(rows, []string{m.Name, orDash(m.Role), m.Node, m.State, bytesIEC(uint64(m.Memory)), fmt.Sprintf("%.0f", m.Ops), lag})
+				region := orDash(m.Region)
+				if m.MoveTo != "" {
+					region += " (asked for " + m.MoveTo + ")"
+				}
+				rows = append(rows, []string{m.Name, orDash(m.Role), m.Node, region, m.State, bytesIEC(uint64(m.Memory)), fmt.Sprintf("%.0f", m.Ops), lag})
 			}
-			return a.printer().table(v.Members, []string{"MEMBER", "ROLE", "NODE", "STATE", "MEMORY", "OPS/S", "LAG"}, rows)
+			return a.printer().table(v.Members, []string{"MEMBER", "ROLE", "NODE", "REGION", "STATE", "MEMORY", "OPS/S", "LAG"}, rows)
 		},
 	}
 
@@ -609,7 +634,7 @@ func (a *app) databasesCmd() *cobra.Command {
 
 	var uf dbSpecFlags
 	update := &cobra.Command{
-		Use: "update NAME", Aliases: []string{"set"}, Short: "Change memory, replicas, persistence, eviction or nodes", Args: cobra.ExactArgs(1),
+		Use: "update NAME", Aliases: []string{"set"}, Short: "Change memory, replicas, persistence, eviction, nodes, regions or what a lost server does", Args: cobra.ExactArgs(1),
 		Example:     `  synctl db update cache --max-memory 4096 --max-replicas 2`,
 		Annotations: op("updateDatabase"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -901,6 +926,19 @@ func (a *app) databasesCmd() *cobra.Command {
 		},
 	}
 
+	replaceMember := &cobra.Command{
+		Use: "replace-member NAME MEMBER", Short: "Place a replica or sentinel afresh, where the settings say", Args: cobra.ExactArgs(2),
+		Annotations: op("replaceDatabaseMember"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := a.do(cmd, "POST", dbItem(args[0])+"/members/"+url.PathEscape(args[1])+"/replace", nil, nil); err != nil {
+				return err
+			}
+			fmt.Fprintf(a.out, "Placing %s of %s afresh\n", args[1], args[0])
+			return nil
+		},
+	}
+
+	db.AddCommand(replaceMember)
 	db.AddCommand(list, create, get, update, network, engines,
 		simple("delete", "Delete a database and its data", "DELETE", "", "deleteDatabase", "Deleting database %s"),
 		creds,

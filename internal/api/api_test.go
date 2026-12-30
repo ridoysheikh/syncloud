@@ -37,6 +37,7 @@ type testEnv struct {
 	dns         *dns.Mem
 	// dns2 is the provider whose token is "validation": the zone validate.net.
 	dns2 *dns.Mem
+	api  *Server
 }
 
 func newEnv(t *testing.T, with ...func(*Options)) *testEnv {
@@ -93,7 +94,7 @@ func newEnv(t *testing.T, with ...func(*Options)) *testEnv {
 	srv := httptest.NewServer(s.Handler())
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
-	return &testEnv{srv: srv, st: st, token: tok, c: &http.Client{Jar: jar}, recoveryKey: rk, dns: mem, dns2: mem2}
+	return &testEnv{srv: srv, st: st, token: tok, c: &http.Client{Jar: jar}, recoveryKey: rk, dns: mem, dns2: mem2, api: s}
 }
 
 func (e *testEnv) do(t *testing.T, method, path string, body any, hdr map[string]string) (*http.Response, map[string]any) {

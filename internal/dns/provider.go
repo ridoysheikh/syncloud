@@ -1,5 +1,5 @@
 // Package dns manages domains and their records (Phase 28). SynCloud manages
-// and instructs: with a provider connected (Cloudflare) it writes the
+// and instructs: with a provider connected it writes the
 // records itself, without one it shows which records to create and checks
 // them live. It is not a name server.
 package dns
@@ -30,8 +30,8 @@ type ZoneInfo struct {
 	NameServers []string `json:"nameServers,omitempty"`
 }
 
-// Provider is a DNS API. Cloudflare is the first; others (Route 53,
-// DigitalOcean, Hetzner) can follow without changing the rest.
+// Provider is a DNS API: Cloudflare, Route 53, DigitalOcean, Hetzner, or a
+// webhook for any other.
 type Provider interface {
 	// Verify checks that the credentials work.
 	Verify(ctx context.Context) error

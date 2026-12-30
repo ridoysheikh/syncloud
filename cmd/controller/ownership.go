@@ -32,6 +32,9 @@ func takeOwnership(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if err := refuseOnStandby(*dataDir); err != nil {
+		return err
+	}
 	if _, err := os.Stat(filepath.Join(*dataDir, "syncloud.db")); err != nil {
 		return fmt.Errorf("no controller in %s: %w", *dataDir, err)
 	}

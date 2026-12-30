@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"log/slog"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/ridoysheikh/syncloud/internal/dbs"
 	"github.com/ridoysheikh/syncloud/internal/dr"
 	"github.com/ridoysheikh/syncloud/internal/move"
 	"github.com/ridoysheikh/syncloud/internal/nodes"
@@ -96,5 +98,21 @@ func TestTakeOwnershipEndsTheMove(t *testing.T) {
 	defer st.Close()
 	if _, ok, _ := st.GetSetting(ctx, move.SettingState); ok {
 		t.Error("the controller stays retired")
+	}
+}
+
+// A controller whose own server has not joined has no database on it: the
+// move's checks, which the dashboard asks for, must still answer.
+func TestMoveListWithoutOwnNode(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "s.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	a := moveDatabases{st: st, m: dbs.New(st, nil, nil, nil, nil, nil, slog.New(slog.DiscardHandler))}
+	list, err := a.MoveList(ctx)
+	if err != nil || len(list) != 0 {
+		t.Fatalf("MoveList = %v, %v; want none and no error", list, err)
 	}
 }

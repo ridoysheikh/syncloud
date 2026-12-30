@@ -233,3 +233,45 @@ func TestBundleLeavesOutTheControllerIdentity(t *testing.T) {
 		}
 	}
 }
+
+// A controller elected to lead takes the storage over in the background: the
+// vote already proves it leads, so it doesn't wait for the storage.
+func TestTakeoverWithoutS3(t *testing.T) {
+	ctx := context.Background()
+	s := s3test.New(t, "backups")
+	old, _ := newTestManager(t)
+	if err := old.SetConfig(ctx, s3Config(s, "prod")); err != nil {
+		t.Fatal(err)
+	}
+	check(t, old, OwnerOwned)
+
+	next := restoredFrom(t, old, s) // a standby's copy: no identity of its own
+	if err := WriteElected(next.dataDir); err != nil {
+		t.Fatal(err)
+	}
+	if reason, held := next.Standby(); held {
+		t.Fatalf("an elected controller waits for the storage: %s", reason)
+	}
+	// With the storage away, it stays in charge.
+	cfg := s3Config(s, "prod")
+	away := cfg
+	away.Endpoint = "http://127.0.0.1:1"
+	next.mu.Lock()
+	next.cfg = &away
+	next.mu.Unlock()
+	if _, err := next.CheckOwner(ctx); err == nil {
+		t.Fatal("the check reached storage that is away")
+	}
+	if reason, held := next.Standby(); held {
+		t.Fatalf("on standby with the storage away: %s", reason)
+	}
+	// And takes the marker over once it is back.
+	next.mu.Lock()
+	next.cfg = &cfg
+	next.mu.Unlock()
+	check(t, next, OwnerClaimed)
+	if o := marker(t, next); o.Epoch != 2 {
+		t.Fatalf("marker: %+v", o)
+	}
+	check(t, old, OwnerReplaced)
+}

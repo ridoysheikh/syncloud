@@ -20,6 +20,10 @@ type Service struct {
 	Current   string
 	Settle    time.Duration
 	Snapshot  func(ctx context.Context, path string) error
+	// Standbys upgrades the standby controllers to version before this one
+	// changes (nil: there are none). handedOver: a standby now leads, and
+	// this server upgrades as one of them.
+	Standbys func(ctx context.Context, version string) (handedOver bool, err error)
 
 	mu       sync.Mutex
 	latest   string
@@ -59,6 +63,11 @@ func (s *Service) Begin(ctx context.Context, version string) (State, error) {
 	if !ValidVersion(version) {
 		return State{}, fmt.Errorf("invalid version %q", version)
 	}
+	if s.Standbys != nil {
+		if st, done, err := s.upgradeStandbys(ctx, version); done || err != nil {
+			return st, err
+		}
+	}
 	ri, err := ReadRunInfo(s.RunInfoPath())
 	if errors.Is(err, os.ErrNotExist) {
 		return State{}, errors.New("the controller did not record how it was started; restart it once and try again")
@@ -70,6 +79,33 @@ func (s *Service) Begin(ctx context.Context, version string) (State, error) {
 		DataDir: s.DataDir, DBPath: s.DBPath, Version: version, Current: s.Current, Source: s.Source,
 		HealthURL: ri.HealthURL, Downloads: s.Downloads, Snapshot: s.Snapshot, Run: ri, Settle: s.Settle,
 	})
+}
+
+// upgradeStandbys runs Standbys and records it as the upgrade. done: there is
+// nothing left to do on this server.
+func (s *Service) upgradeStandbys(ctx context.Context, version string) (State, bool, error) {
+	now := time.Now().UTC()
+	st := State{ID: now.Format("20060102-150405"), From: s.Current, To: version, StartedAt: now}
+	if err := os.MkdirAll(filepath.Join(s.DataDir, "upgrade"), 0o700); err != nil {
+		return State{}, true, err
+	}
+	st.step(s.DataDir, PhasePreparing, "upgrading the standby controllers to %s", version)
+	handedOver, err := s.Standbys(context.WithoutCancel(ctx), version)
+	finish := func(phase, message string) State {
+		at := time.Now().UTC()
+		st.FinishedAt, st.Message = &at, message
+		st.step(s.DataDir, phase, "%s", message)
+		return st
+	}
+	switch {
+	case err != nil:
+		return finish(PhaseFailed, "not started: "+err.Error()), true, err
+	case handedOver:
+		return finish(PhaseDone, "a standby on "+version+" leads now; this server upgrades as a standby"), true, nil
+	}
+	// This server goes on as usual; Begin records the rest.
+	_ = os.Remove(stateFile(s.DataDir))
+	return st, false, nil
 }
 
 // Start checks what can be checked at once and runs Begin in the background

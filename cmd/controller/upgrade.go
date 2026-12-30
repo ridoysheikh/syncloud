@@ -14,6 +14,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/ridoysheikh/syncloud/internal/ha"
 	"github.com/ridoysheikh/syncloud/internal/uninstall"
 	"github.com/ridoysheikh/syncloud/internal/upgrade"
 	"github.com/ridoysheikh/syncloud/internal/version"
@@ -46,6 +47,14 @@ func upgradeCmd(args []string) error {
 	wait := fs.Bool("wait", true, "wait for the upgrade to finish")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if err := refuseOnStandby(*dataDir); err != nil {
+		return err
+	}
+	if c, err := ha.ReadCluster(*dataDir); err != nil {
+		return err
+	} else if c != nil && len(c.Voters) >= 3 {
+		return errors.New("with standby controllers, upgrade from the running controller, which upgrades them first: Settings → Updates, or synctl system upgrade")
 	}
 	ri, err := upgrade.ReadRunInfo(filepath.Join(*dataDir, upgrade.RunInfoFile))
 	if err != nil {

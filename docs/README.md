@@ -27,6 +27,7 @@ Each page answers one question and stays short. Find what you want to do below, 
 | run a cron job or a one-off command | [Release commands and jobs](guides/release-commands.md#jobs) |
 | build and deploy from GitHub, GitLab or Gitea | [Git builds](guides/git-builds.md) |
 | put my app on my own domain | [Domains and ports](guides/domains-and-ports.md) |
+| send visitors to the nearest region, and away from a dead one | [Global DNS](guides/global-dns.md) |
 | serve `*.example.com` on a service | [Domains, DNS and certificates › Wildcards](guides/domains-dns-certificates.md#wildcards-on-services) |
 | manage DNS records, Cloudflare and wildcard certificates | [Domains, DNS and certificates](guides/domains-dns-certificates.md) |
 | import a certificate from my provider or use another authority | [Domains, DNS and certificates › Certificates](guides/domains-dns-certificates.md#certificates) |
@@ -61,6 +62,7 @@ Each page answers one question and stays short. Find what you want to do below, 
 | …do this | Read |
 | --- | --- |
 | upgrade SynCloud | [Upgrades](operations/upgrades.md) |
+| keep the cluster managed when the controller's server dies | [Controller failover](operations/controller-ha.md) |
 | back up the controller, or move it to a new server | [Backup and restore](operations/backup-restore.md) |
 | drain, remove or group nodes; autoscale servers | [Nodes and pools](operations/nodes-and-pools.md) |
 | tune Traefik (TLS, timeouts, proxies) | [Traefik settings](operations/traefik.md) |

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, LayoutGrid, Loader2, Plus, Rows3 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { api, ApiError } from "@/lib/api";
@@ -108,6 +108,7 @@ export function NodesPage() {
           hint="joined, never connected"
         />
       </div>
+      <PlaceSuggestions />
       <Panel
         title={`Nodes (${nodes.length})`}
         actions={
@@ -138,6 +139,51 @@ export function NodesPage() {
       </Panel>
       <AddNodeDialog open={adding} onClose={() => setAdding(false)} />
     </div>
+  );
+}
+
+interface PlaceSuggestion {
+  nodeId: string;
+  name: string;
+  region: string;
+  zone: string;
+}
+
+/** Regions and zones proposed from the round trips the nodes measure. */
+function PlaceSuggestions() {
+  const qc = useQueryClient();
+  const { data = [] } = useQuery({
+    queryKey: ["nodes", "place-suggestions"],
+    queryFn: async () =>
+      (await api<{ items: PlaceSuggestion[] }>("GET", "/nodes/place-suggestions")).items,
+    refetchInterval: 60_000,
+  });
+  const apply = useMutation({
+    mutationFn: async () => {
+      for (const s of data) {
+        await api("PUT", `/nodes/${s.nodeId}/labels`, { region: s.region, zone: s.zone });
+      }
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["nodes"] }),
+  });
+  if (data.length === 0) return null;
+  return (
+    <Alert tone="info">
+      <span className="flex flex-wrap items-center justify-between gap-2">
+        <span className="min-w-0">
+          Measured round trips suggest a place for{" "}
+          {data.map((s) => `${s.name} (${s.region} · ${s.zone})`).join(", ")}.
+        </span>
+        <Button onClick={() => apply.mutate()} disabled={apply.isPending}>
+          Apply suggestions
+        </Button>
+      </span>
+      {apply.error && (
+        <span className="block">
+          {apply.error instanceof ApiError ? apply.error.message : "Request failed."}
+        </span>
+      )}
+    </Alert>
   );
 }
 

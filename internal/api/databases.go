@@ -341,6 +341,21 @@ func (s *Server) handleFailoverDatabase(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusAccepted)
 }
 
+func (s *Server) handleReplaceDatabaseMember(w http.ResponseWriter, r *http.Request) {
+	d, ok := s.database(w, r)
+	if !ok {
+		return
+	}
+	u, _ := currentUser(r.Context())
+	member := r.PathValue("member")
+	if err := s.databases.ReplaceMember(r.Context(), d.ID, member, u.Email); err != nil {
+		s.databaseErr(w, "replace database member", err)
+		return
+	}
+	s.audit(r, u.ID, "database:ReplaceDatabaseMember", dbSRN(d), map[string]any{"member": member})
+	w.WriteHeader(http.StatusAccepted)
+}
+
 func (s *Server) handleDatabaseMetrics(w http.ResponseWriter, r *http.Request) {
 	d, ok := s.database(w, r)
 	if !ok {

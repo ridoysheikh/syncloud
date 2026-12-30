@@ -29,8 +29,10 @@
 
 ## Design choices
 
-- **SQLite, not etcd.** One controller with WAL-mode SQLite is simple to run, back up and restore. A cluster of 50 nodes and 2,000 tasks fits on a 4 vCPU / 8 GB controller.
+- **SQLite, not etcd.** One controller with WAL-mode SQLite is simple to run, back up and restore. [Standby controllers](../operations/controller-ha.md) follow the leader's copy and vote on who leads. A cluster of 50 nodes and 2,000 tasks fits on a 4 vCPU / 8 GB controller.
 - **Tasks keep running without the controller.** Agents keep their containers, and edge Traefik replicas keep routing. PostgreSQL fails over through its own etcd. A dead controller stops changes, not traffic.
+- **A node works from what it last knew.** Each agent saves its confirmed network configuration, the service directory and its containers' addresses, so a server that reboots while the controller is away comes back as it was. An edge's Traefik reads its routes through the agent, which keeps the last answer, and each node moves a database's address to the new primary by itself.
+- **Most servers falling silent together is not most servers dying.** When more than half of the nodes stop reporting at once, the controller keeps their tasks until it knows better.
 - **Agents dial out.** Nodes need no inbound port besides WireGuard, so nodes behind NAT work.
 - **No Kubernetes.** Docker on each node, and the scheduler, health checks, rolling deploys, service VIPs (nftables) and DNS are SynCloud's own.
 - **Encrypted at rest where it matters.** Secrets (Git tokens, S3 keys, database passwords, build variables) are sealed with a master key, which is wrapped by your recovery key in backups.

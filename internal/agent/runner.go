@@ -2,8 +2,6 @@ package agent
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -15,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/ridoysheikh/syncloud/internal/agent/docker"
+	"github.com/ridoysheikh/syncloud/internal/agent/spechash"
 	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
 )
 
@@ -98,21 +97,7 @@ func (r *Runner) event(taskID, kind, level, format string, args ...any) {
 }
 
 // SpecHash identifies a spec's content; a changed hash means "recreate".
-// Credentials rotate and resource weights are updated in place: neither
-// changes the container.
-func SpecHash(spec *agentv1.TaskSpec) string {
-	if spec.GetRegistryAuth() != "" || spec.GetRegistryCa() != "" || spec.GetCpuShares() != 0 || spec.GetMemoryReservationBytes() != 0 {
-		spec = proto.Clone(spec).(*agentv1.TaskSpec)
-		spec.RegistryAuth, spec.RegistryCa = "", ""
-		spec.CpuShares, spec.MemoryReservationBytes = 0, 0
-	}
-	b, err := proto.MarshalOptions{Deterministic: true}.Marshal(spec)
-	if err != nil {
-		panic(err)
-	}
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:8])
-}
+func SpecHash(spec *agentv1.TaskSpec) string { return spechash.Of(spec) }
 
 // Run makes the task's container match spec: unchanged and running → nothing;
 // unchanged and stopped → start; changed or missing → (re)create.

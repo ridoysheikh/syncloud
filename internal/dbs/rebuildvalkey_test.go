@@ -33,7 +33,7 @@ func TestRebuildValkey(t *testing.T) {
 	for _, name := range []string{"snap-20260101T000000Z.svk", "snap-20260301T000000Z.svk"} {
 		s.Put("pg-backups", st.Path(name), []byte("x"), now)
 	}
-	m.recordSnapshot(ctx, kv.ID, st, now.Add(-time.Hour), nil)
+	m.recordSnapshot(ctx, kv.ID, st, now.Add(-time.Hour), "", 0, nil)
 	if err := m.RebuildValkey(ctx, kv.ID, since); err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestRebuildValkey(t *testing.T) {
 	if s2, _ := m.secrets(mustDB(t, m, kv.ID)); s2.RestoreSnapshotKey != sec.SnapshotKey {
 		t.Error("the database's own key opens it")
 	}
-	if snapshotDue(Spec{Persistence: "aof"}, r, st, now.Add(24*time.Hour)) {
+	if snapshotDue(Spec{Persistence: "aof"}, r, st, now.Add(24*time.Hour), "") {
 		t.Error("a snapshot of the empty database is due before the load")
 	}
 	if healthy, backedUp, _, err := m.Rebuilt(ctx, kv.ID, since); healthy || backedUp || err != nil {
@@ -73,7 +73,7 @@ func TestRebuildValkey(t *testing.T) {
 	if r = parseSnapRecord(mustDB(t, m, kv.ID).Snapshots); !r.Restore.Done || r.Restore.Keys != 7 {
 		t.Errorf("loaded again: %+v", r.Restore)
 	}
-	m.recordSnapshot(ctx, kv.ID, st, since.Add(time.Minute), nil)
+	m.recordSnapshot(ctx, kv.ID, st, since.Add(time.Minute), "", 0, nil)
 	if _, backedUp, _, _ := m.Rebuilt(ctx, kv.ID, since); !backedUp {
 		t.Error("the new snapshot counts")
 	}

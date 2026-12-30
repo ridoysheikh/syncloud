@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Network, Server } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
-import { CONTROLLER_NODE } from "@/lib/nodes";
+import { useLeaderNode } from "@/lib/controllers";
+import { globalDNSQuery } from "@/modules/domains/globaldns";
+import { CopyBox } from "@/ui/CopyBox";
 import { NodePicker } from "@/entities/nodes";
 import { ChoiceCards } from "@/ui/choice";
 import { Panel } from "@/ui/Panel";
@@ -56,6 +58,9 @@ export function ProjectIngressPanel({ project }: { project: string }) {
   });
   const current = (q.data?.nodes ?? []).map((n) => n.name);
   const [value, setValue] = useState<string[] | null>(null);
+  const leader = useLeaderNode();
+  // Without the permission to see it, there is nothing to say about it.
+  const { data: global } = useQuery({ ...globalDNSQuery, retry: false });
   useEffect(
     () => setValue(current.length ? current : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -132,7 +137,7 @@ export function ProjectIngressPanel({ project }: { project: string }) {
             label="Load-balancer nodes"
             value={value}
             onChange={setValue}
-            exclude={[CONTROLLER_NODE]}
+            exclude={[leader]}
             ordered
             detail={(name) => {
               const n = d?.nodes.find((x) => x.name === name);
@@ -179,6 +184,21 @@ export function ProjectIngressPanel({ project }: { project: string }) {
                 {d.targets.join(", ") || "addresses not known yet"}
               </code>
               .
+            </p>
+          </div>
+        )}
+        {global?.zone && (
+          <div className="border-line flex flex-col gap-1.5 border-t pt-3">
+            <span className="text-muted font-semibold">Global DNS</span>
+            <p className="text-muted">
+              Point this project's domains here with a CNAME: visitors go to the
+              nearest region that is up.
+            </p>
+            <CopyBox value={`${project}.${global.zone}`} />
+            <p className="text-muted">
+              A bare domain cannot be a CNAME: use your DNS host's ALIAS or
+              flattening record with this target, or keep A records that follow
+              the load balancers, which do not pick the nearest region.
             </p>
           </div>
         )}

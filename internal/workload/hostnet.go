@@ -23,7 +23,7 @@ const MaxPublished = 500
 
 // hostReserved are ports every SynCloud node already uses.
 var hostReserved = map[string]map[int]string{
-	"tcp": {22: "SSH", 53: "DNS", 80: "the load balancer", 443: "the load balancer", 7443: "the agent gateway", 7444: "the agent gateway", 8082: "the load balancer"},
+	"tcp": {22: "SSH", 53: "DNS", 80: "the load balancer", 443: "the load balancer", 7443: "the agent gateway", 7444: "the agent gateway", 7445: "the controllers", 8082: "the load balancer"},
 	"udp": {53: "DNS", 443: "the load balancer", 51820: "WireGuard"},
 }
 

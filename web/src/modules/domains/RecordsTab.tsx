@@ -33,6 +33,7 @@ import {
   errText,
   type Domain,
   type DnsRecord,
+  type FollowedName,
   type PlanStep,
   type PointResult,
 } from "./lib";
@@ -60,10 +61,13 @@ function useDebounce<T>(v: T, ms = 350): T {
 
 function RecordDialog({
   zone,
+  proxy,
   record,
   onClose,
 }: {
   zone: string;
+  /** The provider has a proxy (Cloudflare). */
+  proxy: boolean;
   record: DnsRecord | null;
   onClose: () => void;
 }) {
@@ -182,7 +186,7 @@ function RecordDialog({
             </Field>
           )}
         </div>
-        {proxiable(type) && (
+        {proxy && proxiable(type) && (
           <Toggle
             checked={proxied}
             onChange={setProxied}
@@ -272,6 +276,7 @@ function PointDialog({
   const [name, setName] = useState("");
   const [replace, setReplace] = useState(false);
   const [proxied, setProxied] = useState(false);
+  const [follow, setFollow] = useState(true);
   const debounced = useDebounce(name);
   // The preview is for the name typed a moment ago: what is applied is
   // what was previewed, so Apply waits until they are the same.
@@ -279,9 +284,10 @@ function PointDialog({
   const body = {
     name: debounced.trim() || "@",
     proxied: proxied ? true : undefined,
+    follow,
   };
   const preview = useQuery({
-    queryKey: ["dm", "point", domain.name, debounced, proxied],
+    queryKey: ["dm", "point", domain.name, debounced, proxied, follow],
     queryFn: () =>
       api<PointResult>(
         "POST",
@@ -299,6 +305,7 @@ function PointDialog({
       ),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["dm", "records", domain.name] });
+      void qc.invalidateQueries({ queryKey: ["dm", "follows", domain.name] });
     },
   });
   const steps = preview.data?.plan.steps ?? [];
@@ -324,7 +331,7 @@ function PointDialog({
                 stale ||
                 preview.isPending ||
                 preview.isFetching ||
-                changes === 0 ||
+                (changes === 0 && !follow) ||
                 apply.isPending ||
                 (conflicts > 0 && !replace && changes === conflicts)
               }
@@ -332,7 +339,9 @@ function PointDialog({
             >
               {apply.isPending
                 ? "Applying…"
-                : `Apply ${changes} change${changes === 1 ? "" : "s"}`}
+                : changes === 0 && follow
+                  ? "Keep it following"
+                  : `Apply ${changes} change${changes === 1 ? "" : "s"}`}
             </Button>
           )}
         </>
@@ -357,7 +366,13 @@ function PointDialog({
             </span>
           </div>
         </Field>
-        {domain.mode === "managed" && (
+        <Toggle
+          checked={follow}
+          onChange={setFollow}
+          label="Keep it following the load balancers"
+          hint="A load balancer that stops answering is taken out of the name within about a minute, and put back when it answers again."
+        />
+        {domain.providerType === "cloudflare" && (
           <Toggle
             checked={proxied}
             onChange={setProxied}
@@ -523,6 +538,103 @@ function CleanupDialog({
   );
 }
 
+/** Names kept equal to the load balancers that answer. */
+function Following({ zone }: { zone: string }) {
+  const qc = useQueryClient();
+  const { data = [] } = useQuery({
+    queryKey: ["dm", "follows", zone],
+    queryFn: async () =>
+      (
+        await api<{ items: FollowedName[] }>("GET", `/domains/${zone}/follows`)
+      ).items,
+    refetchInterval: 15_000,
+  });
+  const stop = useMutation({
+    mutationFn: (name: string) =>
+      api(
+        "DELETE",
+        `/domains/${zone}/follows/${encodeURIComponent(name)}`,
+      ),
+    onSuccess: () =>
+      void qc.invalidateQueries({ queryKey: ["dm", "follows", zone] }),
+  });
+  if (data.length === 0) return null;
+  return (
+    <Panel title="Following the load balancers">
+      <DataTable
+        rows={data}
+        rowKey={(f) => f.name}
+        columns={[
+          {
+            header: "Name",
+            cell: (f) => (
+              <span className="font-mono">{shortName(f.name, zone)}</span>
+            ),
+          },
+          {
+            header: "Holds",
+            cell: (f) => (
+              <span className="font-mono break-all">
+                {f.addresses.join(", ") || "—"}
+              </span>
+            ),
+          },
+          {
+            header: "State",
+            cell: (f) => (
+              <div className="flex flex-col items-start gap-1">
+                {f.error ? (
+                  <>
+                    <StatusBadge tone="bad">not updated</StatusBadge>
+                    <span className="text-muted">{f.error}</span>
+                  </>
+                ) : !f.checkedAt ? (
+                  <StatusBadge tone="neutral">checking</StatusBadge>
+                ) : f.addresses.length === 0 ? (
+                  <>
+                    <StatusBadge tone="bad">none answers</StatusBadge>
+                    <span className="text-muted">
+                      The records are left as they were.
+                    </span>
+                  </>
+                ) : f.out.length > 0 ? (
+                  <>
+                    <StatusBadge tone="warn">
+                      {f.out.length} taken out
+                    </StatusBadge>
+                    <span className="text-muted font-mono">
+                      {f.out.join(", ")}
+                    </span>
+                  </>
+                ) : (
+                  <StatusBadge tone="ok">all answer</StatusBadge>
+                )}
+                {f.byHand.length > 0 && (
+                  <span className="text-warn">
+                    {f.byHand.join(", ")}: in a record made by hand, which
+                    SynCloud never removes. Delete it and SynCloud adds its own.
+                  </span>
+                )}
+              </div>
+            ),
+          },
+          {
+            header: "",
+            cell: (f) => (
+              <Button variant="ghost" onClick={() => stop.mutate(f.name)}>
+                Stop following
+              </Button>
+            ),
+          },
+        ]}
+      />
+      {stop.error && (
+        <Alert>{errText(stop.error, "Could not stop following")}</Alert>
+      )}
+    </Panel>
+  );
+}
+
 // ── the tab ─────────────────────────────────────────────────────────────────
 
 export function RecordsTab({ domain }: { domain: Domain }) {
@@ -566,6 +678,7 @@ export function RecordsTab({ domain }: { domain: Domain }) {
   if (!managed) return <ManualRecords domain={domain} />;
   return (
     <>
+      <Following zone={domain.name} />
       <Panel
         title="DNS records"
         actions={
@@ -714,6 +827,7 @@ export function RecordsTab({ domain }: { domain: Domain }) {
       {edit && (
         <RecordDialog
           zone={domain.name}
+          proxy={domain.providerType === "cloudflare"}
           record={edit === "new" ? null : edit}
           onClose={() => setEdit(null)}
         />

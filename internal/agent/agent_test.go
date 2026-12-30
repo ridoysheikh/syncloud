@@ -29,6 +29,7 @@ type cluster struct {
 	registry *nodes.Registry
 	apiURL   string
 	ca       *pki.CA
+	gateway  *agentgw.Gateway
 }
 
 // startCluster runs the API and the agent gateway on random local ports.
@@ -54,7 +55,8 @@ func startCluster(t *testing.T) *cluster {
 	if err != nil {
 		t.Fatal(err)
 	}
-	go agentgw.New(st, reg, log).ServeListener(ctx, ca, []string{"127.0.0.1"}, ln)
+	gw := agentgw.New(st, reg, log)
+	go gw.ServeListener(ctx, ca, []string{"127.0.0.1"}, ln)
 
 	box, _ := secrets.New(make([]byte, 32))
 	srv := httptest.NewServer(api.New(api.Options{
@@ -62,7 +64,7 @@ func startCluster(t *testing.T) *cluster {
 		Bus: bus, Log: log, Web: fstest.MapFS{},
 	}).Handler())
 	t.Cleanup(srv.Close)
-	return &cluster{st: st, registry: reg, apiURL: srv.URL, ca: ca}
+	return &cluster{st: st, registry: reg, apiURL: srv.URL, ca: ca, gateway: gw}
 }
 
 func (c *cluster) joinToken(t *testing.T, single bool) string {

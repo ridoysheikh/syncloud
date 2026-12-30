@@ -10,3 +10,7 @@ pg_duckdb (MIT), Patroni (MIT), PgBouncer (ISC), WAL-G (Apache-2.0),
 etcd (Apache-2.0), pgvector (PostgreSQL License), TimescaleDB Apache-2.0
 edition, PostGIS (GPL-2.0), pg_partman (PostgreSQL License), pg_cron
 (PostgreSQL License) and hypopg (PostgreSQL License).
+
+The controller's election uses hashicorp/raft, and with it
+hashicorp/golang-lru and hashicorp/go-immutable-radix, all under the Mozilla
+Public License 2.0. Their source is at https://github.com/hashicorp.

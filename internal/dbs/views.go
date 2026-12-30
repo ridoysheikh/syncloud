@@ -40,9 +40,11 @@ type View struct {
 	FailoverReady bool `json:"failoverReady"`
 	// SameNode: the primary and its replicas run on one node (a one-server
 	// cluster), so they don't survive losing that node.
-	SameNode  bool      `json:"sameNode"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	SameNode bool `json:"sameNode"`
+	// RegionNote says why a copy in another region could not take over.
+	RegionNote string    `json:"regionNote,omitempty"`
+	CreatedAt  time.Time `json:"createdAt"`
+	UpdatedAt  time.Time `json:"updatedAt"`
 }
 
 // PublicEndpoint is the database as reached from outside the cluster.
@@ -68,11 +70,16 @@ type PublicEndpoint struct {
 
 // Member is one container of a database.
 type Member struct {
-	ID       string    `json:"id"`
-	Name     string    `json:"name"` // m0, s1…
-	Kind     string    `json:"kind"`
-	Node     string    `json:"node"`
-	NodeID   string    `json:"nodeId"`
+	ID     string `json:"id"`
+	Name   string `json:"name"` // m0, s1…
+	Kind   string `json:"kind"`
+	Node   string `json:"node"`
+	NodeID string `json:"nodeId"`
+	Region string `json:"region,omitempty"`
+	Zone   string `json:"zone,omitempty"`
+	// MoveTo is the region the settings put this copy in, when it is
+	// elsewhere and a server there is free.
+	MoveTo   string    `json:"moveTo,omitempty"`
 	State    string    `json:"state"`
 	IP       string    `json:"ip"`
 	Role     string    `json:"role"` // primary | replica | sentinel | ""
@@ -138,6 +145,8 @@ func (m *Manager) View(ctx context.Context, d store.Database) View {
 		Standalone: d.Standalone(), Network: d.ParseNetwork(), Public: m.public(d),
 		Members: []Member{}, Autoscale: m.Autoscale(d.ID), CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}
 	members, _ := m.st.DatabaseMembers(ctx, d.ID)
+	home := m.homeRegion(ctx, d, spec, st, dataMembers(members))
+	v.RegionNote = m.regionNote(ctx, d, spec, st, members)
 	dataRunning, data, sentRunning, sents := 0, 0, 0, 0
 	primaryUp, primaryProbed := false, false
 	sentinelsReady := 0
@@ -147,8 +156,9 @@ func (m *Manager) View(ctx context.Context, d store.Database) View {
 	for _, mb := range members {
 		x := Member{ID: mb.ID, Name: memberName(mb), Kind: mb.Kind, NodeID: mb.NodeID, State: mb.State, IP: mb.IP, Error: mb.Error, Since: mb.CreatedAt}
 		if n, ok := m.nodes.Get(mb.NodeID); ok {
-			x.Node = n.Name
+			x.Node, x.Region, x.Zone = n.Name, n.Region, n.Zone
 		}
+		x.MoveTo = m.moveTo(spec, st, home, members, mb)
 		l := m.liveOf(mb.ID)
 		if mb.Kind == KindSentinel {
 			sents++

@@ -3,10 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { TerminalSquare, TriangleAlert } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { useLeaderNode } from "@/lib/controllers";
 import {
   bytes,
-  CONTROLLER_NODE,
   pct,
+  placeLabel,
   since,
   useNodes,
   type Node,
@@ -24,7 +25,8 @@ import { Tabs } from "@/ui/Tabs";
 import { NodeFirewallTab } from "@/modules/network/HostFirewall";
 import { NodeDockerTab } from "./NodeDocker";
 import { Terminal } from "@/ui/Terminal";
-import { Alert, Button } from "@/ui/controls";
+import { Alert, Button, Field, Input } from "@/ui/controls";
+import { Dialog } from "@/ui/Dialog";
 import { cn, gap, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
@@ -260,8 +262,27 @@ function Overview({ node, tasks }: { node: Node; tasks: Task[] }) {
 }
 
 function Details({ node }: { node: Node }) {
+  const leader = useLeaderNode();
+  const [editing, setEditing] = useState(false);
   const rows: [string, ReactNode][] = [
+    [
+      "Region · zone",
+      <span className="flex items-center justify-between gap-2">
+        <span>{placeLabel(node) || "not set"}</span>
+        <Button type="button" variant="ghost" onClick={() => setEditing(true)}>
+          Edit
+        </Button>
+      </span>,
+    ],
     ["Hostname", node.info.hostname || "—"],
+    [
+      "Public addresses",
+      node.info.addresses?.length ? (
+        <span className="font-mono">{node.info.addresses.join(", ")}</span>
+      ) : (
+        "none on its interfaces"
+      ),
+    ],
     ["OS", node.info.os || "—"],
     ["Kernel", node.info.kernel || "—"],
     ["Architecture", node.info.arch || "—"],
@@ -276,7 +297,7 @@ function Details({ node }: { node: Node }) {
         ? "no (draining)"
         : node.schedulable
           ? "yes"
-          : node.name === CONTROLLER_NODE
+          : node.name === leader
             ? "only projects or services that name it"
             : "no (cordoned)",
     ],
@@ -293,7 +314,57 @@ function Details({ node }: { node: Node }) {
           </div>
         ))}
       </dl>
+      {editing && <PlaceDialog node={node} onClose={() => setEditing(false)} />}
     </Panel>
+  );
+}
+
+function PlaceDialog({ node, onClose }: { node: Node; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [region, setRegion] = useState(node.placeByHand.region);
+  const [zone, setZone] = useState(node.placeByHand.zone);
+  const save = useMutation({
+    mutationFn: () =>
+      api("PUT", `/nodes/${node.id}/labels`, { region: region.trim(), zone: zone.trim() }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["nodes"] });
+      onClose();
+    },
+  });
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`Where ${node.name} is`}
+      description="Services spread across regions and zones, and use the nearest copy first."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" type="submit" form="node-place" disabled={save.isPending}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="node-place"
+        className="flex flex-col gap-2.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <Field label="Region" hint="Servers that can reach each other quickly, such as eu-central. Empty uses the pool's or the detected one.">
+          <Input value={region} onChange={(e) => setRegion(e.target.value)} placeholder={node.region} />
+        </Field>
+        <Field label="Zone" hint="One datacentre inside the region.">
+          <Input value={zone} onChange={(e) => setZone(e.target.value)} placeholder={node.zone} />
+        </Field>
+        {save.error && <Alert>{save.error instanceof ApiError ? save.error.message : "Request failed."}</Alert>}
+      </form>
+    </Dialog>
   );
 }
 

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { ApiError } from "@/lib/api";
 import type { Spec } from "@/lib/workloads";
 import { Alert, Button, Toggle, Field, Input } from "@/ui/controls";
-import { ChoiceField, Segmented } from "@/ui/choice";
+import { ChipSelect, ChoiceField, Segmented } from "@/ui/choice";
+import { useRegions } from "@/lib/nodes";
 import { FormSection, FormSections, Panel } from "@/ui/Panel";
 import { ImagePicker } from "@/modules/registry/ImagePicker";
 import {
@@ -59,6 +60,8 @@ export function SpecForm({
   const [strategy, setStrategy] = useState(
     spec.placement.strategy ?? "spread",
   );
+  const [inRegions, setInRegions] = useState(spec.placement.regions ?? []);
+  const regions = useRegions(inRegions);
   const [rollout, setRollout] = useState({
     circuitBreaker: spec.deployment?.circuitBreaker ?? true,
     rollback: spec.deployment?.rollback ?? true,
@@ -100,7 +103,7 @@ export function SpecForm({
       ...commandSpec(command),
       resources: { ...resources, ...resourceSpec(res) },
       env: toVars(vars),
-      placement: { ...spec.placement, strategy },
+      placement: { ...spec.placement, strategy, regions: inRegions },
       deployment: {
         circuitBreaker: rollout.circuitBreaker,
         rollback: rollout.rollback,
@@ -177,6 +180,23 @@ export function SpecForm({
               />
             </div>
           </ChoiceField>
+          {regions.length > 1 && (
+            <ChoiceField
+              label="Regions"
+              hint={
+                inRegions.length
+                  ? "Each chosen region gets at least one task."
+                  : "None chosen: the project's home region."
+              }
+            >
+              <ChipSelect
+                label="Regions"
+                value={inRegions}
+                onChange={setInRegions}
+                options={regions.map((r) => ({ value: r, label: r }))}
+              />
+            </ChoiceField>
+          )}
           <Toggle
             checked={rollout.circuitBreaker}
             onChange={(v) => setRollout({ ...rollout, circuitBreaker: v })}

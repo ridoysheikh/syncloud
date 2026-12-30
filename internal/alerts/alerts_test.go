@@ -15,6 +15,7 @@ import (
 
 	"github.com/ridoysheikh/syncloud/internal/events"
 	"github.com/ridoysheikh/syncloud/internal/metrics"
+	"github.com/ridoysheikh/syncloud/internal/notify"
 	"github.com/ridoysheikh/syncloud/internal/secrets"
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
@@ -125,7 +126,7 @@ func TestSendFormats(t *testing.T) {
 	var s sink
 	srv := httptest.NewServer(s.handler())
 	defer srv.Close()
-	TelegramAPI = srv.URL
+	notify.TelegramAPI = srv.URL
 	n := Notification{Kind: "firing", Rule: "5xx", Severity: "critical", Instance: "shop/production/web", Message: "error_rate 12% > 5%", At: time.Now()}
 	ctx := context.Background()
 	for typ, cfg := range map[string]ChannelConfig{
@@ -181,7 +182,7 @@ func TestErrorsHideSecrets(t *testing.T) {
 	if err == nil || strings.Contains(err.Error(), "topsecret") {
 		t.Fatalf("error %v", err)
 	}
-	TelegramAPI = "http://127.0.0.1:1"
+	notify.TelegramAPI = "http://127.0.0.1:1"
 	err = Send(context.Background(), "telegram", ChannelConfig{BotToken: "123:SECRET", ChatID: "1"}, Notification{Kind: "test"})
 	if err == nil || strings.Contains(err.Error(), "SECRET") {
 		t.Fatalf("error %v", err)

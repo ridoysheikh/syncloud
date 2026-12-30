@@ -31,13 +31,7 @@ type domainCheck struct {
 // checkDomain checks a custom domain of project ("" = the controller's).
 func (s *Server) checkDomain(ctx context.Context, project, host string) domainCheck {
 	c := domainCheck{Host: host, Targets: []string{}, Missing: []string{}, Addresses: []string{}}
-	if s.ingress != nil && project != "" && len(s.ingress.Nodes(project)) > 0 {
-		c.Targets = append(c.Targets, s.ingress.Expected(ctx, project)...)
-	} else if s.detector != nil {
-		if ip, err := s.detector.PublicIP(ctx); err == nil {
-			c.Targets = append(c.Targets, ip)
-		}
-	}
+	c.Targets = append(c.Targets, s.ingressAddresses(ctx, project)...)
 	var records []string
 	for _, ip := range c.Targets {
 		records = append(records, host+". A "+ip)
@@ -57,14 +51,43 @@ func (s *Server) checkDomain(ctx context.Context, project, host string) domainCh
 	if addrs != nil {
 		c.Addresses = addrs
 	}
+	// A project's own load balancers must all be listed; the default one is
+	// reached through any of its addresses. With a floating IP or a provider
+	// load balancer, a name may well point at that alone.
+	c.judge(s.ingress != nil && project != "" && len(s.ingress.Nodes(project)) > 0 && len(s.ingress.Extra(ctx, project)) == 0)
+	return c
+}
+
+// ingressAddresses are where a project's traffic enters ("" = the default
+// ingress): its load balancers', or the controller's and the edge pool's.
+func (s *Server) ingressAddresses(ctx context.Context, project string) []string {
+	if s.ingress != nil {
+		if out := s.ingress.Expected(ctx, project); len(out) > 0 || project != "" && len(s.ingress.Nodes(project)) > 0 {
+			return out
+		}
+	}
+	if s.detector != nil {
+		if ip, err := s.detector.PublicIP(ctx); err == nil {
+			return []string{ip}
+		}
+	}
+	return nil
+}
+
+// judge says whether the host's addresses lead to its targets: to every one
+// (every), or only to targets, however many of them.
+func (c *domainCheck) judge(every bool) {
 	for _, ip := range c.Targets {
 		if !slices.Contains(c.Addresses, ip) {
 			c.Missing = append(c.Missing, ip)
 		}
 	}
+	found := len(c.Targets) - len(c.Missing)
 	c.Ready = len(c.Targets) > 0 && len(c.Missing) == 0
-	c.Partial = !c.Ready && len(c.Missing) < len(c.Targets)
-	return c
+	if !every {
+		c.Ready = found > 0 && !slices.ContainsFunc(c.Addresses, func(a string) bool { return !slices.Contains(c.Targets, a) })
+	}
+	c.Partial = !c.Ready && found > 0
 }
 
 func (s *Server) handleListServiceDomains(w http.ResponseWriter, r *http.Request) {

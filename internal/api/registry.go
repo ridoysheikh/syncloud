@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -71,6 +72,13 @@ func (s *Server) handleRegistryToken(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				writeError(w, http.StatusBadRequest, CodeBadRequest, err.Error())
 				return
+			}
+			if s.pullOnly {
+				// Repositories only: the catalog and "*" stay with the leader.
+				if a.Type != "repository" || !slices.Contains(a.Actions, "pull") {
+					continue
+				}
+				a.Actions = []string{"pull"}
 			}
 			if granted := s.grantRegistry(r, a); len(granted.Actions) > 0 {
 				access = append(access, granted)

@@ -223,8 +223,9 @@ type patroniStatus struct {
 		State string `json:"state"`
 		Sync  string `json:"sync_state"`
 	} `json:"replication"`
-	Pending  bool   `json:"pending_restart"`
-	SystemID string `json:"database_system_identifier"`
+	Pending  bool           `json:"pending_restart"`
+	SystemID string         `json:"database_system_identifier"`
+	Tags     map[string]any `json:"tags"`
 }
 
 var patroniHTTP = &http.Client{Timeout: 3 * time.Second}
@@ -263,19 +264,29 @@ func replicaStreaming(primary *patroniStatus, s patroniStatus, name string) bool
 // probePostgres asks every member's Patroni for its role and position,
 // follows the leader, and creates the app user and database once.
 func (m *Manager) probePostgres(ctx context.Context, d store.Database, st State, sec Secrets, members []store.DatabaseMember) {
+	m.readPostgres(ctx, d, st, sec, members, askPatroni(ctx, members))
+}
+
+func (m *Manager) readPostgres(ctx context.Context, d store.Database, st State, sec Secrets, members []store.DatabaseMember, h heard) {
+	// The time for what follows starts after the answers.
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	now := m.now()
 	leader, leaderIP := -1, ""
 	var leaderLoc int64
+	leaderTimeline := 0
 	leaderSystem := ""
 	var foreign *store.DatabaseMember // a primary of another database system
 	status := map[string]patroniStatus{}
 	// The last statistics, which the new probe's rates start from.
 	previous := map[string]*PGStats{}
+	behind := map[string]int64{} // each replica's lag when last seen
 	for _, mb := range members {
 		if l := m.liveOf(mb.ID); l != nil {
 			previous[mb.ID] = l.PG
+			if l.Role == "slave" {
+				behind[mb.ID] = l.LagBytes
+			}
 		}
 	}
 	for _, mb := range members {
@@ -283,8 +294,11 @@ func (m *Manager) probePostgres(ctx context.Context, d store.Database, st State,
 			continue
 		}
 		l := &Live{At: now}
-		s, err := patroniGet(ctx, mb.IP)
-		if err != nil {
+		s, ok := h.patroni[mb.ID]
+		if !ok && h.silent[mb.ID] == nil {
+			continue // started since the questions went out
+		}
+		if err := h.silent[mb.ID]; err != nil {
 			l.Error = err.Error()
 			m.setLive(mb.ID, l)
 			continue
@@ -292,8 +306,13 @@ func (m *Manager) probePostgres(ctx context.Context, d store.Database, st State,
 		status[mb.ID] = s
 		switch s.Role {
 		case "primary", "master":
-			if s.State == "running" && !foreignCluster(st, s.SystemID) {
+			// Two may claim it for a moment: the old primary, back and not
+			// yet demoted. A promotion starts a newer timeline; on the same
+			// one there is nothing to choose by, and the known one stays.
+			if s.State == "running" && !foreignCluster(st, s.SystemID) && (leader < 0 || s.Timeline > leaderTimeline ||
+				s.Timeline == leaderTimeline && (mb.Ordinal == st.Primary || leader != st.Primary && s.Xlog.Location > leaderLoc)) {
 				leader, leaderIP, leaderLoc, leaderSystem = mb.Ordinal, mb.IP, s.Xlog.Location, s.SystemID
+				leaderTimeline = s.Timeline
 			}
 			l.Role = "master"
 		default:
@@ -332,8 +351,22 @@ func (m *Manager) probePostgres(ctx context.Context, d store.Database, st State,
 		}
 		m.setLive(mb.ID, &cp)
 	}
+	// The first leader of a new database takes over from nobody.
+	if leader >= 0 && leader != st.Primary && !st.Initialized && !st.Bootstrapped {
+		st.Primary = leader
+		_ = m.st.SetDatabaseState(ctx, d.ID, encode(st))
+		m.publish(ctx, d.ID)
+		m.changed()
+	}
 	if leader >= 0 && leader != st.Primary {
-		m.event(ctx, d.ID, "failover", fmt.Sprintf("m%d", st.Primary), fmt.Sprintf("m%d", leader), "Patroni elected a new leader", "patroni")
+		reason := "Patroni elected a new leader"
+		for _, mb := range members {
+			// Named by the members' numbers, as the event's values are.
+			if n := behind[mb.ID]; mb.Ordinal == leader && n > 0 {
+				reason += fmt.Sprintf("; when last seen it was %d bytes behind m%d, and writes it never received are discarded when m%d returns", n, st.Primary, st.Primary)
+			}
+		}
+		m.event(ctx, d.ID, "failover", fmt.Sprintf("m%d", st.Primary), fmt.Sprintf("m%d", leader), reason, "patroni")
 		st.Primary = leader
 		_ = m.st.SetDatabaseState(ctx, d.ID, encode(st))
 		m.publish(ctx, d.ID)
@@ -352,6 +385,9 @@ func (m *Manager) probePostgres(ctx context.Context, d store.Database, st State,
 	if observeLeader(&st, leader, leaderSystem) {
 		_ = m.st.SetDatabaseState(ctx, d.ID, encode(st))
 	}
+	// Also without a leader: turning failover across regions on during an
+	// outage must reach the members left (place.go).
+	m.retagMembers(ctx, d, st, sec, members, status)
 	if leader >= 0 && !st.Bootstrapped {
 		if err := pgBootstrap(ctx, d, sec, leaderIP); err != nil {
 			m.log.Warn("create the app user and database", "database", d.Name, "err", err)

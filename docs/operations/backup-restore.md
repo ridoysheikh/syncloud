@@ -10,10 +10,10 @@ The controller's backup destination is also the **recovery storage**: once it is
 
 | Data | Where, under your folder | When |
 | --- | --- | --- |
-| Controller | `syncloud-<time>.synbak` | hourly, and soon after a database is created or deleted or an S3 connection changes |
+| Controller | `syncloud-<time>.synbak` | hourly, and soon after a database is created or deleted or an S3 connection changes. Without a standby, also within 5 minutes of any change in the audit log (`…-change.synbak`, the newest 12 kept) |
 | PostgreSQL | `syncloud-pg/<database id>/` | continuously ([PostgreSQL backups](../guides/postgres-backups.md)) |
-| Valkey with persistence | `syncloud-valkey/<database id>/` | every 6 hours, the newest 28 kept; each database can change this, use a bucket of its own or turn it off ([Valkey](../guides/valkey.md#snapshots)) |
-| Built-in Git server | `syncloud-git/` | daily, the newest 7 kept |
+| Valkey with persistence | `syncloud-valkey/<database id>/` | within 5 minutes of a write; the newest 12 kept, and 28 older ones, one per 6 hours; each database can change this, use a bucket of its own or turn it off ([Valkey](../guides/valkey.md#snapshots)) |
+| Built-in Git server | `syncloud-git/` | daily, the newest 7 kept; and within 5 minutes of a push, the newest 6 of these kept |
 | Registry images | `syncloud-registry/` | moved there once ([S3 storage](../guides/storage.md#registry-images-in-s3)) |
 
 Metrics and log history are not backed up.
@@ -58,6 +58,7 @@ synctl backups config set --endpoint https://s3.example.com --region eu-central-
   --bucket backups --prefix syncloud/prod --access-key-id AK… --secret-access-key …
 ```
 
+- **Requests:** a cluster where nothing changes sends no more than before: copies are made only when something was written.
 - **Schedule:** hourly by default (`--interval`). The newest 48 are kept (`--retain`), and also the newest backup of each of the last 30 days (`--retain-days`, `-1` for none).
 - **Contents:** one encrypted bundle holding a consistent database snapshot, the cluster CA, the registry and Traefik keys, the controller's settings (`/etc/syncloud/controller.env`), the release that made it, and the master key wrapped by your **recovery key**.
 - **Registry images are not in the bundle.** On the controller's disk, they are lost with the server. Rebuild or re-push them after a restore. [Keep them in S3](../guides/storage.md#registry-images-in-s3) and the restored registry has them all.
@@ -127,8 +128,8 @@ The controller first takes over the storage, so the old one can no longer write 
 | Data | Back to |
 | --- | --- |
 | PostgreSQL | the last archived WAL, about a minute before the loss |
-| Platform settings, projects, users | the last controller backup (at most an hour) |
-| Valkey, Git server | their last snapshot or dump |
+| Platform settings, projects, users | with a [standby](controller-ha.md), nothing it had copied; else about 5 minutes |
+| Valkey with persistence, Git server | their last snapshot or dump, about 5 minutes. A Valkey copy or Git dump that takes over a minute is followed by a pause ten times as long; for Valkey the database's Backups tab shows it |
 | Metrics and log history | nothing: they start empty |
 
 Workers that joined, or renewed their certificate, after the restored backup have to join again. A worker that was offline when it should have received the link to the address file needs [`set-controller`](#move-a-controller-by-hand) once.

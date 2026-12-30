@@ -9,6 +9,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/upgrade"
 	"github.com/ridoysheikh/syncloud/internal/upgrade/rollout"
 	"github.com/ridoysheikh/syncloud/internal/version"
+	"github.com/ridoysheikh/syncloud/internal/watchdog"
 )
 
 // systemTaskGrace is how long system tasks may take to start before the
@@ -18,6 +19,9 @@ const systemTaskGrace = 90 * time.Second
 // handleHealth is the readiness check upgrades (and load balancers) use:
 // 200 when the database answers and every system task runs, else 503.
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	if r.UserAgent() == watchdog.UserAgent {
+		s.watchdogSeen.Store(s.now().Unix())
+	}
 	h := upgrade.Health{Version: version.Version, Problems: []string{}}
 	if err := s.store.W.PingContext(r.Context()); err != nil {
 		h.Problems = append(h.Problems, "database: "+err.Error())
@@ -35,6 +39,14 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusServiceUnavailable
 	}
 	writeJSON(w, status, h)
+}
+
+// WatchdogSeen is when a watchdog last asked (zero: never since the start).
+func (s *Server) WatchdogSeen() time.Time {
+	if at := s.watchdogSeen.Load(); at != 0 {
+		return time.Unix(at, 0)
+	}
+	return time.Time{}
 }
 
 type upgradeResponse struct {

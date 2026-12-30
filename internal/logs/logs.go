@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/ridoysheikh/syncloud/internal/fanout"
 	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
@@ -116,6 +117,7 @@ type labels struct{ project, environment, service, revision string }
 type Store struct {
 	st     *store.Store
 	vlURL  string // VictoriaLogs base URL, e.g. http://127.0.0.1:9428
+	copy   *fanout.Writer
 	http   *http.Client
 	log    *slog.Logger
 	queue  chan Line
@@ -135,9 +137,14 @@ type sub struct {
 }
 
 func New(st *store.Store, vlURL string, log *slog.Logger) *Store {
-	return &Store{st: st, vlURL: strings.TrimRight(vlURL, "/"), http: &http.Client{Timeout: 30 * time.Second}, log: log,
+	url, client := strings.TrimRight(vlURL, "/"), &http.Client{Timeout: 30 * time.Second}
+	return &Store{st: st, vlURL: url, http: client, log: log, copy: &fanout.Writer{Local: url, Client: client},
 		queue: make(chan Line, 50000), cache: map[string]labels{}, subs: map[*sub]struct{}{}}
 }
+
+// Copy is how lines reach the store; give it a second one to keep a copy
+// there (Phase 30g).
+func (s *Store) Copy() *fanout.Writer { return s.copy }
 
 // OnLogs handles a batch from an agent: label, fan out to tails, queue for storage.
 func (s *Store) OnLogs(node store.Node, b *agentv1.LogBatch) {
@@ -393,19 +400,8 @@ func (s *Store) write(ctx context.Context, lines []Line) error {
 		_ = enc.Encode(r)
 	}
 	q := url.Values{"_stream_fields": {"project,environment,service,task_id,node,stream"}, "_time_field": {"_time"}, "_msg_field": {"_msg"}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.vlURL+"/insert/jsonline?"+q.Encode(), &buf)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/stream+json")
-	resp, err := s.http.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode >= 300 {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-		return fmt.Errorf("VictoriaLogs: HTTP %d: %s", resp.StatusCode, bytes.TrimSpace(b))
+	if err := s.copy.Post(ctx, "/insert/jsonline?"+q.Encode(), buf.Bytes()); err != nil {
+		return fmt.Errorf("VictoriaLogs: %w", err)
 	}
 	return nil
 }

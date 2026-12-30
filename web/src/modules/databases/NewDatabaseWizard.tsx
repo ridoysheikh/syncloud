@@ -15,6 +15,8 @@ import {
 import { api, ApiError } from "@/lib/api";
 import { useProjects } from "@/lib/workloads";
 import { NodePicker } from "@/entities/nodes";
+import { RegionSection, type RegionForm } from "./RegionFields";
+import { LostServerSection } from "./LostServer";
 import { useNodes } from "@/lib/nodes";
 import {
   dbUrl,
@@ -163,6 +165,10 @@ export interface Form {
   persistence: DatabaseSpec["persistence"];
   eviction: string;
   nodes: string[];
+  homeRegion: string;
+  regions: string[];
+  failoverAcrossRegions: boolean;
+  restoreAfterMinutes: number;
   /** null: the default for the owner (its own environment, or nobody). */
   access: string[] | null;
   public: boolean;
@@ -199,7 +205,17 @@ export function specOf(f: {
   postgres?: DatabaseSpec["postgres"];
   backupEndpoint?: string;
   backupBucket?: string;
+  homeRegion?: string;
+  regions?: string[];
+  failoverAcrossRegions?: boolean;
+  restoreAfterMinutes?: number;
 }): Partial<DatabaseSpec> {
+  const places = {
+    homeRegion: f.homeRegion,
+    regions: f.regions,
+    failoverAcrossRegions: f.failoverAcrossRegions,
+    restoreAfterMinutes: f.restoreAfterMinutes,
+  };
   if (f.engine === "postgres") {
     // Fixed size and replica count for now (autoscaling comes with 13d).
     return {
@@ -208,6 +224,7 @@ export function specOf(f: {
       cpu: Number(f.cpu) || 0.5,
       memoryMode: f.memoryMode,
       nodes: f.nodes,
+      ...places,
       autoscaling: { cpuTarget: Number(f.cpuTarget) || 60, memoryHigh: 85 },
       postgres: {
         maxConnections: 0,
@@ -238,6 +255,7 @@ export function specOf(f: {
     persistence: f.persistence,
     evictionPolicy: f.eviction,
     nodes: f.nodes,
+    ...places,
     autoscaling: { cpuTarget: Number(f.cpuTarget) || 60, memoryHigh: 85 },
   };
 }
@@ -273,6 +291,10 @@ export function NewDatabaseWizard() {
     persistence: "aof",
     eviction: "noeviction",
     nodes: [],
+    homeRegion: "",
+    regions: [],
+    failoverAcrossRegions: true,
+    restoreAfterMinutes: 0,
     access: null,
     public: false,
     allow: "",
@@ -758,7 +780,10 @@ export function DataStep({
   f,
   set,
 }: {
-  f: Pick<Form, "persistence" | "eviction" | "nodes">;
+  f: Pick<
+    Form,
+    "persistence" | "eviction" | "nodes" | "restoreAfterMinutes" | keyof RegionForm
+  >;
   set: SetFn;
 }) {
   return (
@@ -816,6 +841,19 @@ export function DataStep({
       >
         <NodePicker value={f.nodes} onChange={(v) => set("nodes", v)} />
       </FormSection>
+      <RegionSection
+        value={f}
+        onChange={(patch) =>
+          (Object.keys(patch) as (keyof RegionForm)[]).forEach((k) =>
+            set(k, patch[k] as never),
+          )
+        }
+      />
+      <LostServerSection
+        engine="valkey"
+        value={f.restoreAfterMinutes}
+        onChange={(v) => set("restoreAfterMinutes", v)}
+      />
     </>
   );
 }

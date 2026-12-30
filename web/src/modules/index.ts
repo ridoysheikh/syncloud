@@ -60,12 +60,14 @@ import { RegistryDashboard, RepositoriesPage } from "./registry/RegistryPages";
 import { UpstreamsPage } from "./registry/UpstreamsPage";
 import { GeneralPage } from "./settings/GeneralPage";
 import { EmailPage } from "./settings/EmailPage";
+import { WatchdogPage } from "./settings/WatchdogPage";
 import { PlatformPage } from "./settings/PlatformPage";
 import { DomainsPage } from "./settings/DomainsPage";
 import { BackupsPage } from "./settings/BackupsPage";
 import { ProtectionPage } from "./settings/ProtectionPage";
 import { RecoveryPage } from "./settings/RecoveryPage";
 import { MovePage } from "./settings/MovePage";
+import { ControllersPage } from "./settings/ControllersPage";
 import { UpdatesPage } from "./settings/UpdatesPage";
 import {
   BucketPage,
@@ -85,6 +87,7 @@ import { TraefikPage } from "./network/TraefikPage";
 import { PortsPage } from "./network/PortsPage";
 import { LogsPage } from "./logs/LogsPage";
 import { TrafficPage } from "./traffic/Traffic";
+import { ReadinessPage } from "./monitoring/ReadinessPage";
 import { AlertsPage } from "./monitoring/AlertsPage";
 import { MetricsExplorerPage } from "./monitoring/MetricsExplorer";
 import { AlertRulePage } from "./monitoring/AlertRulePage";
@@ -105,6 +108,7 @@ import { CertificatePage } from "./domains/CertificatePage";
 import { AuthoritiesPage, AuthorityFormPage } from "./domains/AuthoritiesPage";
 import { LookupPage } from "./domains/LookupPage";
 import { ChallengeServerPage } from "./domains/ChallengeServerPage";
+import { GlobalDNSPage } from "./domains/GlobalDNSPage";
 
 /** The module registry. The side nav and routes are built from this list. */
 export const modules: DashboardModule[] = [
@@ -283,6 +287,11 @@ export const modules: DashboardModule[] = [
     pages: [
       { path: "/domains", label: "Domains", component: ManagedDomainsPage },
       {
+        path: "/domains/global-dns",
+        label: "Global DNS",
+        component: GlobalDNSPage,
+      },
+      {
         path: "/domains/certificates",
         label: "All certificates",
         component: SslPage,
@@ -314,7 +323,7 @@ export const modules: DashboardModule[] = [
       },
       {
         path: "/domains/providers/new",
-        label: "Connect Cloudflare",
+        label: "Connect a DNS provider",
         component: ProviderFormPage,
         hidden: true,
       },
@@ -529,6 +538,7 @@ export const modules: DashboardModule[] = [
         component: MetricsExplorerPage,
       },
       { path: "/monitoring/alerts", label: "Alerts", component: AlertsPage },
+      { path: "/monitoring/readiness", label: "Readiness", component: ReadinessPage },
       {
         path: "/monitoring/alerts/rules/new",
         label: "New alert rule",
@@ -638,7 +648,9 @@ export const modules: DashboardModule[] = [
       { path: "/settings/backups", label: "Backups", component: BackupsPage },
       { path: "/settings/disaster-recovery", label: "Disaster recovery", component: ProtectionPage },
       { path: "/settings/recovery", label: "Recovery", component: RecoveryPage },
+      { path: "/settings/controllers", label: "Controllers", component: ControllersPage },
       { path: "/settings/move", label: "Move to a new server", component: MovePage },
+      { path: "/settings/watchdog", label: "Watchdog", component: WatchdogPage },
       { path: "/settings/updates", label: "Updates", component: UpdatesPage },
     ],
   },

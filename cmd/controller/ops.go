@@ -43,6 +43,9 @@ func restore(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if err := refuseOnStandby(*dataDir); err != nil {
+		return err
+	}
 
 	var bundle []byte
 	var err error
@@ -103,6 +106,9 @@ func restore(args []string) error {
 func doctor(args []string) error {
 	cfg, err := config.LoadController(args)
 	if err != nil {
+		return err
+	}
+	if err := refuseOnStandby(cfg.DataDir); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)

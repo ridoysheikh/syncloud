@@ -5,11 +5,15 @@
 package system
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/url"
 	"strings"
 
+	"github.com/ridoysheikh/syncloud/internal/agent/edgecache"
 	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
 	"github.com/ridoysheikh/syncloud/internal/traefik"
 )
@@ -90,6 +94,12 @@ const Network = "syncloud-system"
 const TaskIDPrefix = "sys-"
 
 type Config struct {
+	// Node runs the system tasks: the leading controller's server ("":
+	// ctl-0). It does not change while the controller runs.
+	Node string
+	// Peers are the other control servers (standby controllers). Each runs
+	// a registry too once the images are on shared storage (Phase 30g).
+	Peers []string
 	// ControllerURL is how Traefik (host network) reaches the controller API.
 	ControllerURL string
 	// HTTPAddr and HTTPSAddr are Traefik's public entrypoints (":80"/":443"; high ports in dev).
@@ -165,7 +175,16 @@ type Component struct {
 	Description string
 	// spec returns nil when the component is turned off.
 	spec func(Config) *agentv1.TaskSpec
+	// peers reports that the other control servers run it too.
+	peers func(Config) bool
 }
+
+// replicatedRegistry: several registries need the same bucket behind them.
+func replicatedRegistry(c Config) bool { return len(c.Peers) > 0 && c.RegistryS3 != nil && !c.Drill }
+
+// standbyStores: each standby keeps stores a copy of the metrics and logs
+// can be written to.
+func standbyStores(c Config) bool { return len(c.Peers) > 0 && !c.Drill }
 
 var Components = []Component{
 	{
@@ -178,7 +197,7 @@ var Components = []Component{
 	},
 	{
 		TaskID: "sys-registry", Name: "Registry", Description: "Private Docker registry with token auth (§5.9)",
-		spec: registrySpec,
+		spec: registrySpec, peers: replicatedRegistry,
 	},
 	{
 		TaskID: RegistryCopyTaskID, Name: "Registry copy", Description: "Temporary registry while images move to new storage (Phase 19)",
@@ -200,7 +219,7 @@ var Components = []Component{
 				Mounts:      []*agentv1.Mount{{Type: agentv1.Mount_TYPE_VOLUME, Source: "syncloud-victoriametrics", Target: "/storage"}},
 				NetworkMode: Network, System: true,
 			}
-		},
+		}, peers: standbyStores,
 	},
 	{
 		TaskID: "sys-victorialogs", Name: "VictoriaLogs", Description: "Central log store (§9.2)",
@@ -212,7 +231,7 @@ var Components = []Component{
 				Mounts:      []*agentv1.Mount{{Type: agentv1.Mount_TYPE_VOLUME, Source: "syncloud-victorialogs", Target: "/vlogs"}},
 				NetworkMode: Network, System: true,
 			}
-		},
+		}, peers: standbyStores,
 	},
 }
 
@@ -278,6 +297,13 @@ func registrySpec(c Config) *agentv1.TaskSpec {
 	spec.Env["REGISTRY_NOTIFICATIONS_ENDPOINTS"] = string(notify)
 	if c.RegistryReadOnly {
 		spec.Env["REGISTRY_STORAGE_MAINTENANCE_READONLY"] = `{"enabled": true}`
+	}
+	if replicatedRegistry(c) {
+		// A push may reach several of them: they check each other's upload
+		// state with one secret.
+		mac := hmac.New(sha256.New, []byte(c.TraefikToken))
+		mac.Write([]byte("registry-http-secret"))
+		spec.Env["REGISTRY_HTTP_SECRET"] = hex.EncodeToString(mac.Sum(nil))
 	}
 	return spec
 }
@@ -346,7 +372,7 @@ func registryTask(c Config, id, name, addr, debugAddr string, s3 *RegistryS3) *a
 const RegistryEventsPath = "/internal/registry/events"
 
 // TraefikTokenHeader carries Config.TraefikToken on config polls.
-const TraefikTokenHeader = "X-Syncloud-Token"
+const TraefikTokenHeader = edgecache.TokenHeader
 
 // Specs returns every system task spec for this release.
 func Specs(c Config) []*agentv1.TaskSpec {
@@ -354,6 +380,20 @@ func Specs(c Config) []*agentv1.TaskSpec {
 	for _, comp := range Components {
 		if s := comp.spec(c); s != nil {
 			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// PeerSpecs returns the system tasks the other control servers run. They are
+// the leader's own specs, so that a takeover restarts none of them.
+func PeerSpecs(c Config) []*agentv1.TaskSpec {
+	var out []*agentv1.TaskSpec
+	for _, comp := range Components {
+		if comp.peers != nil && comp.peers(c) {
+			if s := comp.spec(c); s != nil {
+				out = append(out, s)
+			}
 		}
 	}
 	return out

@@ -49,6 +49,10 @@ type Hooks struct {
 	OnUpgradeResult func(node store.Node, r *agentv1.UpgradeResult)
 	// OnDockerReply runs for answers to Docker requests (node management).
 	OnDockerReply func(node store.Node, r *agentv1.DockerReply)
+	// OnProbeReply runs for answers to address tests (Phase 30c).
+	OnProbeReply func(node store.Node, r *agentv1.ProbeReply)
+	// OnRttReport runs for a load balancer's measured times (Phase 30e).
+	OnRttReport func(node store.Node, r *agentv1.RttReport)
 }
 
 type Gateway struct {
@@ -60,6 +64,10 @@ type Gateway struct {
 	log      *slog.Logger
 	hooks    []Hooks
 	ca       *pki.CA
+	// leadership is the election's state, nil with a single controller.
+	leadership func() (uint64, bool)
+	// services share the gateway's port and client certificates.
+	services []func(grpc.ServiceRegistrar)
 	// endpoints lists the gateway addresses sent to a node on connect (nil: none).
 	endpoints func(store.Node) []*agentv1.GatewayEndpoint
 
@@ -104,6 +112,27 @@ func (g *Gateway) SetAllow(allow func(store.Node) bool) {
 	defer g.mu.Unlock()
 	g.allow = allow
 }
+
+// SetLeadership tells agents the epoch of this leader, and a standby tells
+// them to look elsewhere (nil: a single controller).
+func (g *Gateway) SetLeadership(f func() (epoch uint64, leads bool)) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.leadership = f
+}
+
+func (g *Gateway) election() (epoch uint64, leads bool) {
+	g.mu.Lock()
+	f := g.leadership
+	g.mu.Unlock()
+	if f == nil {
+		return 0, true
+	}
+	return f()
+}
+
+// Register adds a service to the gateway's server, before it starts.
+func (g *Gateway) Register(add func(grpc.ServiceRegistrar)) { g.services = append(g.services, add) }
 
 // admit refuses a node that may not connect now. It asks the agent to try
 // again: it has not been removed.
@@ -220,6 +249,9 @@ func (g *Gateway) ServeListener(ctx context.Context, ca *pki.CA, hosts []string,
 		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: 10 * time.Second, PermitWithoutStream: true}),
 	)
 	agentv1.RegisterAgentGatewayServiceServer(srv, g)
+	for _, add := range g.services {
+		add(srv)
+	}
 	go func() {
 		<-ctx.Done()
 		srv.GracefulStop()
@@ -232,9 +264,15 @@ func (g *Gateway) ServeListener(ctx context.Context, ca *pki.CA, hosts []string,
 	return <-errc
 }
 
+// Leader answers an agent looking for the controller that leads.
+func (g *Gateway) Leader(context.Context, *agentv1.LeaderRequest) (*agentv1.LeaderResponse, error) {
+	epoch, leading := g.election()
+	return &agentv1.LeaderResponse{Leading: leading, Epoch: epoch}, nil
+}
+
 func (g *Gateway) Connect(stream grpc.BidiStreamingServer[agentv1.ConnectRequest, agentv1.ConnectResponse]) error {
 	ctx := stream.Context()
-	node, err := g.authenticate(ctx)
+	node, err := g.Authenticate(ctx)
 	if err != nil {
 		return err
 	}
@@ -250,12 +288,20 @@ func (g *Gateway) Connect(stream grpc.BidiStreamingServer[agentv1.ConnectRequest
 	if hello == nil {
 		return status.Error(codes.InvalidArgument, "first message must be Hello")
 	}
+	epoch, leads := g.election()
+	if !leads {
+		// The agent has other controllers to try.
+		return stream.Send(&agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_Welcome{Welcome: &agentv1.Welcome{
+			NodeId: node.ID, NotLeader: true,
+		}}})
+	}
 	g.registry.Connected(ctx, node.ID, infoFrom(hello))
 	defer g.registry.Disconnected(context.WithoutCancel(ctx), node.ID)
 	g.log.Info("agent connected", "node", node.Name, "version", hello.GetAgentVersion())
 
 	if err := stream.Send(&agentv1.ConnectResponse{Msg: &agentv1.ConnectResponse_Welcome{Welcome: &agentv1.Welcome{
 		NodeId: node.ID, HeartbeatIntervalSeconds: int32(nodes.HeartbeatInterval / time.Second), Gateways: g.endpointsFor(node),
+		Epoch: epoch,
 	}}}); err != nil {
 		return err
 	}
@@ -385,6 +431,18 @@ func (g *Gateway) Connect(stream grpc.BidiStreamingServer[agentv1.ConnectRequest
 						h.OnDockerReply(node, m.DockerReply)
 					}
 				}
+			case *agentv1.ConnectRequest_ProbeReply:
+				for _, h := range g.hooks {
+					if h.OnProbeReply != nil {
+						h.OnProbeReply(node, m.ProbeReply)
+					}
+				}
+			case *agentv1.ConnectRequest_RttReport:
+				for _, h := range g.hooks {
+					if h.OnRttReport != nil {
+						h.OnRttReport(node, m.RttReport)
+					}
+				}
 			case *agentv1.ConnectRequest_UpgradeResult:
 				for _, h := range g.hooks {
 					if h.OnUpgradeResult != nil {
@@ -408,8 +466,8 @@ func (g *Gateway) endpointsFor(n store.Node) []*agentv1.GatewayEndpoint {
 	return g.endpoints(n)
 }
 
-// authenticate maps the verified client certificate to a node.
-func (g *Gateway) authenticate(ctx context.Context) (store.Node, error) {
+// Authenticate maps the verified client certificate to a node.
+func (g *Gateway) Authenticate(ctx context.Context) (store.Node, error) {
 	p, ok := peer.FromContext(ctx)
 	if !ok {
 		return store.Node{}, status.Error(codes.Unauthenticated, "no peer")
@@ -450,6 +508,8 @@ func infoFrom(h *agentv1.Hello) nodes.Info {
 		Hostname: i.GetHostname(), OS: i.GetOs(), Kernel: i.GetKernel(), Arch: i.GetArch(),
 		CPUCores: int(i.GetCpuCores()), MemoryBytes: i.GetMemoryBytes(), DiskBytes: i.GetDiskBytes(),
 		DockerVersion: i.GetDockerVersion(), AgentVersion: h.GetAgentVersion(),
+		Region: i.GetRegion(), Zone: i.GetZone(), Provider: i.GetProvider(),
+		Addresses: i.GetAddresses(),
 	}
 }
 

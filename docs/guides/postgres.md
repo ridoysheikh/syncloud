@@ -26,7 +26,7 @@ Names are unique in the cluster.
 | --- | --- |
 | `url`: `orders.<env>.<project>.syncloud.internal:5432` | the primary (reads and writes) |
 | `readUrl`: `orders-ro.…:5432` | the replicas, or the primary when there are none |
-| `haUrl`: every member, with `target_session_attrs=read-write` | whichever member accepts writes; works even while the controller is down |
+| `haUrl`: every member, with `target_session_attrs=read-write` | whichever member accepts writes; the driver finds it itself, so it reconnects faster |
 
 Apps connect as `app`, which owns the database `orders` (a `-` in the name becomes `_`). `app` isn't a superuser, but it has `pg_monitor`. Paste the URL from `synctl db credentials` into the service's variables, for example as `DATABASE_URL`.
 
@@ -59,7 +59,7 @@ Members run on different nodes when there are enough. On a single-server cluster
 
 ## Failover
 
-Patroni holds its leader lock in an etcd that SynCloud runs for all databases. When the primary stops responding, the most up-to-date replica is promoted, usually within about 30 seconds, **without needing the controller**. The `url` and `readUrl` addresses follow, and the old primary rejoins as a replica.
+Patroni holds its leader lock in an etcd that SynCloud runs for all databases. When the primary stops responding, the most up-to-date replica is promoted, usually within about 30 seconds, **without needing the controller**. The `url` and `readUrl` addresses follow, also while the controller is down (each node then asks the members which one is the primary, and moves the address after about 15 seconds without the controller), and the old primary rejoins as a replica. Drivers that accept several hosts can use `haUrl` to reconnect a little faster.
 
 **Failover** on the database page performs a planned switchover, for example before node maintenance.
 
@@ -77,6 +77,21 @@ Set these in the wizard or on the **Configuration** tab. Changes apply without r
 synctl db replication orders                                   # what the primary sees: lag, slots
 synctl db replication set orders --mode sync --sync-replicas 1
 ```
+
+## Across regions
+
+When servers are in [regions](../operations/nodes-and-pools.md), the primary and a replica live in the home region, in different zones, and further replicas go to the regions you choose (`--home-region`, `--regions`). `readUrl` uses the nearest replica.
+
+The first primary of a new database is in the home region too: copies elsewhere start once it runs, or after 10 minutes if the home region never comes up.
+
+- Copies outside the home region are never synchronous, and a replica at home is promoted first. A distant one takes over only when home has none left; turn that off with `--failover-across-regions=false`. These change without restarting anything.
+- A takeover needs etcd to keep its majority: with its three members in three regions, losing one region is survived. With two, the database page says when it would not be.
+- A takeover elsewhere loses the writes the distant replica had not received. When the old primary returns, it rejoins as a replica and its extra writes are discarded; the failover event says how far behind the new primary was.
+- Adding regions moves nothing. The database page offers **Move to** for a replica that is elsewhere than asked (`synctl db replace-member NAME m2`).
+
+## A lost server
+
+A database with no replica left is down while its server is. By default SynCloud waits for it, and nothing is lost if it returns. With `synctl db update NAME --restore-after 15` it is restored on another server from the archive once the server has been gone that long: writes of about the last minute are lost. The old server's data is kept, and its copy stays stopped when it returns.
 
 ## Add-ons
 

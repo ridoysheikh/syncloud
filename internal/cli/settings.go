@@ -11,8 +11,8 @@ import (
 )
 
 func (a *app) settingsCmd() *cobra.Command {
-	s := &cobra.Command{Use: "settings", Short: "Workspace settings: branding and email"}
-	s.AddCommand(a.brandingCmd(), a.smtpCmd())
+	s := &cobra.Command{Use: "settings", Short: "Workspace settings: branding, email and the heartbeat"}
+	s.AddCommand(a.brandingCmd(), a.smtpCmd(), a.heartbeatCmd())
 	return s
 }
 

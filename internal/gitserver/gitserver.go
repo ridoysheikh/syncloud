@@ -109,17 +109,21 @@ type Manager struct {
 	openFn execOpen
 	feedFn execFeed
 
-	mu        sync.Mutex
-	s         state
-	ready     bool
-	problem   string
-	dumping   sync.Mutex
-	dumpAt    time.Time
-	dumpIn    backup.Storage // where the dump at dumpAt is
-	dumpTried time.Time
-	dumpErr   error
-	kick      chan struct{}
-	http      *http.Client
+	mu      sync.Mutex
+	s       state
+	ready   bool
+	problem string
+	dumping sync.Mutex
+	dumpAt  time.Time
+	dumpIn  backup.Storage // where the dump at dumpAt is
+	// dumpDaily is the newest daily dump, pushLooked when pushes were last
+	// looked for.
+	dumpDaily, pushLooked time.Time
+	dumpTried             time.Time
+	dumpTook              time.Duration // how long the last dump ran
+	dumpErr               error
+	kick                  chan struct{}
+	http                  *http.Client
 }
 
 func New(st *store.Store, box *secrets.Box, endpoints func() domain.Endpoints, log *slog.Logger) *Manager {

@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -73,6 +74,8 @@ type Status struct {
 	Addresses []string `json:"addresses,omitempty"`
 	Error     string   `json:"error,omitempty"`
 	Records   int      `json:"records"`
+	// Delegated is the challenge zone under the delegated subdomain.
+	Delegated string `json:"delegated,omitempty"`
 }
 
 // Server is the challenge server.
@@ -83,12 +86,61 @@ type Server struct {
 	// Listen is the address for UDP and TCP; empty means DefaultListen.
 	Listen string
 
+	// deleg is the zone under a delegated subdomain (Phase 30e).
+	deleg   Delegation
+	private []*mdns.Server
+	privAt  string
+
 	mu        sync.Mutex
 	cfg       Config
 	servers   []*mdns.Server // UDP and TCP for each address
 	addrs     []string       // where it listens
 	listening bool
 	err       string
+}
+
+// Delegation is the challenge zone under a delegated subdomain: the name
+// servers of the subdomain pass its queries on to Private.
+type Delegation struct {
+	Zone string // acme.lb.example.com ("" none)
+	NS   string // the subdomain's first name server
+	// Private is where the name servers reach this server ("" nowhere).
+	Private string
+	// Yield leaves port 53 alone: a name server runs on this host.
+	Yield bool
+}
+
+// Delegate sets the delegated zone; the same one again changes nothing.
+func (s *Server) Delegate(d Delegation) {
+	s.mu.Lock()
+	same := s.deleg == d && (d.Private == "" || s.privAt != "")
+	cfg := s.cfg
+	s.deleg = d
+	s.mu.Unlock()
+	if !same {
+		s.apply(cfg)
+	}
+}
+
+// Zones are the zones answered, the one new challenges should use first.
+func (s *Server) Zones() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []string
+	if s.deleg.Zone != "" {
+		out = append(out, s.deleg.Zone)
+	}
+	if s.cfg.Zone != "" {
+		out = append(out, s.cfg.Zone)
+	}
+	return out
+}
+
+// PrivateAddr is where the name servers reach this server ("" nowhere).
+func (s *Server) PrivateAddr() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.privAt
 }
 
 // New makes a server that is off until Load or Configure gives it a zone.
@@ -179,7 +231,8 @@ func (s *Server) apply(c Config) {
 	defer s.mu.Unlock()
 	s.stopLocked()
 	s.cfg, s.err = c, ""
-	if c.Zone == "" {
+	s.bindPrivateLocked()
+	if c.Zone == "" || s.deleg.Yield {
 		return
 	}
 	listen := s.listen()
@@ -194,7 +247,7 @@ func (s *Server) apply(c Config) {
 		}
 	}
 	if err != nil {
-		s.stopLocked()
+		s.stopMainLocked()
 		s.err = err.Error()
 		s.log.Warn("challenge server", "err", s.err)
 		return
@@ -258,11 +311,37 @@ func (s *Server) bindLocked(addr string) error {
 	return nil
 }
 
-func (s *Server) stopLocked() {
+// bindPrivateLocked listens for what the subdomain's name servers pass on.
+func (s *Server) bindPrivateLocked() {
+	d := s.deleg
+	if d.Private == "" || d.Zone == "" && !d.Yield {
+		return
+	}
+	main, addrs := len(s.servers), len(s.addrs)
+	if err := s.bindLocked(d.Private); err != nil {
+		s.err = err.Error()
+		s.log.Warn("challenge server: private address", "err", s.err)
+		return
+	}
+	s.private, s.privAt = slices.Clone(s.servers[main:]), s.addrs[addrs]
+	s.servers, s.addrs = s.servers[:main], s.addrs[:addrs]
+	// The name server on this host answers port 53 and passes queries here.
+	s.listening = d.Yield
+}
+
+func (s *Server) stopMainLocked() {
 	for _, srv := range s.servers {
 		_ = srv.Shutdown()
 	}
 	s.servers, s.addrs, s.listening = nil, nil, false
+}
+
+func (s *Server) stopLocked() {
+	s.stopMainLocked()
+	for _, srv := range s.private {
+		_ = srv.Shutdown()
+	}
+	s.private, s.privAt = nil, ""
 }
 
 // Close stops the server.
@@ -285,15 +364,16 @@ func (s *Server) Addr() string {
 // Enabled reports whether a zone is configured (the server may still have
 // failed to listen: Status says so).
 func (s *Server) Enabled() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.cfg.Zone != ""
+	return s.Zone() != ""
 }
 
-// Zone is the challenge zone ("" when off).
+// Zone is the zone new challenges should use ("" when off).
 func (s *Server) Zone() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.deleg.Zone != "" {
+		return s.deleg.Zone
+	}
 	return s.cfg.Zone
 }
 
@@ -307,7 +387,7 @@ func (s *Server) Config() Config {
 // Status describes the server.
 func (s *Server) Status(ctx context.Context) Status {
 	s.mu.Lock()
-	st := Status{Config: s.cfg, Enabled: s.cfg.Zone != "", Listen: s.listen(), Listening: s.listening, Error: s.err, Addresses: append([]string(nil), s.addrs...)}
+	st := Status{Config: s.cfg, Enabled: s.cfg.Zone != "", Listen: s.listen(), Listening: s.listening, Error: s.err, Addresses: append([]string(nil), s.addrs...), Delegated: s.deleg.Zone}
 	s.mu.Unlock()
 	if n, err := s.st.CountAcmeDNSRecords(ctx); err == nil {
 		st.Records = n
@@ -319,16 +399,18 @@ func (s *Server) Status(ctx context.Context) Status {
 var ErrOff = errors.New("the challenge server is off")
 
 func (s *Server) inZone(name string) (string, error) {
-	zone := s.Zone()
-	if zone == "" {
+	zones := s.Zones()
+	if len(zones) == 0 {
 		return "", ErrOff
 	}
 	name = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(name), "."))
 	// The apex too: it is the challenge name of *.<ip>.sslip.io itself.
-	if name != zone && !strings.HasSuffix(name, "."+zone) {
-		return "", fmt.Errorf("%q is not a name inside the challenge zone %s", name, zone)
+	for _, zone := range zones {
+		if name == zone || strings.HasSuffix(name, "."+zone) {
+			return name, nil
+		}
 	}
-	return name, nil
+	return "", fmt.Errorf("%q is not a name inside the challenge zone %s", name, zones[0])
 }
 
 // Put stores a TXT value to answer at a name inside the zone and returns
@@ -356,18 +438,50 @@ func (s *Server) Delete(ctx context.Context, id string) error {
 	return s.st.DeleteAcmeDNSRecord(ctx, n, v)
 }
 
+// values are the TXT values at a name. A label under one challenge zone also
+// answers under the other: a CNAME made before the subdomain was delegated
+// still points at the older one.
+func (s *Server) values(ctx context.Context, name string, zones ...string) ([]string, error) {
+	vals, err := s.st.AcmeDNSValues(ctx, name)
+	if err != nil || len(vals) > 0 {
+		return vals, err
+	}
+	for _, zone := range zones {
+		label, ok := strings.CutSuffix(name, "."+zone)
+		if zone == "" || !ok {
+			continue
+		}
+		for _, other := range zones {
+			if other == "" || other == zone {
+				continue
+			}
+			if vals, err = s.st.AcmeDNSValues(ctx, label+"."+other); err != nil || len(vals) > 0 {
+				return vals, err
+			}
+		}
+	}
+	return nil, nil
+}
+
 // serve answers one query.
 func (s *Server) serve(w mdns.ResponseWriter, q *mdns.Msg) {
 	m := new(mdns.Msg)
 	m.SetReply(q)
-	cfg := s.Config()
-	if len(q.Question) != 1 || cfg.Zone == "" {
+	s.mu.Lock()
+	cfg, d := s.cfg, s.deleg
+	s.mu.Unlock()
+	own := cfg.Zone
+	if len(q.Question) != 1 {
 		m.Rcode = mdns.RcodeRefused
 		_ = w.WriteMsg(m)
 		return
 	}
 	qn := strings.ToLower(strings.TrimSuffix(q.Question[0].Name, "."))
-	if qn != cfg.Zone && !strings.HasSuffix(qn, "."+cfg.Zone) {
+	within := func(zone string) bool { return zone != "" && (qn == zone || strings.HasSuffix(qn, "."+zone)) }
+	switch {
+	case within(d.Zone):
+		cfg = Config{Zone: d.Zone, NS: d.NS}
+	case !within(cfg.Zone):
 		m.Rcode = mdns.RcodeRefused // not ours: never an open resolver
 		_ = w.WriteMsg(m)
 		return
@@ -382,7 +496,7 @@ func (s *Server) serve(w mdns.ResponseWriter, q *mdns.Msg) {
 	defer cancel()
 	switch q.Question[0].Qtype {
 	case mdns.TypeTXT:
-		vals, err := s.st.AcmeDNSValues(ctx, qn)
+		vals, err := s.values(ctx, qn, d.Zone, own)
 		if err != nil {
 			m.Rcode = mdns.RcodeServerFailure
 			break

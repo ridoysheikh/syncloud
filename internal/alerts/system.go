@@ -30,6 +30,27 @@ type Sources struct {
 	// ServiceRecovered reports whether the revision a service's failed
 	// deployment rolled out is now fully serving.
 	ServiceRecovered func(ctx context.Context, serviceID string) (bool, error)
+	// Outage reports that most servers went silent together (Phase 30a).
+	Outage func() (OutageState, bool)
+	// Failover lists followed DNS names and floating IPs that could not be
+	// kept on a healthy load balancer (Phase 30c).
+	Failover func() []FailoverProblem
+	// Standby says what is wrong with the standby controllers' copies
+	// ("": nothing, or there are none; Phase 30d).
+	Standby func(ctx context.Context) string
+	// Availability lists what would cause an outage (Phase 30h).
+	Availability func(ctx context.Context) ([]Risk, error)
+}
+
+// FailoverProblem is a name or address that could not follow the load
+// balancers, and what is wrong with it.
+type FailoverProblem struct{ Name, Message string }
+
+// OutageState is nodes.Outage as the alerts see it.
+type OutageState struct {
+	Since  time.Time
+	Reason string // checking | controller-offline | agents-cannot-connect
+	Nodes  []string
 }
 
 // AtRisk is something whose data is not backed up.
@@ -61,7 +82,7 @@ func (r *Rule) validateSystem() (ok bool, err error) {
 		"controller_disk": {1, 100, 85},
 	}
 	switch r.Type {
-	case "node_overload", "backup", "certificate", "controller_disk", "system_component", "protection":
+	case "node_overload", "backup", "certificate", "controller_disk", "system_component", "protection", "lb_failover", "standby", "availability":
 		r.Project, r.Environment, r.Service = "", "", ""
 	case "database_failover", "database_health":
 		r.Service = ""
@@ -100,6 +121,8 @@ func (r *Rule) validateSystem() (ok bool, err error) {
 // observeSystem returns the instances of a system rule whose condition holds.
 func (m *Manager) observeSystem(ctx context.Context, r Rule) ([]observation, error) {
 	switch r.Type {
+	case "availability":
+		return m.observeAvailability(ctx, r)
 	case "node_overload":
 		return m.observeNodeOverload(ctx, r)
 	case "database_health":
@@ -114,6 +137,15 @@ func (m *Manager) observeSystem(ctx context.Context, r Rule) ([]observation, err
 		return m.observeCertificates(ctx, r)
 	case "controller_disk":
 		return m.observeControllerDisk(r)
+	case "lb_failover":
+		return m.observeFailover(), nil
+	case "standby":
+		if m.Sources.Standby != nil {
+			if problem := m.Sources.Standby(ctx); problem != "" {
+				return []observation{{key: "standby", label: "standby controller", message: problem}}, nil
+			}
+		}
+		return nil, nil
 	}
 	return nil, fmt.Errorf("unknown rule type %s", r.Type)
 }
@@ -300,6 +332,17 @@ func (m *Manager) observeControllerDisk(r Rule) ([]observation, error) {
 		message: fmt.Sprintf("the controller's data disk is %s%% full (above %s%%; %s free)", fmtNum(pct), fmtNum(r.Threshold), gib(total-used))}}, nil
 }
 
+func (m *Manager) observeFailover() []observation {
+	if m.Sources.Failover == nil {
+		return nil
+	}
+	var out []observation
+	for _, p := range m.Sources.Failover() {
+		out = append(out, observation{key: p.Name, label: p.Name, message: p.Message})
+	}
+	return out
+}
+
 func gib(b uint64) string { return fmt.Sprintf("%.1f GiB", float64(b)/(1<<30)) }
 
 // failovers notifies each database failover in the rule's scope once.
@@ -324,8 +367,6 @@ func (m *Manager) failovers(ctx context.Context, r Rule, events []store.Database
 
 const (
 	settingDefaults = "alerts.defaults_v1"
-	// settingNewDefaults: the rules in newDefaults have been added.
-	settingNewDefaults = "alerts.defaults_v2"
 	// AdminsChannel is the email channel the default rules notify.
 	AdminsChannel = "Admins"
 )
@@ -352,6 +393,10 @@ func DefaultRules() []Rule {
 		r("Certificate expiring", "certificate", "warning", func(x *Rule) { x.Threshold = 14; x.RepeatHours = 24 }),
 		r("Controller disk almost full", "controller_disk", "warning", func(x *Rule) { x.Threshold = 85 }),
 		r("Service down or degraded", "health", "critical", func(x *Rule) { x.ForSeconds = 120 }),
+		r("Load balancer failover not working", "lb_failover", "critical", func(x *Rule) { x.ForSeconds = 120 }),
+		r("The standby is behind", "standby", "warning", func(x *Rule) { x.ForSeconds = 60 }),
+		// Sent once per finding: what stays weak is on the Readiness page.
+		r("Availability at risk", "availability", "warning", func(x *Rule) { x.ForSeconds, x.RepeatHours = 600, 0 }),
 	}
 }
 
@@ -373,43 +418,63 @@ func (m *Manager) EnsureDefaults(ctx context.Context, email string) error {
 	if err := m.st.SetSetting(ctx, settingDefaults, m.now().UTC().Format(time.RFC3339)); err != nil {
 		return err
 	}
-	return m.st.SetSetting(ctx, settingNewDefaults, m.now().UTC().Format(time.RFC3339))
+	for _, batch := range newDefaults {
+		if err := m.st.SetSetting(ctx, batch.setting, m.now().UTC().Format(time.RFC3339)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-// newDefaults are System rules added after the first set: an upgraded
-// install gets them once.
-var newDefaults = []string{"Data at risk"}
+// newDefaults are System rules added after the first set, in the batches they
+// came: an upgraded install gets each batch once.
+var newDefaults = []struct {
+	setting string // the batch has been added
+	names   []string
+}{
+	{"alerts.defaults_v2", []string{"Data at risk"}},
+	{"alerts.defaults_v3", []string{"Load balancer failover not working"}},
+	{"alerts.defaults_v4", []string{"The standby is behind"}},
+	{"alerts.defaults_v5", []string{"Availability at risk"}},
+}
 
 // addNewDefaults gives an upgraded install the newer System rules, notifying
 // the Admins channel if it is still there.
 func (m *Manager) addNewDefaults(ctx context.Context) error {
-	if _, ok, err := m.st.GetSetting(ctx, settingNewDefaults); err != nil || ok {
-		return err
-	}
-	chans, err := m.Channels(ctx)
-	if err != nil {
-		return err
-	}
-	var admins []string
-	for _, c := range chans {
-		if c.Name == AdminsChannel {
-			admins = []string{c.ID}
-		}
-	}
-	rules, err := m.Rules(ctx)
-	if err != nil {
-		return err
-	}
-	for _, r := range DefaultRules() {
-		if !slices.Contains(newDefaults, r.Name) || slices.ContainsFunc(rules, func(x Rule) bool { return x.Name == r.Name }) {
+	for _, batch := range newDefaults {
+		if _, ok, err := m.st.GetSetting(ctx, batch.setting); err != nil {
+			return err
+		} else if ok {
 			continue
 		}
-		r.Channels = admins
-		if _, err := m.PutRule(ctx, r); err != nil {
-			return fmt.Errorf("%s: %w", r.Name, err)
+		chans, err := m.Channels(ctx)
+		if err != nil {
+			return err
+		}
+		var admins []string
+		for _, c := range chans {
+			if c.Name == AdminsChannel {
+				admins = []string{c.ID}
+			}
+		}
+		rules, err := m.Rules(ctx)
+		if err != nil {
+			return err
+		}
+		for _, r := range DefaultRules() {
+			if !slices.Contains(batch.names, r.Name) || slices.ContainsFunc(rules, func(x Rule) bool { return x.Name == r.Name }) {
+				continue
+			}
+			r.Channels = admins
+			if _, err := m.PutRule(ctx, r); err != nil {
+				return fmt.Errorf("%s: %w", r.Name, err)
+			}
+		}
+		if err := m.st.SetSetting(ctx, batch.setting, m.now().UTC().Format(time.RFC3339)); err != nil {
+			return err
 		}
 	}
-	return m.st.SetSetting(ctx, settingNewDefaults, m.now().UTC().Format(time.RFC3339))
+	return nil
 }
 
 // RestoreDefaults recreates missing System rules (by name) and the Admins

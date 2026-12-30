@@ -79,6 +79,9 @@ var (
 		"backup": "controller backups fail or stop", "certificate": "a certificate is about to expire or can't be renewed",
 		"protection":      "some data is not backed up (Settings → Disaster recovery)",
 		"controller_disk": "the controller's data disk is filling up",
+		"lb_failover":     "a followed name or a floating IP cannot be kept on a healthy load balancer",
+		"standby":         "a standby controller does not have the latest changes",
+		"availability":    "a new weak point would cause an outage (Monitoring → Readiness)",
 	}
 	RuleMetrics = map[string]string{
 		"cpu": "CPU % of one core (average per task)", "memory": "memory % of the limit (busiest task)",
@@ -220,6 +223,8 @@ type Manager struct {
 	dbCursor int64                                   // database events up to this ID were seen
 	dbReady  bool
 	lastSent map[string]time.Time // rule ID + key → last firing notification
+	// summingSince is when the first look for availability risks was.
+	summingSince time.Time
 }
 
 func New(st *store.Store, box *secrets.Box, m MetricsSource, l LogsSource, h HealthSource, bus *events.Bus, log *slog.Logger) *Manager {
@@ -462,6 +467,8 @@ func (m *Manager) Run(ctx context.Context) {
 type observation struct {
 	key, label, message string
 	value               *float64
+	// quiet ends the instance's alert, if any, without a word.
+	quiet bool
 }
 
 // Evaluate checks every enabled rule once.
@@ -544,6 +551,16 @@ func (m *Manager) transition(ctx context.Context, r Rule, obs []observation, now
 	for _, o := range obs {
 		seen[o.key] = true
 		s, ok := cur[o.key]
+		if o.quiet {
+			if ok {
+				m.mu.Lock()
+				delete(m.lastSent, r.ID+"/"+o.key)
+				m.mu.Unlock()
+				delete(cur, o.key)
+				_ = m.st.DeleteAlertState(ctx, r.ID, o.key)
+			}
+			continue
+		}
 		if !ok {
 			s = &store.AlertState{RuleID: r.ID, Key: o.key, State: "pending", Since: now.UTC().Truncate(time.Second)}
 			cur[o.key] = s
@@ -803,8 +820,9 @@ func compare(op string, v, threshold float64) bool {
 }
 
 func fmtNum(v float64) string {
-	if v == math.Trunc(v) && math.Abs(v) < 1e9 {
-		return fmt.Sprintf("%.0f", v)
+	// To the two places shown: 99.999… is 100, not 100.00.
+	if r := math.Round(v*100) / 100; r == math.Trunc(r) && math.Abs(r) < 1e9 {
+		return fmt.Sprintf("%.0f", r+0) // +0: no "-0"
 	}
 	if math.Abs(v) >= 100 {
 		return fmt.Sprintf("%.0f", v)
@@ -979,14 +997,36 @@ func (m *Manager) observeHealth(ctx context.Context, r Rule) ([]observation, err
 	return out, nil
 }
 
+func outageMessage(o OutageState) string {
+	cause := "the cause is being checked"
+	switch o.Reason {
+	case "controller-offline":
+		cause = "the controller cannot reach the internet"
+	case "agents-cannot-connect":
+		cause = "they answer on the private network but cannot connect to the controller"
+	}
+	return fmt.Sprintf("%s (since %s): %s; their services and databases are left alone",
+		strings.Join(o.Nodes, ", "), o.Since.UTC().Format(time.RFC3339), cause)
+}
+
 func (m *Manager) observeNodes(ctx context.Context) ([]observation, error) {
 	nodes, err := m.st.ListNodes(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var out []observation
+	held := map[string]bool{}
+	if m.Sources.Outage != nil {
+		if o, ok := m.Sources.Outage(); ok {
+			// One thing happened, so one alert, not one per server.
+			for _, name := range o.Nodes {
+				held[name] = true
+			}
+			out = append(out, observation{key: "outage", label: "Most servers cannot be reached", message: outageMessage(o)})
+		}
+	}
 	for _, n := range nodes {
-		if n.Status != store.NodeNotReady {
+		if n.Status != store.NodeNotReady || held[n.Name] {
 			continue
 		}
 		msg := "not reporting"

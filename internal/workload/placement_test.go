@@ -54,7 +54,7 @@ func TestTakesTasks(t *testing.T) {
 		{"controller named by the project", "ctl-0", false, false, Spec{}.WithProjectNodes([]string{"ctl-0"}).Placement, false, true},
 		{"controller named but draining", "ctl-0", false, true, named, false, false},
 	} {
-		if got := takesTasks(c.node, c.schedulable, c.draining, c.p, c.platform); got != c.want {
+		if got := takesTasks("ctl-0", c.node, c.schedulable, c.draining, c.p, c.platform); got != c.want {
 			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}

@@ -37,6 +37,7 @@ var reservedPorts = []reserved{
 	{"", 53, "the agent's DNS"},
 	{"tcp", 7443, "the agent gateway"},
 	{"tcp", 7444, "the agent gateway"},
+	{"tcp", 7445, "the controllers"},
 	{"tcp", 8082, "the Traefik admin port"},
 	{"tcp", 5432, "databases by name (PostgreSQL)"},
 	{"tcp", 6379, "databases by name (Valkey)"},

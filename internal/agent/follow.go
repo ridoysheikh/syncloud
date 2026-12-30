@@ -41,6 +41,21 @@ func followDue(round int, last, now time.Time) bool {
 	return round >= followRounds && now.Sub(last) >= followEvery
 }
 
+// follows accepts a controller by its epoch: a lower one than seen before is
+// a controller that has been replaced.
+func (a *agentLink) follows(epoch uint64) error {
+	a.mu.Lock()
+	seen := a.state.Epoch
+	a.mu.Unlock()
+	switch {
+	case epoch < seen:
+		return fmt.Errorf("this controller was replaced: its epoch is %d, a newer one had %d", epoch, seen)
+	case epoch > seen:
+		return a.saveState(func(st *State) { st.Epoch = epoch })
+	}
+	return nil
+}
+
 // saveState changes the agent's state file and the copy in memory.
 func (a *agentLink) saveState(change func(*State)) error {
 	a.mu.Lock()

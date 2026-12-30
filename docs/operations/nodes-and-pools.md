@@ -19,6 +19,14 @@ Node status:
 - **Not ready** after 60 seconds. Its tasks are then replaced on other nodes.
 - **Back:** when it reconnects, its stale containers are removed.
 
+**When most nodes go silent at once** (more than half of them within a minute, not counting the controller's own), the cause is usually the controller's side, so nothing is moved yet:
+
+- **The controller cannot reach the internet:** every task, database member and etcd member stays where it is.
+- **A node still answers on the private network:** it is running; only its agent cannot connect. It keeps its tasks.
+- **Neither:** the node is confirmed gone, and a minute later its tasks are replaced (about two minutes in all).
+
+One alert, *Most servers cannot be reached*, replaces the per-node ones meanwhile.
+
 A re-joined node keeps its ID, pool and tasks and gets a new certificate. The old certificate stops working. Use this when a machine is reinstalled.
 
 ## A node's page
@@ -57,6 +65,24 @@ The rules:
 - **Changing the lists moves tasks.** Tasks on a node that is no longer allowed are replaced on an allowed node. As with a drain, the new task starts before the old one stops. If no allowed node has room, the old task keeps running and the service says why it can't place.
 - **The controller node.** Naming `ctl-0` in a project's or service's list runs those tasks on the controller, even when the controller takes no general workloads. A draining controller still takes nothing.
 - **Jobs follow their project's list.** Builds don't: they are platform work.
+
+## Regions and zones
+
+Label each server with where it is, so that services spread over data centers and stay near each other.
+
+```sh
+synctl nodes label w1 --region eu-central --zone contabo-nbg
+synctl nodes suggest-places          # proposals from measured round trips
+synctl nodes suggest-places --apply
+```
+
+The same is on the node's page (**Edit** next to *Region · zone*) and on the **Nodes** page (**Apply suggestions**). A node pool can label all its servers. Servers from Hetzner, DigitalOcean and AWS report their own region and zone. A label you set wins over the pool's, which wins over the provider's.
+
+**Nearest first.** A service's address leads to its healthy tasks in the caller's zone, else in its region, else anywhere. Edge load balancers do the same. A zone or region with too few of the tasks to carry its share widens to the next level. When the controller is down, nodes and edges use every task again, since nothing could widen the list for them. Databases, DNS names and security groups are the same everywhere, and the controller's own load balancer uses every task.
+
+**Moving back.** When a region returns, tasks move back to it one at a time, about a minute apart, onto servers that would stay under 75% of their memory and 65% of their CPU. Until there is such a server, the service says it is waiting for room.
+
+Under 5 ms apart is suggested as one zone, under 30 ms as one region. [Placement](../guides/scaling.md#regions-and-zones) says how services use the labels.
 
 ## Node pools
 
@@ -114,13 +140,39 @@ The node is drained first, then removed, and then its server is deleted. Every d
 
 Nodes in an `edge` pool run a Traefik replica. It has the same routes and certificates as the controller's Traefik and fetches them over the private network.
 
-Traefik keeps its last configuration, so **public traffic keeps flowing while the controller is down**. The edge's host firewall opens 80 and 443.
+Traefik keeps its last configuration, and the node's agent keeps a copy of it, so **public traffic keeps flowing while the controller is down**, also after Traefik or the server restarts. Meanwhile the node tries the copies of each service itself and leaves out those that accept no connection, so that a dead server takes no requests; a program that is stuck but still accepts connections is not noticed until the controller is back. The copy holds certificate keys: it is a file only root can read, in the agent's data directory, and it is deleted when the server stops being a load balancer. The edge's host firewall opens 80 and 443.
 
 Point your domain's A records at the edge nodes' public addresses. sslip.io names always point at the controller.
 
 To check edge health, see **Network → Load balancers** or run `synctl pools edges`.
 
 Edge nodes serve every project that uses the default load balancer, the same as the controller.
+
+## Floating IPs
+
+A floating (reserved, elastic) IP linked to a load balancer is moved to another of its servers when the one holding it stops answering. Create the address at the provider first; SynCloud never creates or deletes one.
+
+1. Under **Compute → Node pools → Cloud providers** add the account (`synctl pools providers add`): Hetzner, DigitalOcean, webhook, AWS or Contabo. AWS and Contabo accounts only move floating IPs and cannot back a pool.
+2. Under **Floating IPs** choose **Link address**, the address and the load balancer: the shared one, or a project's own (`synctl pools floating-ips link ACCOUNT 192.0.2.10 --project shop`).
+
+- The address counts as one of that load balancer's addresses: names that follow the load balancers hold it, and a domain that points only at it is ready.
+- It moves only when the holder's own address does not answer the tests, only to a ready server in the same place (Hetzner network zone, DigitalOcean region, AWS region, Contabo data centre), and at most once in 5 minutes.
+- At Hetzner and Contabo the server has to set the address on its interface; SynCloud's agent does that and removes only the addresses it added. DigitalOcean and AWS translate the address in their network, so nothing is set on the server.
+- Unlinking leaves the address on the server it is on.
+- **Contabo** follows its published API and has not been tried with a real account. If a move is refused you get an alert with its answer.
+- Moves are held during a recovery or a planned controller move, and a replaced controller moves nothing.
+
+**Webhook accounts** are POSTed `{"action":"addresses"}` (answer `[{"id","ip","name","serverId","scope","configure"}]`), `{"action":"servers"}` (answer `[{"id","name","scope","ips"}]`) and `{"action":"move","id","serverId"}`.
+
+## Provider load balancers
+
+An existing Hetzner or DigitalOcean load balancer can be linked to the shared load balancer or to a project's own: **Compute → Node pools → Provider load balancers** (`synctl pools load-balancers link ACCOUNT NAME`).
+
+- Its server targets are kept equal to your healthy load balancer servers. Targets that are not SynCloud nodes (and label, IP or tag targets) are left alone. If no server is healthy, the targets stay as they are.
+- SynCloud never creates or deletes a load balancer, and never changes its services.
+- Domains may point at its addresses, and names that follow the load balancers hold its addresses instead of the servers'.
+- **PROXY protocol at Hetzner:** Traefik accepts it from that load balancer's own addresses (public and private) and from nobody else it did not trust before. Linking it restarts the load balancers' Traefik once. Hetzner does not document which of these addresses it connects from, and this has not been tried against a real account: check a request after turning it on.
+- **PROXY protocol at DigitalOcean:** its load balancers connect from addresses that change, so SynCloud cannot trust just them. The page names your VPC range; trust it under **Network → Traefik** (with PROXY protocol) if every server in that range is yours to trust, or turn PROXY protocol off at DigitalOcean.
 
 ## Project load balancers
 

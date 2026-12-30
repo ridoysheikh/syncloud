@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,6 +18,8 @@ import (
 // service task at a time:
 //
 //   - off a node that stays busy (busyCPU or busyMemory) to one with room;
+//   - back into the regions its service wants, or into a ticked region that
+//     has none of them;
 //   - from the node with the most tasks to the one with the fewest, while
 //     they differ by two or more.
 //
@@ -133,6 +136,10 @@ type moveTask struct {
 	// per node.
 	Fits    map[string]bool
 	SvcRuns map[string]int
+	// Want is the regions the service should be in. OnlyReturn marks a
+	// binpack task: it moves back to them, never for balance.
+	Want       Wanted
+	OnlyReturn bool
 }
 
 type plannedMove struct {
@@ -141,26 +148,71 @@ type plannedMove struct {
 	Why  string
 }
 
+// takesMove: the node takes a moved task of this size without becoming busy.
+func takesMove(c Candidate, cpu float64, memory int) bool {
+	if !c.Eligible || c.busy() || c.FreeMemory() < memory {
+		return false
+	}
+	load := c.load()
+	if c.CPU > 0 {
+		load = (c.CPULoad + cpu) / c.CPU
+	}
+	share := float64(max(c.ReservedMemory, c.UsedMemory)+memory) / float64(c.MemoryMiB)
+	return load < busyCPU-moveHeadroom && share < busyMemory-moveHeadroom
+}
+
 // planMove picks at most one move: off a node that stayed busy first, then
-// from the node with the most tasks to the one with the fewest.
+// back into a wanted region, then from the node with the most tasks to the
+// one with the fewest.
 func planMove(nodes []Candidate, hot map[string]bool, tasks []moveTask) (plannedMove, bool) {
 	byNode := map[string][]moveTask{}
 	for _, t := range tasks {
-		byNode[t.Node] = append(byNode[t.Node], t)
+		if !t.OnlyReturn {
+			byNode[t.Node] = append(byNode[t.Node], t)
+		}
 	}
+	byID := map[string]Candidate{}
+	for _, c := range nodes {
+		byID[c.ID] = c
+	}
+	regionRuns := func(t moveTask, region string) (n int) {
+		for id, runs := range t.SvcRuns {
+			if byID[id].Region == region {
+				n += runs
+			}
+		}
+		return n
+	}
+	zoneRuns := func(t moveTask, z Candidate) (n int) {
+		for id, runs := range t.SvcRuns {
+			if c := byID[id]; c.Region == z.Region && c.Zone == z.Zone {
+				n += runs
+			}
+		}
+		return n
+	}
+	hasRoom := func(c Candidate, from string, t moveTask) bool {
+		return c.ID != from && t.Fits[c.ID] && takesMove(c, t.CPU, t.Memory)
+	}
+	// canTake: and the service stays spread as well as it was, over nodes,
+	// zones and the regions it wants.
 	canTake := func(c Candidate, from string, t moveTask) bool {
-		if !c.Eligible || c.ID == from || !t.Fits[c.ID] || c.busy() || c.FreeMemory() < t.Memory {
+		if !hasRoom(c, from, t) || t.SvcRuns[c.ID] >= t.SvcRuns[from] {
 			return false
 		}
-		if t.SvcRuns[c.ID] >= t.SvcRuns[from] {
-			return false // the service would no longer be spread as well
+		src := byID[from]
+		if t.Want.regions() != nil && t.Want.allows(src.Region) {
+			if !t.Want.allows(c.Region) {
+				return false
+			}
+			if len(t.Want.regions()) > 1 && c.Region != src.Region && regionRuns(t, src.Region) == 1 && regionRuns(t, c.Region) > 0 {
+				return false // its region would be left without one
+			}
 		}
-		cpu := c.load()
-		if c.CPU > 0 {
-			cpu = (c.CPULoad + t.CPU) / c.CPU
+		if (c.Region != src.Region || c.Zone != src.Zone) && zoneRuns(t, c) >= zoneRuns(t, src) {
+			return false
 		}
-		mem := float64(max(c.ReservedMemory, c.UsedMemory)+t.Memory) / float64(c.MemoryMiB)
-		return cpu < busyCPU-moveHeadroom && mem < busyMemory-moveHeadroom
+		return true
 	}
 	// Targets with the fewest tasks first, then the least loaded.
 	targets := append([]Candidate(nil), nodes...)
@@ -198,6 +250,29 @@ func planMove(nodes []Candidate, hot map[string]bool, tasks []moveTask) (planned
 					return plannedMove{Task: t, To: dst.ID, Why: why}, true
 				}
 			}
+		}
+	}
+
+	// Back into the wanted regions.
+	for _, t := range tasks {
+		rs := t.Want.regions()
+		if rs == nil {
+			continue
+		}
+		src := byID[t.Node]
+		outside := !t.Want.allows(src.Region)
+		if !outside && (len(rs) < 2 || regionRuns(t, src.Region) < 2) {
+			continue
+		}
+		for _, dst := range targets {
+			if !t.Want.allows(dst.Region) || !outside && regionRuns(t, dst.Region) > 0 || !hasRoom(dst, src.ID, t) {
+				continue
+			}
+			why := fmt.Sprintf("%s is outside region %s", src.Name, strings.Join(rs, " or "))
+			if !outside {
+				why = fmt.Sprintf("region %s has no task of the service", dst.Region)
+			}
+			return plannedMove{Task: t, To: dst.ID, Why: why}, true
 		}
 	}
 
@@ -261,10 +336,14 @@ func (m *Manager) movableTasks(ctx context.Context, now time.Time) []moveTask {
 			continue
 		}
 		spec, err := m.SpecFor(ctx, id, sv.Revision)
-		if err != nil || spec.Image == AwaitingBuild || spec.Placement.Strategy == "binpack" {
+		if err != nil || spec.Image == AwaitingBuild {
 			continue
 		}
-		spec = spec.WithProjectNodes(m.projectNodes(ctx, sv.Project))
+		spec = m.withProject(ctx, spec, sv.Project)
+		binpack := spec.Placement.Strategy == "binpack"
+		if binpack && spec.Wanted().regions() == nil {
+			continue
+		}
 		settled := true
 		for _, t := range ts {
 			if t.Desired != "running" || t.Revision != sv.Revision || !m.serving(ctx, t) ||
@@ -285,7 +364,8 @@ func (m *Manager) movableTasks(ctx context.Context, now time.Time) []moveTask {
 			runs[c.ID] = c.ServiceRuns
 		}
 		for _, t := range ts {
-			mt := moveTask{ID: t.ID, ServiceID: id, Node: t.NodeID, CPU: spec.Resources.CPU, Memory: spec.Resources.Memory, Fits: fits, SvcRuns: runs}
+			mt := moveTask{ID: t.ID, ServiceID: id, Node: t.NodeID, CPU: spec.Resources.CPU, Memory: spec.Resources.Memory, Fits: fits, SvcRuns: runs,
+				Want: spec.Wanted(), OnlyReturn: binpack}
 			if v, ok := m.usage.Load(t.ID); ok {
 				u := v.(taskUsage)
 				mt.CPU, mt.Memory = u.CPU, u.Memory

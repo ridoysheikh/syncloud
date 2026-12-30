@@ -241,7 +241,15 @@ func TestSystemRulesAndDefaults(t *testing.T) {
 	if firing["node w2"] || firing["Traefik"] {
 		t.Errorf("healthy instances firing: %v", firing)
 	}
-	got := srv.wait(t, 4)
+	// One email per firing alert: all must have arrived before the reminders
+	// are told apart from them by count.
+	notified := 0
+	for _, a := range active {
+		if a.State == "firing" {
+			notified++
+		}
+	}
+	got := srv.wait(t, notified)
 	srv.mu.Lock()
 	rcpt := srv.rcpt[0]
 	srv.mu.Unlock()
@@ -363,6 +371,35 @@ func TestProtectionRule(t *testing.T) {
 	}
 }
 
+// A standby that does not keep up, or is not there, raises one alert.
+func TestStandbyBehindRule(t *testing.T) {
+	m, _ := newTestManager(t)
+	problem := ""
+	m.Sources = Sources{Standby: func(context.Context) string { return problem }}
+	r := Rule{Name: "standby", Type: "standby", Enabled: true}
+	if ok, err := r.validateSystem(); !ok || err != nil {
+		t.Fatalf("validate: %v %v", ok, err)
+	}
+	if got, err := m.observeSystem(context.Background(), r); err != nil || len(got) != 0 {
+		t.Fatalf("an alert with nothing wrong: %+v %v", got, err)
+	}
+	problem = "changes are no longer waited for"
+	got, err := m.observeSystem(context.Background(), r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].label != "standby controller" || got[0].message != problem {
+		t.Fatalf("observations: %+v", got)
+	}
+	found := false
+	for _, d := range DefaultRules() {
+		found = found || (d.Type == "standby" && d.Name == "The standby is behind" && d.ForSeconds == 60)
+	}
+	if !found {
+		t.Error("not among the default rules")
+	}
+}
+
 // An install from before the "Data at risk" rule gets it once; one that
 // deletes it afterwards is not given it again.
 func TestEnsureDefaultsAddsNewRuleOnUpgrade(t *testing.T) {
@@ -396,7 +433,7 @@ func TestEnsureDefaultsAddsNewRuleOnUpgrade(t *testing.T) {
 			if err := m.DeleteRule(ctx, r.ID); err != nil {
 				t.Fatal(err)
 			}
-		} else {
+		} else if r.Type != "lb_failover" && r.Type != "standby" && r.Type != "availability" {
 			t.Errorf("an upgrade brought back %s", r.Name)
 		}
 	}

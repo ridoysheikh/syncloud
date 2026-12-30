@@ -17,6 +17,7 @@ import {
   Code,
   Database,
   Gauge,
+  Globe,
   Hammer,
   HardDrive,
   HeartPulse,
@@ -62,6 +63,9 @@ const typeIcons: Record<string, typeof Activity> = {
   certificate: ShieldAlert,
   controller_disk: HardDrive,
   protection: ShieldAlert,
+  lb_failover: Globe,
+  standby: Server,
+  availability: ShieldAlert,
 };
 
 const types: { id: string; title: string; text: string }[] = [
@@ -140,6 +144,21 @@ const platformTypes: { id: string; title: string; text: string }[] = [
     id: "protection",
     title: "Data at risk",
     text: "Something is not backed up to the recovery storage",
+  },
+  {
+    id: "lb_failover",
+    title: "Load balancer failover",
+    text: "A followed name or a floating IP cannot be kept on a healthy load balancer",
+  },
+  {
+    id: "standby",
+    title: "Standby controller",
+    text: "A standby controller does not have the latest changes",
+  },
+  {
+    id: "availability",
+    title: "Availability at risk",
+    text: "A new weak point would cause an outage (Monitoring → Readiness)",
   },
 ];
 

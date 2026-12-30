@@ -53,6 +53,9 @@ func recoveryKeyCmd(args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := refuseOnStandby(dir); err != nil {
+		return err
+	}
 	box, err := secrets.Load(dir)
 	if errors.Is(err, os.ErrPermission) {
 		return fmt.Errorf("%w: run this as root (sudo) on the controller host", err)

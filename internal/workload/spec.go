@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/ridoysheikh/syncloud/internal/topology"
 )
 
 // Spec is one immutable task definition revision (one container per task).
@@ -155,7 +157,12 @@ type Placement struct {
 	// allowed nodes (§6.3). Naming the controller node runs tasks there even
 	// when it takes no general workloads.
 	Nodes []string `json:"nodes,omitempty"`
+	// Regions are the regions to run in, each with at least one task (empty:
+	// the project's home region).
+	Regions []string `json:"regions,omitempty"`
 
+	// home is the project's home region while placing; never stored.
+	home string
 	// project holds the project's allowed nodes while placing; never stored.
 	project []string
 	// avoid lists nodes to keep away from (anti-affinity); never stored.
@@ -371,6 +378,16 @@ func (s *Spec) Normalize() error {
 	}
 	slices.Sort(s.Placement.Nodes)
 	s.Placement.Nodes = slices.Compact(s.Placement.Nodes)
+	if len(s.Placement.Regions) > 16 {
+		return errors.New("placement regions: at most 16")
+	}
+	for _, r := range s.Placement.Regions {
+		if r == "" || !topology.ValidLabel(r) {
+			return fmt.Errorf("placement regions: %q is not a region name", r)
+		}
+	}
+	slices.Sort(s.Placement.Regions)
+	s.Placement.Regions = slices.Compact(s.Placement.Regions)
 	switch s.Placement.Strategy {
 	case "":
 		s.Placement.Strategy = "spread"

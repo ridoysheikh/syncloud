@@ -106,6 +106,9 @@ func recoverCmd(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if err := refuseOnStandby(*dataDir); err != nil {
+		return err
+	}
 	s3Given := src.URL != "" || src.Bucket != "" || src.AccessKeyID != "" || src.Prefix != "" || *secretFile != ""
 	switch {
 	case *moveFrom != "" && (s3Given || *restoreFile != "" || *drill || *takeOver):

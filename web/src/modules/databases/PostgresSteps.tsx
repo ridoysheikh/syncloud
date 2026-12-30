@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { NodePicker } from "@/entities/nodes";
+import { RegionSection, type RegionForm } from "./RegionFields";
+import { LostServerSection } from "./LostServer";
 import { useS3Buckets, useS3Endpoints } from "@/lib/pg";
 import { Field, Input } from "@/ui/controls";
 import { ChoiceField } from "@/ui/choice";
@@ -97,7 +99,7 @@ export function PgDataStep({
   config,
   children,
 }: {
-  f: Pick<Form, "nodes" | "name"> &
+  f: Pick<Form, "nodes" | "name" | "restoreAfterMinutes" | keyof RegionForm> &
     Partial<Pick<Form, "backupEndpoint" | "backupBucket" | "pg">>;
   set: SetFn;
   /** Offer WAL-G backups (the wizard; afterwards they live on the Backups tab). */
@@ -211,6 +213,19 @@ export function PgDataStep({
       >
         <NodePicker value={f.nodes} onChange={(v) => set("nodes", v)} />
       </FormSection>
+      <RegionSection
+        value={f}
+        onChange={(patch) =>
+          (Object.keys(patch) as (keyof RegionForm)[]).forEach((k) =>
+            set(k, patch[k] as never),
+          )
+        }
+      />
+      <LostServerSection
+        engine="postgres"
+        value={f.restoreAfterMinutes}
+        onChange={(v) => set("restoreAfterMinutes", v)}
+      />
     </>
   );
 }

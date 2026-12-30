@@ -3,7 +3,9 @@
 package execrelay
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"sync"
 
 	"github.com/ridoysheikh/syncloud/internal/agentgw"
@@ -89,6 +91,28 @@ func (s *Session) Close() {
 		_ = s.send(&agentv1.ExecInput{Msg: &agentv1.ExecInput_Close{Close: true}})
 		s.relay.remove(s.ID)
 	})
+}
+
+// Wait discards the output and reports how the command ended.
+func (s *Session) Wait(ctx context.Context) error {
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case o, ok := <-s.Out:
+			switch {
+			case !ok:
+				return errors.New("the session ended without the command's result")
+			case !o.GetExited():
+			case o.GetError() != "":
+				return errors.New(o.GetError())
+			case o.GetExitCode() != 0:
+				return fmt.Errorf("the command failed with exit code %d", o.GetExitCode())
+			default:
+				return nil
+			}
+		}
+	}
 }
 
 // Sends to and closing of Out happen under r.mu, so they never race.

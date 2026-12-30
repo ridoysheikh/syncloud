@@ -1,3 +1,4 @@
+import { useRegions } from "@/lib/nodes";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -236,6 +237,7 @@ export function ProjectPage() {
               createdAt={p.createdAt}
               description={p.description}
               rollbackWindow={p.rollbackWindow}
+              homeRegion={p.homeRegion}
               nodes={p.nodes ?? []}
               services={services.filter((s) => s.project === p.name)}
             />
@@ -372,6 +374,7 @@ function ProjectSettings({
   createdAt,
   description,
   rollbackWindow,
+  homeRegion,
   nodes,
   services,
 }: {
@@ -380,6 +383,7 @@ function ProjectSettings({
   createdAt: string;
   description: string;
   rollbackWindow: number;
+  homeRegion: string;
   nodes: string[];
   services: Service[];
 }) {
@@ -391,6 +395,7 @@ function ProjectSettings({
         createdAt={createdAt}
         description={description}
         rollbackWindow={rollbackWindow}
+        homeRegion={homeRegion}
       />
       <EnvironmentsPanel project={project} services={services} />
       <ProjectNodesPanel project={project} nodes={nodes} services={services} />
@@ -493,14 +498,18 @@ function ProjectGeneralPanel({
   createdAt,
   description,
   rollbackWindow,
+  homeRegion,
 }: {
   project: string;
   projectId: string;
   createdAt: string;
   description: string;
   rollbackWindow: number;
+  homeRegion: string;
 }) {
   const qc = useQueryClient();
+  const [home, setHome] = useState(homeRegion);
+  const regions = useRegions([homeRegion]);
   const [desc, setDesc] = useState(description);
   const [win, setWin] = useState(String(rollbackWindow));
   const save = useMutation({
@@ -508,12 +517,13 @@ function ProjectGeneralPanel({
       api("PUT", `/projects/${project}`, {
         description: desc,
         rollbackWindow: Number(win),
+        homeRegion: home,
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["projects"] }),
   });
   const n = Number(win);
   const bad = !Number.isInteger(n) || n < 1 || n > 50;
-  const dirty = desc !== description || n !== rollbackWindow;
+  const dirty = desc !== description || n !== rollbackWindow || home !== homeRegion;
   return (
     <FormSection
       title="General"
@@ -546,6 +556,21 @@ function ProjectGeneralPanel({
             aria-invalid={bad}
           />
         </Field>
+        {regions.length > 0 && (
+          <Field
+            label="Home region"
+            hint="Services run here, spread over its zones, and move back when it recovers."
+          >
+            <Select value={home} onChange={setHome} className="w-full">
+              <option value="">no preference</option>
+              {regions.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
       </div>
       <dl className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-xs">
         <div>

@@ -15,6 +15,8 @@ export interface NodeInfo {
   diskBytes: number;
   dockerVersion: string;
   agentVersion: string;
+  /** Public addresses on its interfaces. */
+  addresses?: string[];
 }
 
 export interface NodeMetrics {
@@ -43,7 +45,26 @@ export interface Node {
   metrics: NodeMetrics | null;
   schedulable: boolean;
   draining: boolean;
+  /** Where the node is (set by hand, its pool's, or detected); "" = unknown. */
+  region: string;
+  zone: string;
+  /** What was set on the node itself. */
+  placeByHand: NodePlace;
 }
+
+export interface NodePlace {
+  region: string;
+  zone: string;
+}
+
+/** The regions servers are labelled with, plus any already chosen. */
+export function useRegions(chosen: string[] = []) {
+  const { data: nodes = [] } = useNodes();
+  return [...new Set([...nodes.map((n) => n.region), ...chosen].filter(Boolean))].sort();
+}
+
+/** "region · zone", or what is known of it. */
+export const placeLabel = (p: NodePlace) => [p.region, p.zone].filter(Boolean).join(" · ");
 
 const key = ["nodes"];
 const fetchNodes = async () => (await api<{ items: Node[] }>("GET", "/nodes")).items;

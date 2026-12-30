@@ -3,7 +3,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Cloud,
-  ExternalLink,
   KeyRound,
   Plus,
   RefreshCw,
@@ -24,6 +23,14 @@ import {
 } from "@/ui/controls";
 import { Dialog } from "@/ui/Dialog";
 import { confirmAction } from "@/ui/dialogs";
+import { ChoiceCards } from "@/ui/choice";
+import {
+  complete,
+  CredentialFields,
+  providerKinds,
+  type Credential,
+  type ProviderType,
+} from "./providers";
 import { cn, stack } from "@/ui/cn";
 import {
   errText,
@@ -35,14 +42,17 @@ import {
 import { since } from "@/lib/nodes";
 
 /* Domains › DNS providers (Phase 28): where SynCloud may write records.
-   Cloudflare is optional: a domain without one is "manual" (SynCloud shows
+   A provider is optional: a domain without one is "manual" (SynCloud shows
    the records to create and checks them live). */
 
 function ReplaceToken({ p, onClose }: { p: DnsProvider; onClose: () => void }) {
   const qc = useQueryClient();
-  const [token, setToken] = useState("");
+  const [cred, setCred] = useState<Credential>({ a: "", b: "" });
   const save = useMutation({
-    mutationFn: () => api("PUT", `/dns/providers/${p.id}`, { token }),
+    mutationFn: () =>
+      api("PUT", `/dns/providers/${p.id}`, {
+        token: providerKinds[p.type].join(cred),
+      }),
     onSuccess: () => {
       invalidateAll(qc);
       onClose();
@@ -61,7 +71,7 @@ function ReplaceToken({ p, onClose }: { p: DnsProvider; onClose: () => void }) {
           </Button>
           <Button
             variant="primary"
-            disabled={!token.trim() || save.isPending}
+            disabled={!complete(p.type, cred) || save.isPending}
             onClick={() => save.mutate()}
           >
             {save.isPending ? "Checking…" : "Replace token"}
@@ -70,15 +80,7 @@ function ReplaceToken({ p, onClose }: { p: DnsProvider; onClose: () => void }) {
       }
     >
       <div className="flex flex-col gap-2">
-        <Field label="API token">
-          <Input
-            type="password"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            autoComplete="off"
-            className="font-mono"
-          />
-        </Field>
+        <CredentialFields type={p.type} value={cred} onChange={setCred} />
         {save.error && (
           <Alert>{errText(save.error, "Could not replace the token")}</Alert>
         )}
@@ -107,7 +109,7 @@ export function ProvidersPage() {
         actions={
           <Link to={"/domains/providers/new" as string}>
             <Button variant="primary">
-              <Plus className="size-3.5" /> Connect Cloudflare
+              <Plus className="size-3.5" /> Connect a provider
             </Button>
           </Link>
         }
@@ -126,7 +128,8 @@ export function ProvidersPage() {
           empty={
             !isLoading && (
               <EmptyState icon={Cloud} title="No DNS provider">
-                Connect Cloudflare to let SynCloud manage records and renew
+                Connect the service that holds your DNS to let SynCloud manage
+                records, switch away from a dead load balancer and renew
                 wildcard certificates by itself.
               </EmptyState>
             )
@@ -138,7 +141,7 @@ export function ProvidersPage() {
             },
             {
               header: "Type",
-              cell: (p) => <span className="capitalize">{p.type}</span>,
+              cell: (p) => providerKinds[p.type]?.title ?? p.type,
             },
             {
               header: "Status",
@@ -208,16 +211,19 @@ export function ProvidersPage() {
 export function ProviderFormPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [name, setName] = useState("Cloudflare");
-  const [token, setToken] = useState("");
+  const [type, setType] = useState<ProviderType>("cloudflare");
+  const [name, setName] = useState("");
+  const [cred, setCred] = useState<Credential>({ a: "", b: "" });
+  const kind = providerKinds[type];
+  const called = name.trim() || kind.title;
   const [made, setMade] = useState<DnsProvider | null>(null);
   const [zones, setZones] = useState<RemoteZone[]>([]);
   const create = useMutation({
     mutationFn: async () => {
       const p = await api<DnsProvider>("POST", "/dns/providers", {
-        name,
-        type: "cloudflare",
-        token,
+        name: called,
+        type,
+        token: kind.join(cred),
       });
       const z = await api<{ items: RemoteZone[] }>(
         "GET",
@@ -229,18 +235,18 @@ export function ProviderFormPage() {
       invalidateAll(qc);
       setMade(p);
       setZones(zones);
-      setToken("");
+      setCred({ a: "", b: "" });
     },
   });
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (name.trim() && token.trim()) create.mutate();
+    if (complete(type, cred)) create.mutate();
   };
   return (
     <div className={cn("flex flex-col", stack)}>
       <PageHeader
         crumbs={["Domains", "DNS providers"]}
-        title="Connect Cloudflare"
+        title="Connect a DNS provider"
       />
       {!made ? (
         <form
@@ -249,22 +255,31 @@ export function ProviderFormPage() {
         >
           <Panel title="Connection">
             <div className="flex max-w-2xl flex-col gap-3">
+              <ChoiceCards
+                label="Provider"
+                value={type}
+                onChange={(v) => {
+                  setType(v);
+                  setCred({ a: "", b: "" });
+                }}
+                columns={2}
+                options={(Object.keys(providerKinds) as ProviderType[]).map(
+                  (t) => ({
+                    value: t,
+                    title: providerKinds[t].title,
+                    description: providerKinds[t].description,
+                    icon: providerKinds[t].icon,
+                  }),
+                )}
+              />
               <Field label="Name" hint="Only to tell providers apart.">
-                <Input value={name} onChange={(e) => setName(e.target.value)} />
-              </Field>
-              <Field
-                label="API token"
-                hint="Sealed in the database, never shown again; replace it any time."
-              >
                 <Input
-                  type="password"
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                  autoComplete="off"
-                  className="font-mono"
-                  placeholder="Cloudflare API token"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={kind.title}
                 />
               </Field>
+              <CredentialFields type={type} value={cred} onChange={setCred} />
               {create.error && (
                 <Alert>{errText(create.error, "Could not connect")}</Alert>
               )}
@@ -272,9 +287,9 @@ export function ProviderFormPage() {
                 <Button
                   type="submit"
                   variant="primary"
-                  disabled={!name.trim() || !token.trim() || create.isPending}
+                  disabled={!complete(type, cred) || create.isPending}
                 >
-                  {create.isPending ? "Checking the token…" : "Connect"}
+                  {create.isPending ? "Checking…" : "Connect"}
                 </Button>
                 <Button
                   type="button"
@@ -288,33 +303,9 @@ export function ProviderFormPage() {
               </div>
             </div>
           </Panel>
-          <Panel title="Which token">
+          <Panel title="What it needs">
             <ol className="text-muted flex list-decimal flex-col gap-1.5 pl-4 text-xs">
-              <li>
-                In Cloudflare open{" "}
-                <b className="text-fg">
-                  My Profile → API Tokens → Create Token
-                </b>
-                <a
-                  href="https://dash.cloudflare.com/profile/api-tokens"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-accent ml-1 inline-flex items-center gap-0.5"
-                >
-                  open <ExternalLink className="size-3" />
-                </a>
-              </li>
-              <li>
-                Permissions: <code className="text-fg">Zone · Zone · Read</code>{" "}
-                and <code className="text-fg">Zone · DNS · Edit</code>
-              </li>
-              <li>
-                For origin certificates also:{" "}
-                <code className="text-fg">
-                  Zone · SSL and Certificates · Edit
-                </code>
-              </li>
-              <li>Zone resources: only the zones SynCloud should manage.</li>
+              {kind.help}
             </ol>
           </Panel>
         </form>
@@ -322,7 +313,7 @@ export function ProviderFormPage() {
         <Panel title={`${made.name} is connected`}>
           <div className="flex flex-col gap-2">
             <p className="text-muted text-xs">
-              The token sees {zones.length} zone{zones.length === 1 ? "" : "s"}.
+              It sees {zones.length} zone{zones.length === 1 ? "" : "s"}.
               Register the ones SynCloud should manage:
             </p>
             <DataTable
@@ -330,8 +321,7 @@ export function ProviderFormPage() {
               rowKey={(z) => z.id}
               empty={
                 <EmptyState icon={Cloud} title="No zones">
-                  The token can see no zone: check its zone resources in
-                  Cloudflare.
+                  It can see no zone: check what the credential may reach.
                 </EmptyState>
               }
               columns={[
@@ -339,7 +329,7 @@ export function ProviderFormPage() {
                   header: "Zone",
                   cell: (z) => <span className="font-mono">{z.name}</span>,
                 },
-                { header: "Cloudflare", cell: (z) => z.status ?? "-" },
+                { header: "Status", cell: (z) => z.status ?? "-" },
                 {
                   header: "",
                   cell: (z) =>

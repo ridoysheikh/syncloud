@@ -74,7 +74,7 @@ export function IntegrationsPage() {
     { title: "Container registries", icon: Package, to: "/registry/upstreams", n: upstreams, what: ["registry", "registries"], children: "Docker Hub, GHCR, Quay and private registries for pulls." },
     { title: "Cloud providers", icon: Cloud, to: "/compute/node-pools", n: clouds, what: ["provider", "providers"], children: "Hetzner, DigitalOcean or a webhook to add and remove nodes." },
     { title: "Backups", icon: DatabaseBackup, to: "/settings/backups", children: "Encrypted platform backups to any S3 endpoint.", what: null },
-    { title: "DNS providers", icon: Globe, to: "/domains/providers", n: dnsProviders, what: ["provider", "providers"], children: "Cloudflare: SynCloud writes DNS records, removes duplicates and renews wildcard certificates by itself." },
+    { title: "DNS providers", icon: Globe, to: "/domains/providers", n: dnsProviders, what: ["provider", "providers"], children: "Cloudflare, Route 53, DigitalOcean, Hetzner or your own: SynCloud writes DNS records, switches away from dead load balancers and renews wildcard certificates." },
     { title: "Domains and certificates", icon: Globe, to: "/domains", children: "Registered domains, wildcards, every SSL certificate and its authority.", what: null },
     { title: "Base domain", icon: Globe, to: "/settings/domains", children: "The platform's own domain: dashboard, registry and generated addresses.", what: null },
   ];

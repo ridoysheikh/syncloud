@@ -3,6 +3,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	_ "embed"
 	"io/fs"
@@ -11,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/ridoysheikh/syncloud/internal/addresses"
 	"github.com/ridoysheikh/syncloud/internal/alerts"
 	"github.com/ridoysheikh/syncloud/internal/autoscale"
 	"github.com/ridoysheikh/syncloud/internal/backup"
@@ -28,6 +30,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/fwstats"
 	"github.com/ridoysheikh/syncloud/internal/gitconn"
 	"github.com/ridoysheikh/syncloud/internal/gitserver"
+	"github.com/ridoysheikh/syncloud/internal/globaldns"
 	"github.com/ridoysheikh/syncloud/internal/health"
 	"github.com/ridoysheikh/syncloud/internal/hostfw"
 	"github.com/ridoysheikh/syncloud/internal/ingress"
@@ -42,6 +45,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/pki"
 	"github.com/ridoysheikh/syncloud/internal/ports"
 	"github.com/ridoysheikh/syncloud/internal/quota"
+	"github.com/ridoysheikh/syncloud/internal/readiness"
 	"github.com/ridoysheikh/syncloud/internal/registry"
 	"github.com/ridoysheikh/syncloud/internal/regmaint"
 	"github.com/ridoysheikh/syncloud/internal/regstorage"
@@ -100,12 +104,16 @@ type Server struct {
 	registryHosts         func() []string
 	autoscaler            *autoscale.Manager
 	alerts                *alerts.Manager
+	heartbeat             Heartbeat
+	readiness             func(context.Context) []readiness.Finding
+	risks                 *readiness.Acceptances
 	securityGroups        bool
 	onSecurityChange      func()
 	fwStats               *fwstats.Stats
 	quotas                *quota.Manager
 	shell                 *shell.Manager
 	pools                 *nodepool.Manager
+	floating              *addresses.Mover
 	edges                 *edge.Manager
 	ingress               *ingress.Manager
 	hostFW                *hostfw.Manager
@@ -123,11 +131,16 @@ type Server struct {
 	gitServer             *gitserver.Manager
 	onTraefikSettings     func()
 	controllerSchedulable bool
+	leaderNode            string // the leading controller's server
+	confirm               func(context.Context)
+	control               Control
+	globalDNS             *globaldns.Manager
 	bus                   *events.Bus
 	log                   *slog.Logger
 	web                   fs.FS // built dashboard (may be empty in development)
 	now                   func() time.Time
 	startedAt             time.Time
+	watchdogSeen          atomic.Int64 // unix time a watchdog last asked
 
 	iamCache   stmtCache
 	requireMFA atomic.Bool // every human must use MFA (§14)
@@ -139,8 +152,10 @@ type Server struct {
 	// token per repository and action, so a CI pushing several images makes
 	// many requests in a row.
 	registryLimiter *attemptLimiter
-	moveLimiter     *attemptLimiter
-	mover           Mover
+	// pullOnly: this server answers for a standby and grants pulls only.
+	pullOnly    bool
+	moveLimiter *attemptLimiter
+	mover       Mover
 }
 
 type Options struct {
@@ -216,6 +231,7 @@ type Options struct {
 	Quotas           *quota.Manager
 	Shell            *shell.Manager
 	Pools            *nodepool.Manager
+	FloatingIPs      *addresses.Mover
 	Edges            *edge.Manager
 	Ingress          *ingress.Manager
 	HostFirewall     *hostfw.Manager
@@ -238,9 +254,24 @@ type Options struct {
 	OnTraefikSettings func()
 	// ControllerSchedulable lets ctl-0 run services from the moment it joins (D3).
 	ControllerSchedulable bool
-	Bus                   *events.Bus
-	Log                   *slog.Logger
-	Web                   fs.FS
+	// ControllerNode is the leading controller's server ("": ctl-0).
+	ControllerNode string
+	// Confirm waits until a standby controller has what was just written
+	// (nil: this is the only controller).
+	Confirm func(context.Context)
+	// Control runs the standby controllers (nil: none can be managed).
+	Control Control
+	// Heartbeat calls an address while the platform is healthy (nil: not available).
+	Heartbeat Heartbeat
+	// Readiness lists the cluster's weak points (nil: none).
+	Readiness func(context.Context) []readiness.Finding
+	// Risks keeps which of them were accepted (nil: none can be).
+	Risks *readiness.Acceptances
+	// GlobalDNS is the delegated subdomain (nil: not available).
+	GlobalDNS *globaldns.Manager
+	Bus       *events.Bus
+	Log       *slog.Logger
+	Web       fs.FS
 	// Branding is the workspace name, title and logo (Phase 21); may be nil.
 	Branding *branding.Manager
 	// Now is overridable for tests.
@@ -288,12 +319,16 @@ func New(o Options) *Server {
 		registryHosts:         o.RegistryHosts,
 		autoscaler:            o.Autoscaler,
 		alerts:                o.Alerts,
+		heartbeat:             o.Heartbeat,
+		readiness:             o.Readiness,
+		risks:                 o.Risks,
 		securityGroups:        o.SecurityGroups,
 		onSecurityChange:      o.OnSecurityChange,
 		fwStats:               o.FirewallStats,
 		quotas:                o.Quotas,
 		shell:                 o.Shell,
 		pools:                 o.Pools,
+		floating:              o.FloatingIPs,
 		edges:                 o.Edges,
 		ingress:               o.Ingress,
 		hostFW:                o.HostFirewall,
@@ -312,6 +347,10 @@ func New(o Options) *Server {
 		gitServer:             o.GitServer,
 		onTraefikSettings:     o.OnTraefikSettings,
 		controllerSchedulable: o.ControllerSchedulable,
+		leaderNode:            cmp.Or(o.ControllerNode, controllerNode),
+		confirm:               o.Confirm,
+		control:               cmp.Or[Control](o.Control, noControl{}),
+		globalDNS:             o.GlobalDNS,
 		bus:                   o.Bus,
 		log:                   o.Log,
 		web:                   o.Web,
@@ -415,6 +454,14 @@ func (s *Server) Routes() []Route {
 		{Method: "GET", Path: "/api/v1/cloud-providers", h: s.handleListProviders},
 		{Method: "POST", Path: "/api/v1/cloud-providers", h: s.handleCreateProvider},
 		{Method: "DELETE", Path: "/api/v1/cloud-providers/{id}", h: s.handleDeleteProvider},
+		{Method: "GET", Path: "/api/v1/cloud-providers/{id}/addresses", h: s.handleListProviderAddresses},
+		{Method: "GET", Path: "/api/v1/cloud-providers/{id}/load-balancers", h: s.handleListProviderLoadBalancers},
+		{Method: "GET", Path: "/api/v1/provider-balancers", h: s.handleListProviderBalancers},
+		{Method: "POST", Path: "/api/v1/provider-balancers", h: s.handleLinkProviderBalancer},
+		{Method: "DELETE", Path: "/api/v1/provider-balancers/{id}", h: s.handleUnlinkProviderBalancer},
+		{Method: "GET", Path: "/api/v1/floating-ips", h: s.handleListFloatingIPs},
+		{Method: "POST", Path: "/api/v1/floating-ips", h: s.handleLinkFloatingIP},
+		{Method: "DELETE", Path: "/api/v1/floating-ips/{id}", h: s.handleUnlinkFloatingIP},
 		{Method: "GET", Path: "/api/v1/node-pools", h: s.handleListNodePools},
 		{Method: "POST", Path: "/api/v1/node-pools", h: s.handleCreateNodePool},
 		{Method: "PUT", Path: "/api/v1/node-pools/{pool}", h: s.handleUpdateNodePool},
@@ -484,6 +531,14 @@ func (s *Server) Routes() []Route {
 		{Method: "POST", Path: "/api/v1/backups", h: s.handleRunBackup},
 		{Method: "GET", Path: "/api/v1/backups/download", h: s.handleDownloadBackup},
 		{Method: "GET", Path: "/api/v1/backups/protection", h: s.handleGetDataProtection},
+		{Method: "GET", Path: "/api/v1/global-dns", h: s.handleGetGlobalDNS},
+		{Method: "PUT", Path: "/api/v1/global-dns", h: s.handleSetGlobalDNS},
+		{Method: "DELETE", Path: "/api/v1/global-dns", h: s.handleDeleteGlobalDNS},
+		{Method: "POST", Path: "/api/v1/global-dns/check", h: s.handleCheckGlobalDNS},
+		{Method: "GET", Path: "/api/v1/controllers", h: s.handleListControllers},
+		{Method: "POST", Path: "/api/v1/controllers", h: s.handleAddController},
+		{Method: "DELETE", Path: "/api/v1/controllers/{node}", h: s.handleRemoveController},
+		{Method: "POST", Path: "/api/v1/controllers/{node}/hand-over", h: s.handleHandOverController},
 		{Method: "GET", Path: "/api/v1/cluster-move", h: s.handleGetMove},
 		{Method: "POST", Path: "/api/v1/cluster-move", h: s.handleStartMove},
 		{Method: "DELETE", Path: "/api/v1/cluster-move", h: s.handleCancelMove},
@@ -501,6 +556,8 @@ func (s *Server) Routes() []Route {
 		{Method: "DELETE", Path: "/api/v1/backups/kept/{id}", h: s.handlePurgeKeptBackup},
 		{Method: "GET", Path: "/api/v1/network/mesh", h: s.handleMesh},
 		{Method: "PUT", Path: "/api/v1/nodes/{id}/schedulable", h: s.handleSetSchedulable},
+		{Method: "PUT", Path: "/api/v1/nodes/{id}/labels", h: s.handleSetNodeLabels},
+		{Method: "GET", Path: "/api/v1/nodes/place-suggestions", h: s.handlePlaceSuggestions},
 		{Method: "POST", Path: "/api/v1/nodes/{id}/drain", h: s.handleDrainNode},
 		{Method: "GET", Path: "/api/v1/projects", h: s.handleListProjects},
 		{Method: "POST", Path: "/api/v1/projects", h: s.handleCreateProject},
@@ -523,6 +580,7 @@ func (s *Server) Routes() []Route {
 		{Method: "PUT", Path: "/api/v1/databases/{database}/network", h: s.handleSetDatabaseNetwork},
 		{Method: "GET", Path: "/api/v1/databases/{database}/credentials", h: s.handleDatabaseCredentials},
 		{Method: "POST", Path: "/api/v1/databases/{database}/failover", h: s.handleFailoverDatabase},
+		{Method: "POST", Path: "/api/v1/databases/{database}/members/{member}/replace", h: s.handleReplaceDatabaseMember},
 		{Method: "GET", Path: "/api/v1/databases/{database}/metrics", h: s.handleDatabaseMetrics},
 		{Method: "GET", Path: "/api/v1/databases/{database}/events", h: s.handleDatabaseEvents},
 		{Method: "GET", Path: "/api/v1/databases/{database}/keys", h: s.handleScanDatabaseKeys},
@@ -635,6 +693,8 @@ func (s *Server) Routes() []Route {
 		{Method: "DELETE", Path: "/api/v1/domains/{zone}/records/{id}", h: s.handleDeleteDomainRecord},
 		{Method: "POST", Path: "/api/v1/domains/{zone}/records/point", h: s.handlePointDomain},
 		{Method: "POST", Path: "/api/v1/domains/{zone}/records/cleanup", h: s.handleCleanupDomainRecords},
+		{Method: "GET", Path: "/api/v1/domains/{zone}/follows", h: s.handleListFollowedNames},
+		{Method: "DELETE", Path: "/api/v1/domains/{zone}/follows/{name}", h: s.handleUnfollowName},
 		{Method: "GET", Path: "/api/v1/domains/challenge-server", h: s.handleGetChallengeServer},
 		{Method: "PUT", Path: "/api/v1/domains/challenge-server", h: s.handleUpdateChallengeServer},
 		{Method: "POST", Path: "/api/v1/domains/challenge-server/check", h: s.handleCheckChallengeServer},
@@ -700,6 +760,13 @@ func (s *Server) Routes() []Route {
 		{Method: "PUT", Path: "/api/v1/settings/smtp", h: s.handleSetSMTP},
 		{Method: "DELETE", Path: "/api/v1/settings/smtp", h: s.handleDeleteSMTP},
 		{Method: "POST", Path: "/api/v1/settings/smtp/test", h: s.handleTestSMTP},
+		{Method: "GET", Path: "/api/v1/readiness", h: s.handleGetReadiness},
+		{Method: "PUT", Path: "/api/v1/readiness/accepted", h: s.handleAcceptRisk},
+		{Method: "DELETE", Path: "/api/v1/readiness/accepted", h: s.handleUnacceptRisk},
+		{Method: "GET", Path: "/api/v1/settings/heartbeat", h: s.handleGetHeartbeat},
+		{Method: "PUT", Path: "/api/v1/settings/heartbeat", h: s.handleSetHeartbeat},
+		{Method: "DELETE", Path: "/api/v1/settings/heartbeat", h: s.handleDeleteHeartbeat},
+		{Method: "POST", Path: "/api/v1/settings/heartbeat/test", h: s.handleTestHeartbeat},
 		{Method: "GET", Path: "/api/v1/alerts/events", h: s.handleAlertEvents},
 		{Method: "GET", Path: "/api/v1/traffic", h: s.handleTraffic},
 		{Method: "GET", Path: "/api/v1/traffic/map", h: s.handleTrafficMap},
@@ -771,7 +838,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /branding/{file}", s.handleBrandingFile)
 	mux.Handle("/", spaHandler(s.web, s.brandIndex))
 
-	return s.recoverPanics(s.logRequests(checkOrigin(securityHeaders(s.blockChanges(mux)))))
+	return s.recoverPanics(s.logRequests(checkOrigin(securityHeaders(s.blockChanges(s.confirmed(mux))))))
 }
 
 func handleOpenAPI(w http.ResponseWriter, _ *http.Request) {

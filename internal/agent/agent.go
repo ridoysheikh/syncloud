@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -27,7 +28,9 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/ridoysheikh/syncloud/internal/agent/docker"
+	"github.com/ridoysheikh/syncloud/internal/agent/edgecache"
 	"github.com/ridoysheikh/syncloud/internal/agent/netcfg"
+	"github.com/ridoysheikh/syncloud/internal/agent/probe"
 	"github.com/ridoysheikh/syncloud/internal/agent/sysinfo"
 	"github.com/ridoysheikh/syncloud/internal/client"
 	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
@@ -55,6 +58,9 @@ type State struct {
 	Gateways []Endpoint `json:"gateways,omitempty"`
 	// Follow finds the controller again if it moves (a recovery).
 	Follow *Follow `json:"follow,omitempty"`
+	// Epoch is that of the newest leading controller seen. An older one is
+	// refused, so that a controller that was replaced commands nothing.
+	Epoch uint64 `json:"epoch,omitempty"`
 }
 
 // Join registers this machine with the controller using a join token. The
@@ -185,7 +191,8 @@ func RunWith(ctx context.Context, dataDir string, d *docker.Client, log *slog.Lo
 		}
 		c, err := grpc.NewClient(e.Address,
 			grpc.WithTransportCredentials(credentials.NewTLS(cfg)),
-			grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: 30 * time.Second, Timeout: 10 * time.Second, PermitWithoutStream: true}),
+			// A dead server is noticed within seventeen seconds.
+			grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: 12 * time.Second, Timeout: 5 * time.Second, PermitWithoutStream: true}),
 			// A blocked address fails sooner, so the next one is tried.
 			grpc.WithConnectParams(grpc.ConnectParams{Backoff: backoffConfig(), MinConnectTimeout: 10 * time.Second}),
 		)
@@ -197,6 +204,10 @@ func RunWith(ctx context.Context, dataDir string, d *docker.Client, log *slog.Lo
 	}
 	info := sysinfo.StaticInfo(ctx, "/")
 
+	vote := newWitness(dataDir, log)
+	vote.load(ctx)
+	defer vote.close()
+
 	runner := NewRunner(d, log)
 	go runner.Watch(ctx)
 	net, err := netcfg.New(dataDir, d, log, opts.Network)
@@ -205,7 +216,14 @@ func RunWith(ctx context.Context, dataDir string, d *docker.Client, log *slog.Lo
 	}
 	go net.Run(ctx)
 	runner.NetworkReady = net.Ready
-	runner.OnStart = net.Kick
+	started := make(chan struct{}, 1)
+	runner.OnStart = func() {
+		net.Kick()
+		select {
+		case started <- struct{}{}:
+		default:
+		}
+	}
 	logs := NewLogShipper(d, dataDir, log)
 	go logs.Run(ctx)
 	stats := NewTaskStats(d, log)
@@ -218,7 +236,19 @@ func RunWith(ctx context.Context, dataDir string, d *docker.Client, log *slog.Lo
 		renewBefore = 30 * 24 * time.Hour
 	}
 	a := &agentLink{info: info, runner: runner, net: net, logs: logs, stats: stats, execs: execs, advertise: opts.AdvertiseAddress, log: log,
-		dataDir: dataDir, certs: certs, renewBefore: renewBefore, extra: make(chan *agentv1.ConnectRequest, 8), state: st}
+		life: ctx, witness: vote, dataDir: dataDir, certs: certs, renewBefore: renewBefore, extra: make(chan *agentv1.ConnectRequest, 8), state: st,
+		features: []string{probe.Feature}}
+	go a.keepAddresses(ctx, d, started)
+	if opts.Network {
+		a.features = append(a.features, netcfg.Feature)
+		a.edgeCache = &edgecache.Cache{Dir: dataDir, Upstream: net.EdgeUpstream}
+		if ln, err := listenLocal(ctx, edgecache.Addr, a.edgeCache); err != nil {
+			log.Warn("no local copy of the edge's routes; Traefik asks the controller", "err", err)
+		} else {
+			defer ln.Close()
+			a.features = append(a.features, edgecache.Feature)
+		}
+	}
 	a.upgrade = &selfUpgrade{dataDir: dataDir, log: log, report: a.report}
 	if p, ok := upgrade.ReadAgentPending(dataDir); ok && p.Version == version.Version {
 		log.Info("upgraded agent starting; confirming once connected", "from", p.From)
@@ -227,8 +257,14 @@ func RunWith(ctx context.Context, dataDir string, d *docker.Client, log *slog.Lo
 	eps := st.endpoints()
 	log.Info("agent starting", "node", st.Name, "gateway", eps[0].Address, "version", version.Version)
 	idx, round := 0, 0
+	failed := -1           // the address whose session was just refused
 	var followed time.Time // when the controller's address was last looked up
 	for {
+		if len(eps) > 1 {
+			if i, ok := a.findLeader(ctx, eps, failed, conns, clientFor); ok {
+				idx = i
+			}
+		}
 		e := eps[idx]
 		gw, err := clientFor(e)
 		connected := false
@@ -245,7 +281,9 @@ func RunWith(ctx context.Context, dataDir string, d *docker.Client, log *slog.Lo
 		// A dropped session retries the same address; a failed one moves
 		// on to the next, waiting longer after each full round.
 		delay := 500 * time.Millisecond
+		failed = idx
 		if connected {
+			failed = -1
 			round = 0
 			delay = backoff(0)
 		} else if idx = (idx + 1) % len(eps); idx == 0 {
@@ -259,7 +297,7 @@ func RunWith(ctx context.Context, dataDir string, d *docker.Client, log *slog.Lo
 			}
 		}
 		if now := a.endpoints(); !slices.Equal(now, eps) {
-			eps, idx = now, 0 // the controller sent a new list
+			eps, idx, failed = now, 0, -1 // the controller sent a new list
 		}
 		log.Warn("disconnected from controller", "gateway", e.Address, "err", err, "next", eps[idx].Address, "retry_in", delay.Round(100*time.Millisecond))
 		select {
@@ -284,6 +322,11 @@ type agentLink struct {
 	certs       *certHolder
 	renewBefore time.Duration
 
+	edgeCache *edgecache.Cache // nil without networking
+	witness   *witness
+	life      context.Context // the agent's, beyond one session
+	features  []string        // told to the controller in Hello
+
 	mu         sync.Mutex
 	pendingKey []byte // key for an in-flight renewal
 	state      State  // Gateways is updated from Welcome
@@ -307,9 +350,15 @@ func (a *agentLink) session(ctx context.Context, gw agentv1.AgentGatewayServiceC
 			Hostname: info.Hostname, Os: info.OS, Kernel: info.Kernel, Arch: info.Arch,
 			CpuCores: int32(info.CPUCores), MemoryBytes: info.MemoryBytes, DiskBytes: info.DiskBytes,
 			DockerVersion:      info.DockerVersion,
+			Region:             info.Region,
+			Zone:               info.Zone,
+			Provider:           info.Provider,
+			Addresses:          info.Addresses,
 			WireguardPublicKey: a.net.PublicKey(), AdvertiseAddress: a.advertise,
 		},
-		Tasks: runner.Snapshot(ctx),
+		Tasks:      runner.Snapshot(ctx),
+		Features:   a.features,
+		GeoVersion: a.net.GeoTableVersion(),
 	}
 	runner.addVolumes(ctx, hello)
 	err = stream.Send(&agentv1.ConnectRequest{Msg: &agentv1.ConnectRequest_Hello{Hello: hello}})
@@ -328,8 +377,16 @@ func (a *agentLink) session(ctx context.Context, gw agentv1.AgentGatewayServiceC
 	if welcome == nil {
 		return false, errors.New("expected Welcome from controller")
 	}
+	if welcome.GetNotLeader() {
+		return false, errors.New("this controller is a standby")
+	}
+	if err := a.follows(welcome.GetEpoch()); err != nil {
+		return false, err
+	}
 	log.Info("connected to controller", "node_id", welcome.GetNodeId(), "gateway", via.Address, "traefik", via.ViaTraefik())
 	a.setGateways(welcome.GetGateways())
+	a.net.SetConnected(true)
+	defer a.net.SetConnected(false)
 
 	interval := time.Duration(welcome.GetHeartbeatIntervalSeconds()) * time.Second
 	if interval <= 0 {
@@ -344,6 +401,7 @@ func (a *agentLink) session(ctx context.Context, gw agentv1.AgentGatewayServiceC
 		a.report(req)
 	}
 	go func() { errc <- writer(ctx, stream, interval, runner, a.net, a.logs, a.stats, a.execs.out, a.extra) }()
+	go reportRTT(ctx, log, a.report)
 	go func() {
 		for {
 			msg, err := stream.Recv()
@@ -356,6 +414,12 @@ func (a *agentLink) session(ctx context.Context, gw agentv1.AgentGatewayServiceC
 				go runner.Run(ctx, m.RunTask.GetSpec())
 			case *agentv1.ConnectResponse_StopTask:
 				st := m.StopTask
+				if st.GetTaskId() == edgecache.TaskID && st.GetRemove() && a.edgeCache != nil {
+					// No longer a load balancer: drop its certificates' keys.
+					if err := a.edgeCache.Clear(); err != nil {
+						log.Warn("remove the edge's saved routes", "err", err)
+					}
+				}
 				go func() {
 					runner.Stop(ctx, st.GetTaskId(), time.Duration(st.GetTimeoutSeconds())*time.Second, st.GetRemove())
 					runner.RemoveVolumes(ctx, st.GetRemoveVolumes())
@@ -366,16 +430,28 @@ func (a *agentLink) session(ctx context.Context, gw agentv1.AgentGatewayServiceC
 				a.execs.handle(ctx, m.ExecInput)
 			case *agentv1.ConnectResponse_Discovery:
 				a.net.SubmitDiscovery(m.Discovery)
+			case *agentv1.ConnectResponse_DnsZones:
+				a.net.SubmitDNSZones(m.DnsZones)
+			case *agentv1.ConnectResponse_MeasuredTimes:
+				a.net.SubmitMeasuredTimes(m.MeasuredTimes)
+			case *agentv1.ConnectResponse_GeoTable:
+				a.net.SubmitGeoTable(m.GeoTable)
 			case *agentv1.ConnectResponse_ConfirmNetwork:
 				a.net.Confirm(m.ConfirmNetwork.GetGeneration())
 			case *agentv1.ConnectResponse_Certificate:
 				a.installCertificate(m.Certificate.GetCertificate())
+			case *agentv1.ConnectResponse_Voters:
+				go a.witness.apply(a.life, clusterFrom(m.Voters))
 			case *agentv1.ConnectResponse_PullImage:
 				go runner.PrePull(ctx, m.PullImage.GetImage(), m.PullImage.GetRegistryAuth(), m.PullImage.GetRegistryCa())
 			case *agentv1.ConnectResponse_UpgradeAgent:
 				a.upgrade.chunk(m.UpgradeAgent)
 			case *agentv1.ConnectResponse_DockerRequest:
 				go a.dockerRequest(ctx, m.DockerRequest)
+			case *agentv1.ConnectResponse_ProbeRequest:
+				go func(req *agentv1.ProbeRequest) {
+					a.report(&agentv1.ConnectRequest{Msg: &agentv1.ConnectRequest_ProbeReply{ProbeReply: probe.Do(ctx, req)}})
+				}(m.ProbeRequest)
 			case *agentv1.ConnectResponse_FollowAddress:
 				a.setFollow(m.FollowAddress)
 			}
@@ -495,4 +571,15 @@ func SetController(dataDir, gateway, controllerURL string) (State, error) {
 	}
 	out, _ := json.MarshalIndent(st, "", "  ")
 	return st, os.WriteFile(path, append(out, '\n'), 0o644)
+}
+
+// listenLocal serves h on a loopback address until the listener is closed.
+func listenLocal(ctx context.Context, addr string, h http.Handler) (net.Listener, error) {
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second}
+	go func() { _ = srv.Serve(ln) }()
+	return ln, nil
 }

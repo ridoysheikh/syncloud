@@ -50,6 +50,11 @@ type Settings struct {
 	HSTSSeconds    int  `json:"hstsSeconds"` // 0 sends no Strict-Transport-Security
 	Compress       bool `json:"compress"`    // gzip/brotli/zstd responses
 	MaxBodyMB      int  `json:"maxBodyMb"`   // request body limit, 0 = unlimited
+
+	// The linked provider load balancers (Phase 30c), not settings anyone
+	// types: who else may send the PROXY protocol, and X-Forwarded-*.
+	ProxyFrom     []string `json:"-"`
+	ForwardedFrom []string `json:"-"`
 }
 
 // DefaultUnhealthyAfter is the failed requests in a row after which Traefik
@@ -171,17 +176,22 @@ func (s Settings) StaticArgs() []string {
 	if read == "" {
 		read = DefaultReadTimeout
 	}
+	forwarded := union(s.TrustedIPs, s.ForwardedFrom)
+	proxy := s.ProxyFrom
+	if s.ProxyProtocol {
+		proxy = union(s.TrustedIPs, s.ProxyFrom)
+	}
 	for _, ep := range []string{"web", "websecure"} {
 		for k, v := range map[string]string{"readTimeout": read, "writeTimeout": s.WriteTimeout, "idleTimeout": s.IdleTimeout} {
 			if v != "" {
 				args = append(args, fmt.Sprintf("--entrypoints.%s.transport.respondingTimeouts.%s=%s", ep, k, v))
 			}
 		}
-		if len(s.TrustedIPs) > 0 {
-			args = append(args, fmt.Sprintf("--entrypoints.%s.forwardedHeaders.trustedIPs=%s", ep, strings.Join(s.TrustedIPs, ",")))
-			if s.ProxyProtocol {
-				args = append(args, fmt.Sprintf("--entrypoints.%s.proxyProtocol.trustedIPs=%s", ep, strings.Join(s.TrustedIPs, ",")))
-			}
+		if len(forwarded) > 0 {
+			args = append(args, fmt.Sprintf("--entrypoints.%s.forwardedHeaders.trustedIPs=%s", ep, strings.Join(forwarded, ",")))
+		}
+		if len(proxy) > 0 {
+			args = append(args, fmt.Sprintf("--entrypoints.%s.proxyProtocol.trustedIPs=%s", ep, strings.Join(proxy, ",")))
 		}
 	}
 	if s.HTTP3 {
@@ -203,6 +213,17 @@ func (s Settings) StaticArgs() []string {
 	}
 	slices.Sort(args[1:]) // map order must not change the spec (and restart Traefik)
 	return args
+}
+
+// union is a then what b adds, without repeats.
+func union(a, b []string) []string {
+	out := slices.Clone(a)
+	for _, v := range b {
+		if !slices.Contains(out, v) {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // WithStatic replaces the "--log.level" flag of base flags and appends the

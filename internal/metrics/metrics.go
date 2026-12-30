@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ridoysheikh/syncloud/internal/fanout"
 	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
 )
 
@@ -35,6 +36,7 @@ type Store struct {
 	http *http.Client
 	log  *slog.Logger
 	in   chan sample
+	copy *fanout.Writer
 
 	mu     sync.Mutex
 	latest map[string]latestSample // task ID -> newest container sample
@@ -140,7 +142,17 @@ func (s *Store) keep(ms []*agentv1.TaskMetrics) {
 
 // New returns a store writing to VictoriaMetrics at baseURL ("" disables it).
 func New(baseURL string, log *slog.Logger) *Store {
-	return &Store{url: strings.TrimSuffix(baseURL, "/"), http: &http.Client{Timeout: 15 * time.Second}, log: log, in: make(chan sample, 20000)}
+	url, client := strings.TrimSuffix(baseURL, "/"), &http.Client{Timeout: 15 * time.Second}
+	return &Store{url: url, http: client, log: log, in: make(chan sample, 20000), copy: &fanout.Writer{Local: url, Client: client}}
+}
+
+// Copy is how writes reach the store; give it a second one to keep a copy
+// there (Phase 30g).
+func (s *Store) Copy() *fanout.Writer { return s.copy }
+
+// post writes to path of the local store, and of its copy.
+func (s *Store) post(ctx context.Context, path string, body []byte) error {
+	return s.copy.Post(ctx, path, body)
 }
 
 // Add queues samples from a node's heartbeat; it never blocks.
@@ -200,17 +212,7 @@ func (s *Store) Run(ctx context.Context) {
 		if n == 0 {
 			return
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.url+"/api/v1/import/prometheus", bytes.NewReader(buf.Bytes()))
-		if err == nil {
-			var resp *http.Response
-			if resp, err = s.http.Do(req); err == nil {
-				resp.Body.Close()
-				if resp.StatusCode >= 300 {
-					err = fmt.Errorf("HTTP %d", resp.StatusCode)
-				}
-			}
-		}
-		if err != nil {
+		if err := s.post(ctx, "/api/v1/import/prometheus", buf.Bytes()); err != nil {
 			s.log.Warn("write task metrics", "samples", n, "err", err)
 		}
 		buf.Reset()

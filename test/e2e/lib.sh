@@ -19,6 +19,10 @@ for w in $WORKERS; do NODES+=("$E2E-$w"); done
 BIN=$(mktemp -d)
 # CACHE keeps large saved images between runs and for suites running side by
 # side; nodes see it read-only as /opt/cache.
+# NET_PREFIX (e.g. 10.213.77): the nodes get fixed addresses in that /24 and
+# keep them across a restart, as a server keeps its public address. Unset,
+# Docker may hand a restarted node another one.
+NET_PREFIX=${NET_PREFIX:-}
 CACHE=${E2E_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/syncloud-e2e}
 mkdir -p "$CACHE"
 
@@ -124,10 +128,20 @@ if [ "${WITH_POSTGRES:-0}" = 1 ]; then
 fi
 
 echo "== nodes"
-docker network create "$NET" >/dev/null
+# FREE_MEMORY_PERCENT: the nodes report this much memory free. A container
+# otherwise reports this computer's use, and the platform keeps tasks off
+# servers that are nearly full.
+local meminfo=()
+if [ -n "${FREE_MEMORY_PERCENT:-}" ]; then
+  awk -v p="$FREE_MEMORY_PERCENT" '/^MemTotal:/{t=$2; a=int(t*p/100); printf "MemTotal: %d kB\nMemFree: %d kB\nMemAvailable: %d kB\n", t, a, a}' /proc/meminfo >"$BIN/meminfo"
+  meminfo=(-v "$BIN/meminfo:/proc/meminfo:ro")
+fi
+docker network create ${NET_PREFIX:+--subnet "$NET_PREFIX.0/24"} "$NET" >/dev/null
+local addr=10 # below that: whatever Docker hands to a test's own containers
 for n in "${NODES[@]}"; do
-  docker run -d --privileged --name "$n" --hostname "${n#"$E2E"-}" --network "$NET" -v "$BIN:/opt/sc:ro" -v "$CACHE:/opt/cache:ro" \
+  docker run -d --privileged --name "$n" --hostname "${n#"$E2E"-}" --network "$NET" ${NET_PREFIX:+--ip "$NET_PREFIX.$addr"} -v "$BIN:/opt/sc:ro" -v "$CACHE:/opt/cache:ro" ${meminfo[@]+"${meminfo[@]}"} \
     syncloud-e2e-node dockerd -H unix:///var/run/docker.sock >/dev/null
+  addr=$((addr + 1))
 done
 # All nodes at once: loading images is the slowest part of the setup.
 local pids=() p
@@ -173,7 +187,17 @@ wait_mesh() {
     if [ "$applied" -eq ${#NODES[@]} ] && [ "$handshakes" -ge "$want" ]; then ok=1; break; fi
     sleep 2
   done
-  [ $ok = 1 ] || { echo "$m"; fail "mesh did not converge (applied=$applied handshakes=$handshakes)"; }
+  [ $ok = 1 ] || { echo "$m"; mesh_holders >&2; fail "mesh did not converge (applied=$applied handshakes=$handshakes)"; }
+}
+
+# mesh_holders: per node, the UDP sockets and their programs, and what the
+# agent last said (the nodes are removed after a failure).
+mesh_holders() {
+  local n
+  for n in "${NODES[@]}"; do
+    echo "--- $n UDP sockets"; x "$n" netstat -lnup 2>/dev/null || true
+    echo "--- $n agent"; x "$n" tail -n 8 /var/log/agent.log || true
+  done
 }
 
 # start_vlogs runs VictoriaLogs on the controller node like the system task.

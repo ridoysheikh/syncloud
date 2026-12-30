@@ -50,7 +50,10 @@ func skipped(rel string) bool {
 	// host/ and meta.json are written by every bundle (a restore leaves
 	// them in the data directory).
 	switch top, _, _ := strings.Cut(rel, "/"); top {
-	case "images", "upgrade", "host", MetaFile:
+	// ha/, ha.json and copy.json are this server's own part among the
+	// controllers: what it is, and whose data it holds. geodb/ is the location
+	// database, downloaded again when needed.
+	case "images", "upgrade", "host", "ha", "ha.json", "copy.json", "geodb", MetaFile:
 		return true
 	}
 	for _, part := range strings.Split(rel, "/") {

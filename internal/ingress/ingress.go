@@ -7,6 +7,7 @@ package ingress
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"maps"
@@ -18,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ridoysheikh/syncloud/internal/addresses"
 	"github.com/ridoysheikh/syncloud/internal/domain"
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
@@ -71,6 +73,9 @@ type Manager struct {
 	log *slog.Logger
 	// ControllerAddr is the controller's public IP (the default ingress).
 	ControllerAddr func(ctx context.Context) string
+	// EdgeNodes names the edge pool's nodes, which serve the default ingress
+	// too (nil: none).
+	EdgeNodes func() []string
 	// Resolve looks a host up (nil: the system resolver).
 	Resolve func(ctx context.Context, host string) ([]string, error)
 	// OnChange runs after any project's ingress changed (routes, replicas
@@ -117,17 +122,112 @@ func (m *Manager) nodeAddrs(ctx context.Context) (map[string]string, error) {
 	if m.NodeAddrs != nil {
 		return m.NodeAddrs(ctx)
 	}
+	all, err := m.NodeIPs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	addrs := map[string]string{} // node name -> the address used in DNS
+	for name, ips := range all {
+		addrs[name] = ips[0]
+	}
+	return addrs, nil
+}
+
+// NodeIPs are each node's public addresses, the one used in DNS first.
+// Floating IPs are left out: a node holds one only for a while.
+func (m *Manager) NodeIPs(ctx context.Context) (map[string][]string, error) {
 	nets, err := m.st.ListNodeNetworks(ctx)
 	if err != nil {
 		return nil, err
 	}
-	addrs := map[string]string{}
+	list, err := m.st.ListNodes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	links, err := m.st.ListFloatingIPs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	floating := func(ip string) bool {
+		return slices.ContainsFunc(links, func(f store.FloatingIP) bool { return f.IP == ip })
+	}
+	onIface := map[string][]string{} // node name -> addresses on its interfaces
+	for _, n := range list {
+		var info struct {
+			Addresses []string `json:"addresses"`
+		}
+		_ = json.Unmarshal([]byte(n.Info), &info)
+		onIface[n.Name] = slices.DeleteFunc(info.Addresses, floating)
+	}
+	out := map[string][]string{}
 	for _, n := range nets {
-		if h, _, err := net.SplitHostPort(n.Endpoint); err == nil {
-			addrs[n.NodeName] = h
+		seen, _, _ := net.SplitHostPort(n.Endpoint)
+		if floating(seen) {
+			seen = ""
+		}
+		all := addresses.List(n.NodeID, onIface[n.NodeName], seen)
+		sort.SliceStable(all, func(i, j int) bool { return all[i].Main && !all[j].Main })
+		if addresses.Main(all) == "" {
+			continue
+		}
+		for _, a := range all {
+			out[n.NodeName] = append(out[n.NodeName], a.IP)
 		}
 	}
-	return addrs, nil
+	return out, nil
+}
+
+// group is whose load balancer serves these nodes: the project's own, or the
+// default one ("").
+func group(project string, nodes []string) string {
+	if len(nodes) == 0 {
+		return ""
+	}
+	return project
+}
+
+// Extra are the addresses in front of the load balancer that serves a
+// project: floating IPs and provider load balancers (Phase 30c).
+func (m *Manager) Extra(ctx context.Context, project string) []string {
+	return m.extra(ctx, group(project, m.Nodes(project)))
+}
+
+func (m *Manager) extra(ctx context.Context, group string) []string {
+	links, err := m.st.ListFloatingIPs(ctx)
+	if err != nil {
+		m.log.Warn("ingress: floating IPs", "err", err)
+		return nil
+	}
+	var out []string
+	for _, f := range links {
+		if f.Project == group {
+			out = append(out, f.IP)
+		}
+	}
+	return append(out, m.balancerIPs(ctx, group)...)
+}
+
+func (m *Manager) balancerIPs(ctx context.Context, group string) (out []string) {
+	list, err := m.st.ListCloudBalancers(ctx)
+	if err != nil {
+		m.log.Warn("ingress: provider load balancers", "err", err)
+		return nil
+	}
+	for _, b := range list {
+		if b.Project == group {
+			out = append(out, strings.Fields(b.IPs)...)
+		}
+	}
+	return out
+}
+
+// Followed are the addresses a name that follows the load balancers holds: a
+// provider load balancer's where one is linked, else every one expected.
+func (m *Manager) Followed(ctx context.Context, project string) []string {
+	if ips := m.balancerIPs(ctx, group(project, m.Nodes(project))); len(ips) > 0 {
+		return ips
+	}
+	return m.Expected(ctx, project)
 }
 
 func (m *Manager) project(name string) (store.Project, bool) {
@@ -223,7 +323,8 @@ func (m *Manager) Addr(node string) string {
 // Expected are the addresses a project's custom domains must resolve to:
 // every ingress node's, or the controller's.
 func (m *Manager) Expected(ctx context.Context, project string) []string {
-	return m.expected(ctx, m.Nodes(project))
+	nodes := m.Nodes(project)
+	return append(m.expected(ctx, nodes), m.extra(ctx, group(project, nodes))...)
 }
 
 func (m *Manager) expected(ctx context.Context, nodes []string) []string {
@@ -234,7 +335,10 @@ func (m *Manager) expected(ctx context.Context, nodes []string) []string {
 				out = append(out, ip)
 			}
 		}
-		return out
+		if m.EdgeNodes == nil {
+			return out
+		}
+		nodes = m.EdgeNodes()
 	}
 	for _, n := range nodes {
 		if ip := m.Addr(n); ip != "" && !slices.Contains(out, ip) {
@@ -469,7 +573,7 @@ func (m *Manager) Check(ctx context.Context) bool {
 	}
 	changed := false
 	for _, p := range moving {
-		want := m.expected(ctx, p.IngressNodes)
+		want := append(m.expected(ctx, p.IngressNodes), m.extra(ctx, group(p.Name, p.IngressNodes))...)
 		mv := *p.IngressMove
 		mv.Moved = slices.Clone(mv.Moved)
 		pending := 0

@@ -24,6 +24,10 @@ What happens:
 
 **Tasks keep running** throughout. The dashboard and API are unavailable for a few seconds.
 
+## With standby controllers
+
+The [standby controllers](controller-ha.md) upgrade first, by themselves. With three or more voters the leader then hands over to an upgraded standby and upgrades after it. A standby that is not back with the new release within 5 minutes stops the upgrade before the leader is touched. With three or more voters, `syncloud-controller upgrade` on the host is refused: use the dashboard or `synctl system upgrade`.
+
 ## Upgrade the agents
 
 After a controller upgrade, nodes show their agent as outdated. Agents upgrade **one node at a time**, from **Settings → Updates**, or:

@@ -100,6 +100,8 @@ type sentinelView struct {
 	Replicas int    // replicas it knows
 	Peers    int    // other sentinels it knows
 	Flags    string
+	// DownAfter is how long a silence this sentinel takes as down.
+	DownAfter time.Duration
 }
 
 // sentinelState asks a sentinel for the primary and what it knows about it.
@@ -117,7 +119,8 @@ func sentinelState(ctx context.Context, cl *redis.Client, name string) (sentinel
 	}
 	r, _ := strconv.Atoi(kv["num-slaves"])
 	p, _ := strconv.Atoi(kv["num-other-sentinels"])
-	return sentinelView{Primary: kv["ip"], Replicas: r, Peers: p, Flags: kv["flags"]}, nil
+	down, _ := strconv.Atoi(kv["down-after-milliseconds"])
+	return sentinelView{Primary: kv["ip"], Replicas: r, Peers: p, Flags: kv["flags"], DownAfter: time.Duration(down) * time.Millisecond}, nil
 }
 
 func addr(ip string, port int) string { return net.JoinHostPort(ip, strconv.Itoa(port)) }

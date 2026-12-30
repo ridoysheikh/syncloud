@@ -142,7 +142,7 @@ func (m *Manager) Silenced() (string, bool) {
 	m.mu.Lock()
 	reason, configured := m.standby, m.cfg != nil
 	m.mu.Unlock()
-	if configured && m.claimPending() {
+	if configured && m.claimBlocks() {
 		return "it is taking over the recovery storage", true
 	}
 	return reason, reason != ""

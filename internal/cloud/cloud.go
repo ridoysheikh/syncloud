@@ -1,6 +1,7 @@
-// Package cloud creates and deletes servers through cloud provider APIs for
-// provider-backed node pools (§6.5). Each provider implements Provider;
-// servers carry a pool label so they can be listed back.
+// Package cloud talks to cloud providers' APIs: it creates and deletes servers
+// for provider-backed node pools (§6.5), where each implements Provider and
+// servers carry a pool label so they can be listed back, and it moves floating
+// IPs between servers (Phase 30c, AddressProvider).
 package cloud
 
 import (
@@ -12,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -49,10 +51,23 @@ type Provider interface {
 type Config struct {
 	Token string `json:"token,omitempty"` // hetzner, digitalocean, webhook (optional bearer)
 	URL   string `json:"url,omitempty"`   // webhook; base URL override for the others (tests)
+	// aws
+	AccessKeyID string `json:"accessKeyId,omitempty"`
+	SecretKey   string `json:"secretKey,omitempty"`
+	Region      string `json:"region,omitempty"`
+	// contabo (its API user signs in with a password grant)
+	ClientID     string `json:"clientId,omitempty"`
+	ClientSecret string `json:"clientSecret,omitempty"`
+	Username     string `json:"username,omitempty"`
+	Password     string `json:"password,omitempty"`
+	AuthURL      string `json:"authUrl,omitempty"` // override (tests)
 }
 
-// Types lists the supported providers.
-var Types = []string{"hetzner", "digitalocean", "webhook"}
+var awsRegion = regexp.MustCompile(`^[a-z]{2}(-[a-z]+)+-[0-9]$`)
+
+// Types lists the supported providers. Server pools use the first three; aws
+// and contabo only move floating IPs.
+var Types = []string{"hetzner", "digitalocean", "webhook", "aws", "contabo"}
 
 // Validate checks a configuration and returns a summary safe to show.
 func (c Config) Validate(typ string) (string, error) {
@@ -68,6 +83,16 @@ func (c Config) Validate(typ string) (string, error) {
 			return "", errors.New("url must be an http(s) URL")
 		}
 		return u.Host, nil
+	case "aws":
+		if len(c.AccessKeyID) < 16 || len(c.SecretKey) < 16 || !awsRegion.MatchString(c.Region) {
+			return "", errors.New("an access key ID, its secret and a region (like eu-central-1) are required")
+		}
+		return "AWS key …" + c.AccessKeyID[len(c.AccessKeyID)-4:] + " in " + c.Region, nil
+	case "contabo":
+		if c.ClientID == "" || c.ClientSecret == "" || c.Username == "" || c.Password == "" {
+			return "", errors.New("the client ID, client secret, API user and API password are required")
+		}
+		return "Contabo API user " + c.Username, nil
 	}
 	return "", fmt.Errorf("type must be one of %s", strings.Join(Types, ", "))
 }
@@ -90,6 +115,8 @@ func New(typ string, c Config) (Provider, error) {
 		return &digitalOcean{api{base: base, token: c.Token, http: h}}, nil
 	case "webhook":
 		return &webhook{api{base: c.URL, token: c.Token, http: h}}, nil
+	case "aws", "contabo":
+		return nil, fmt.Errorf("%s only moves floating IPs: servers cannot be created there", typ)
 	}
 	return nil, fmt.Errorf("unknown provider type %q", typ)
 }

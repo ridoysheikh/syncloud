@@ -525,8 +525,13 @@ func (s *Server) handlePointDomain(w http.ResponseWriter, r *http.Request) {
 		Project string   `json:"project"`
 		Proxied *bool    `json:"proxied"`
 		TTL     int      `json:"ttl"`
+		Follow  bool     `json:"follow"`
 	}
 	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if req.Follow && len(req.Targets) > 0 {
+		writeError(w, http.StatusBadRequest, CodeBadRequest, "a name that follows the load balancers holds their addresses: leave targets empty")
 		return
 	}
 	plan := r.URL.Query().Get("plan") == "true"
@@ -536,13 +541,10 @@ func (s *Server) handlePointDomain(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	targets := req.Targets
-	if len(targets) == 0 && req.Project != "" && s.ingress != nil {
-		targets = s.ingress.Expected(r.Context(), req.Project)
-	}
-	if len(targets) == 0 && s.detector != nil {
-		if ip, err := s.detector.PublicIP(r.Context()); err == nil {
-			targets = []string{ip}
-		}
+	if req.Follow && s.dns.Balancers != nil {
+		targets = s.dns.Balancers(r.Context(), req.Project)
+	} else if len(targets) == 0 {
+		targets = s.ingressAddresses(r.Context(), req.Project)
 	}
 	res, err := s.dns.Point(r.Context(), zone, dns.PointInput{Name: name, Targets: targets, Proxied: req.Proxied, TTL: req.TTL, Owner: dns.Owner{Kind: "point", ID: name}}, plan, replace)
 	if err != nil {
@@ -550,10 +552,66 @@ func (s *Server) handlePointDomain(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !plan {
+		switch {
+		case req.Follow:
+			err = s.dns.Follow(r.Context(), zone, dns.PointInput{Name: name, Project: req.Project, Proxied: req.Proxied})
+		case len(req.Targets) > 0:
+			// Chosen addresses: following would put the others back.
+			if err = s.dns.Unfollow(r.Context(), zone, name); errors.Is(err, dns.ErrNotFound) {
+				err = nil
+			}
+		}
+		if err != nil {
+			s.dnsError(w, "follow the load balancers", err)
+			return
+		}
 		u, _ := currentUser(r.Context())
-		s.audit(r, u.ID, "domain:PointDomain", recordSRN(zone, name), map[string]any{"targets": targets})
+		s.audit(r, u.ID, "domain:PointDomain", recordSRN(zone, name), map[string]any{"targets": targets, "follow": req.Follow})
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+// handleListFollowedNames lists the names that follow the load balancers.
+func (s *Server) handleListFollowedNames(w http.ResponseWriter, r *http.Request) {
+	if !s.requireDNS(w) {
+		return
+	}
+	zone := dns.Fqdn(r.PathValue("zone"))
+	if _, err := s.dns.Zone(r.Context(), zone); err != nil {
+		s.dnsError(w, "list followed names", err)
+		return
+	}
+	list, err := s.dns.Following(r.Context(), zone)
+	if err != nil {
+		s.dnsError(w, "list followed names", err)
+		return
+	}
+	out := list[:0]
+	for _, f := range list {
+		if s.decideRecord(r, "domain:ListDomainRecords", recordSRN(zone, f.Name), "A").Allowed {
+			out = append(out, f)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": out})
+}
+
+// handleUnfollowName stops a name following; its records stay.
+func (s *Server) handleUnfollowName(w http.ResponseWriter, r *http.Request) {
+	if !s.requireDNS(w) {
+		return
+	}
+	zone := dns.Fqdn(r.PathValue("zone"))
+	name := qualify(zone, r.PathValue("name"))
+	if !s.authorizeRecord(w, r, "domain:PointDomain", zone, name, "A") || !s.authorizeRecord(w, r, "domain:PointDomain", zone, name, "AAAA") {
+		return
+	}
+	if err := s.dns.Unfollow(r.Context(), zone, name); err != nil {
+		s.dnsError(w, "stop following", err)
+		return
+	}
+	u, _ := currentUser(r.Context())
+	s.audit(r, u.ID, "domain:PointDomain", recordSRN(zone, name), map[string]any{"follow": false})
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) handleCleanupDomainRecords(w http.ResponseWriter, r *http.Request) {
