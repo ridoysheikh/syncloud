@@ -24,10 +24,19 @@ SVC=localhost:7070/api/v1/projects/shop/environments/production/services
 api -X PUT "$SVC/web" -d '{"image":"busybox:1.37","command":["httpd","-f","-p","8080","-h","/etc"],"ports":[{"container":8080}],"resources":{"cpu":0.05,"memory":16},"desiredCount":2}' >/dev/null
 api -X PUT "$SVC/flaky" -d '{"image":"busybox:1.37","command":["sh","-c","while true; do printf \"HTTP/1.1 503 Service Unavailable\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n\" | nc -l -p 8080; done"],"ports":[{"container":8080}],"resources":{"cpu":0.05,"memory":16}}' >/dev/null
 get() { x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -H "Host: $1" "http://127.0.0.1:8080$2" || true; }
-for _ in $(seq 1 60); do [ "$(get web-production-shop.localhost /hostname)" = 200 ] && break; sleep 2; done
-[ "$(get web-production-shop.localhost /hostname)" = 200 ] || fail "web is not routed"
-for _ in $(seq 1 60); do [ "$(get flaky-production-shop.localhost /)" = 503 ] && break; sleep 2; done
+# Both checks must be answers only the service itself gives: the dashboard
+# answers any path with 200 until the route exists, and a route with no ready
+# task answers 503 with Traefik's own body.
+web() { get web-production-shop.localhost /nope; }
+flaky() { x $E2E-ctl curl -s -o /dev/null -w '%{http_code} %{size_download}' -H "Host: flaky-production-shop.localhost" http://127.0.0.1:8080/ || true; }
+for _ in $(seq 1 60); do [ "$(web)" = 404 ] && break; sleep 2; done
+[ "$(web)" = 404 ] && [ "$(get web-production-shop.localhost /hostname)" = 200 ] || fail "web is not routed"
+for _ in $(seq 1 60); do [ "$(flaky)" = "503 0" ] && break; sleep 2; done
+[ "$(flaky)" = "503 0" ] || fail "flaky is not routed: $(flaky)"
 echo "  ✓ web (2 tasks) and flaky (answers 503) routed by Traefik"
+# A rate is the rise of a counter: each status must be collected once (every
+# 10 s) before the load, or a counter that starts at its total never rises.
+sleep 12
 
 echo "== load"
 x $E2E-ctl sh -c '
@@ -46,8 +55,13 @@ echo "$r" | grep -q '"p95Ms":[0-9.]*[1-9]' || fail "web latency missing: $r"
 route flaky | grep -q '"errors5xx":[0-9.]*[1-9]' || fail "flaky 5xx missing: $(route flaky)"
 p50=$(echo "$r" | grep -o '"p50Ms":[0-9.]*' | cut -d: -f2)
 awk -v v="$p50" 'BEGIN { exit !(v > 0 && v < 25) }' || fail "web p50 is ${p50}ms: Traefik's latency buckets are too coarse"
-for _ in $(seq 1 30); do api "$SVC/web/traffic?range=15m" | grep -q '"key":"4xx"' && break; sleep 2; done
-t=$(api "$SVC/web/traffic?range=15m")
+# The 4xx series is there from the warm-up; latency appears only once a point
+# of the chart covers requests of the load.
+for _ in $(seq 1 30); do
+  t=$(api "$SVC/web/traffic?range=15m")
+  [[ $t == *'"key":"4xx"'* && $t == *'"key":"p95"'* ]] && break
+  sleep 2
+done
 echo "$t" | grep -q '"key":"2xx"' || fail "no 2xx series: $t"
 echo "$t" | grep -q '"key":"4xx"' || fail "no 4xx series"
 echo "$t" | grep -q '"key":"p95"' || fail "no latency series"

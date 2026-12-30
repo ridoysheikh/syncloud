@@ -73,7 +73,8 @@ grep -q -- '--entrypoints.websecure.forwardedHeaders.trustedIPs=10.0.0.0/8' <<<"
 code=$(x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -b /tmp/jar -H 'content-type: application/json' -H 'Origin: http://localhost:7070' -X PUT $P/traefik/settings -d '{"proxyProtocol":true}')
 [ "$code" = 400 ] || fail "PROXY protocol without trusted proxies accepted ($code)"
 cfg=$(api $P/traefik/config)
-grep -q '"options":{"default":{"minVersion":"VersionTLS13"}}' <<<"$cfg" || fail "tls options: $cfg"
+# the default options also list the ALPN protocols
+grep -q '"options":{"default":{[^}]*"minVersion":"VersionTLS13"' <<<"$cfg" || fail "tls options: $cfg"
 echo "  ✓ settings saved and validated; TLS options and default middlewares are served"
 
 echo "== service from a connected repository"
