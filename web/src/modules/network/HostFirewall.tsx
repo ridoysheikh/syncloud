@@ -216,12 +216,12 @@ export function SSHAccessPanel() {
                 hint="Per source address; slows down password guessing."
               />
               {v.rate > 0 && (
-                <div className="flex flex-wrap items-end gap-1.5">
+                <div className="flex flex-wrap items-start gap-1.5">
                   <Field label="Per minute">
-                    <Input type="number" min={1} max={10000} value={v.rate} onChange={(e) => setV({ ...v, rate: Number(e.target.value) })} className="w-24" />
+                    <Input type="number" min={1} max={10000} presets={[5, 10, 30, 60]} value={v.rate} onChange={(e) => setV({ ...v, rate: Number(e.target.value) })} className="w-24" />
                   </Field>
                   <Field label="Burst">
-                    <Input type="number" min={1} max={10000} value={v.burst} onChange={(e) => setV({ ...v, burst: Number(e.target.value) })} className="w-24" />
+                    <Input type="number" min={1} max={10000} presets={[5, 10, 20]} value={v.burst} onChange={(e) => setV({ ...v, burst: Number(e.target.value) })} className="w-24" />
                   </Field>
                 </div>
               )}
@@ -236,7 +236,7 @@ export function SSHAccessPanel() {
               />
               {v.autoBan && (
                 <Field label="Ban for (minutes)">
-                  <Input type="number" min={1} max={10080} value={v.banMinutes} onChange={(e) => setV({ ...v, banMinutes: Number(e.target.value) })} className="w-24" />
+                  <Input type="number" min={1} max={10080} unit="min" presets={[{ value: 10, label: "10 min" }, { value: 60, label: "1 h" }, { value: 1440, label: "1 day" }]} value={v.banMinutes} onChange={(e) => setV({ ...v, banMinutes: Number(e.target.value) })} className="w-24" />
                 </Field>
               )}
             </div>

@@ -190,7 +190,7 @@ export function TraefikPage() {
                 </Select>
               </Field>
               <Field label="HSTS max-age (seconds)" hint="0 = no Strict-Transport-Security header. One year is 31536000.">
-                <Input type="number" min={0} value={form.hstsSeconds} onChange={(e) => num("hstsSeconds", e.target.value)} />
+                <Input type="number" min={0} unit="s" presets={[{ value: 0, label: "off" }, { value: 86400, label: "1 day" }, { value: 31536000, label: "1 year" }]} value={form.hstsSeconds} onChange={(e) => num("hstsSeconds", e.target.value)} />
               </Field>
             </div>
             <Toggle
@@ -206,16 +206,16 @@ export function TraefikPage() {
           <div className="flex max-w-3xl flex-col gap-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Retry attempts" hint="On another task, idempotent requests only. 0 turns retries off.">
-                <Input type="number" min={0} max={10} value={form.retryAttempts} onChange={(e) => num("retryAttempts", e.target.value)} />
+                <Input type="number" min={0} max={10} presets={[0, 2, 3]} value={form.retryAttempts} onChange={(e) => num("retryAttempts", e.target.value)} />
               </Field>
               <Field
                 label="Failed requests before a task is taken out"
                 hint="Requests to one task that must fail in a row before Traefik stops sending it traffic for 10 seconds. Default 10."
               >
-                <Input type="number" min={1} max={1000} value={form.unhealthyAfter} onChange={(e) => num("unhealthyAfter", e.target.value)} />
+                <Input type="number" min={1} max={1000} presets={[1, 3, 5]} value={form.unhealthyAfter} onChange={(e) => num("unhealthyAfter", e.target.value)} />
               </Field>
               <Field label="Request body limit (MiB)" hint="0 = unlimited. Larger uploads get 413.">
-                <Input type="number" min={0} value={form.maxBodyMb} onChange={(e) => num("maxBodyMb", e.target.value)} />
+                <Input type="number" min={0} unit="MiB" presets={[1, 10, 100, 1024]} value={form.maxBodyMb} onChange={(e) => num("maxBodyMb", e.target.value)} />
               </Field>
             </div>
             <Toggle
@@ -282,7 +282,7 @@ export function TraefikPage() {
             {dur("dialTimeout", "Connect timeout", "Default 5s: long enough for a slow handshake over the private network, short enough that a request to a crashed node's task is retried elsewhere.")}
             {dur("responseHeaderTimeout", "Response header timeout", "Wait for the app's first byte. Default none.")}
             <Field label="Idle connections per task" hint="0 = Traefik default (200).">
-              <Input type="number" min={0} value={form.maxIdleConnsPerHost} onChange={(e) => num("maxIdleConnsPerHost", e.target.value)} />
+              <Input type="number" min={0} presets={[32, 200, 500]} value={form.maxIdleConnsPerHost} onChange={(e) => num("maxIdleConnsPerHost", e.target.value)} />
             </Field>
           </div>
         </FormSection>

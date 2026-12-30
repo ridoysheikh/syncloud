@@ -1,17 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Activity,
-  Boxes,
-  Check,
-  Copy,
-  Eraser,
-  Eye,
-  Search,
-  Tag,
-  Trash2,
-} from "lucide-react";
+import { Activity, Boxes, Check, Copy, Eraser, Eye, Tag, Trash2 } from "lucide-react";
 import { usePaged } from "@/lib/paged";
 import { api, ApiError } from "@/lib/api";
 import { useStreamTopic } from "@/lib/stream";
@@ -36,7 +26,7 @@ import { StoragePanel } from "./StoragePanel";
 import { UsagePanel, useUsage } from "./UsagePanel";
 import { ImageDetails } from "./ImageDetails";
 import { RepoOverview, deleteRepository, useRepos, useRepoUsers, type Repository } from "./RepoList";
-import { SearchSelect } from "@/ui/select";
+import { SearchSelect, Combobox } from "@/ui/select";
 import {
   groupImages,
   isIdTag,
@@ -50,6 +40,7 @@ import { Dialog } from "@/ui/Dialog";
 import { Segmented } from "@/ui/choice";
 import { alertDialog, confirmAction, confirmDialog } from "@/ui/dialogs";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
+import { IMAGE_TAGS } from "@/modules/suggest";
 
 interface RegistryEvent {
   id: number;
@@ -631,10 +622,10 @@ function TagDialog({
           label="New tag"
           hint="Nothing is copied: the tag points at the same image. An existing tag with this name moves here."
         >
-          <Input
+          <Combobox suggestions={IMAGE_TAGS}
             autoFocus
             value={tag}
-            onChange={(e) => setTag(e.target.value)}
+            onChange={(v) => setTag(v)}
             placeholder="v1.4.0"
             className="font-mono"
           />
@@ -881,12 +872,11 @@ export function RepositoriesPage() {
               >
                 <div className="flex items-center gap-2 py-2">
                   <div className="relative w-full max-w-xs">
-                    <Search className="text-faint pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
-                    <Input
+                    <Input type="search"
                       value={q}
                       onChange={(e) => setQ(e.target.value)}
                       placeholder="Search tag, branch or digest"
-                      className="h-7 pl-7 text-xs"
+                      className="h-7 text-xs"
                     />
                   </div>
                   <span className="text-faint text-xs">

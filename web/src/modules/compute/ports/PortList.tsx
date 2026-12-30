@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ExternalLink, Plus, Trash2 } from "lucide-react";
 import { Button, Field, IconButton, Input, Toggle } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
-import { Select } from "@/ui/select";
+import { Select, Combobox } from "@/ui/select";
 import { gap } from "@/ui/cn";
 import { Group } from "@/ui/Panel";
 import { useBaseDomain } from "@/modules/databases/Network";
@@ -24,6 +24,7 @@ import {
 } from "./model";
 import { AddressList } from "@/modules/network/AddressList";
 import { splitList } from "@/ui/PickList";
+import { HEALTH_PATHS, HEALTH_COMMANDS } from "@/modules/suggest";
 
 /* The one list of a service's ports: each port is a group headed by what it is
    and how clients reach it, with its settings in labelled parts under that.
@@ -301,7 +302,7 @@ function Row({
       }
     >
       <Part title="The port">
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-wrap items-start gap-2">
           <Field label="Name">
             <Input
               value={r.name}
@@ -319,7 +320,7 @@ function Row({
           </Field>
           <Field label="Container port">
             <Input
-              value={r.container}
+              presets={[80, 3000, 5000, 8000, 8080]} value={r.container}
               onChange={(e) => onChange({ container: digits(e.target.value) })}
               inputMode="numeric"
               className="w-24 font-mono"
@@ -519,23 +520,23 @@ function Health({ value: h, rows, onChange }: { value: HealthForm; rows: PortRow
         )}
         {type === "http" && (
           <Field label="Path">
-            <Input value={h.path} onChange={(e) => onChange({ ...h, path: e.target.value })} className="w-48 font-mono" spellCheck={false} />
+            <Combobox suggestions={HEALTH_PATHS} value={h.path} onChange={(v) => onChange({ ...h, path: v })} className="w-48 font-mono" />
           </Field>
         )}
         {type === "cmd" && (
           <Field label="Command (exit 0 = healthy)">
-            <Input
+            <Combobox suggestions={HEALTH_COMMANDS}
               value={h.command}
-              onChange={(e) => onChange({ ...h, command: e.target.value })}
+              onChange={(v) => onChange({ ...h, command: v })}
               placeholder="pg_isready -q"
               className="w-72 max-w-full font-mono"
-              spellCheck={false}
+             
             />
           </Field>
         )}
         {type !== "none" && (
           <Field label="Every (s)">
-            <Input value={h.interval} onChange={(e) => onChange({ ...h, interval: digits(e.target.value) })} inputMode="numeric" className="w-20" />
+            <Input type="number" min={1} step={5} unit="s"  value={h.interval} onChange={(e) => onChange({ ...h, interval: digits(e.target.value) })} inputMode="numeric" className="w-20" />
           </Field>
         )}
       </div>

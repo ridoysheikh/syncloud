@@ -350,7 +350,10 @@ export function SearchSelect(props: Parameters<typeof Select>[0]) {
 /** Most suggestions shown at once. */
 const SUGGEST_MAX = 50;
 
-/** A text field with filtered suggestions; any value can be typed. */
+/** A suggested value, alone or with a note about it. */
+export type Suggestion = string | { value: string; hint?: ReactNode };
+
+/** A search-select that also takes a value of your own. */
 export function Combobox({
   value,
   onChange,
@@ -363,24 +366,32 @@ export function Combobox({
 }: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "list"> & {
   value: string;
   onChange: (value: string) => void;
-  suggestions: string[];
+  suggestions: Suggestion[];
   /** No field styling (for an input inside a styled container). */
   bare?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const anchor = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLSpanElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const baseId = useId();
 
+  const all = useMemo(() => {
+    const seen = new Map<string, { value: string; hint?: ReactNode }>();
+    for (const s of suggestions) {
+      const o = typeof s === "string" ? { value: s } : s;
+      if (!seen.has(o.value)) seen.set(o.value, o);
+    }
+    return [...seen.values()];
+  }, [suggestions]);
+  const known = all.some((o) => o.value === value);
   const shown = useMemo(() => {
     // A chosen value must not filter the other choices away.
-    const q = suggestions.includes(value) ? "" : value.trim().toLowerCase();
-    return [...new Set(suggestions)]
-      .filter((s) => s !== value && s.toLowerCase().includes(q))
-      .slice(0, SUGGEST_MAX);
-  }, [suggestions, value]);
-  const visible = open && shown.length > 0;
+    const q = known ? "" : value.trim().toLowerCase();
+    return all.filter((o) => `${o.value} ${typeof o.hint === "string" ? o.hint : ""}`.toLowerCase().includes(q)).slice(0, SUGGEST_MAX);
+  }, [all, value, known]);
+  const visible = open && shown.length > 0 && !(shown.length === 1 && shown[0]!.value === value);
 
   const take = (s: string) => {
     onChange(s);
@@ -396,7 +407,7 @@ export function Combobox({
     }
     if (visible && e.key === "Enter" && shown[active]) {
       e.preventDefault();
-      take(shown[active]!);
+      take(shown[active]!.value);
       return;
     }
     if (visible && e.key === "Escape") {
@@ -410,73 +421,90 @@ export function Combobox({
     onKeyDown?.(e);
   };
 
+  const arrow = !bare && all.length > 0;
+  const field = (
+    <input
+      {...props}
+      ref={input}
+      value={value}
+      onChange={(e) => {
+        onChange(e.target.value);
+        setOpen(true);
+        setActive(-1);
+      }}
+      onFocus={(e) => {
+        setOpen(true);
+        onFocus?.(e);
+      }}
+      onClick={() => setOpen(true)}
+      onKeyDown={keyDown}
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded={visible}
+      aria-controls={visible ? `${baseId}-list` : undefined}
+      aria-activedescendant={visible && active >= 0 ? `${baseId}-o${active}` : undefined}
+      autoComplete="off"
+      spellCheck={false}
+      className={
+        bare
+          ? className
+          : cn("bg-bg border-control placeholder:text-faint focus:border-line-accent hover:border-line-accent rounded-input h-full w-full min-w-0 border px-2 text-sm outline-none", arrow && "pr-7")
+      }
+    />
+  );
+
   return (
     <>
-      <input
-        {...props}
-        ref={anchor}
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value);
-          setOpen(true);
-          setActive(-1);
-        }}
-        onFocus={(e) => {
-          setOpen(true);
-          onFocus?.(e);
-        }}
-        onClick={() => setOpen(true)}
-        onKeyDown={keyDown}
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={visible}
-        aria-controls={visible ? `${baseId}-list` : undefined}
-        aria-activedescendant={
-          visible && active >= 0 ? `${baseId}-o${active}` : undefined
-        }
-        autoComplete="off"
-        spellCheck={false}
-        className={cn(
-          !bare && [
-            "bg-bg border-control placeholder:text-faint focus:border-line-accent rounded-input border px-2 text-sm outline-none",
-            // As Input: a width or height from the caller replaces the default.
-            !/(^|\s)w-/.test(className ?? "") && "w-full",
-            !/(^|\s)h-/.test(className ?? "") && "h-8",
-          ],
-          className,
-        )}
-      />
-      <Popup
-        open={visible}
-        anchor={anchor}
-        popup={popup}
-        onClose={() => setOpen(false)}
-        maxHeight={240}
-      >
-        <div
-          id={`${baseId}-list`}
-          role="listbox"
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1"
-        >
-          {shown.map((s, i) => (
-            <div
-              key={s}
-              id={`${baseId}-o${i}`}
-              role="option"
-              aria-selected={i === active}
-              title={s}
+      {bare ? (
+        <span ref={box} className="contents">
+          {field}
+        </span>
+      ) : (
+        <span ref={box} className={cn("relative inline-flex min-w-0 text-sm", !/(^|\s)(w-|flex-1)/.test(className ?? "") && "w-full", !/(^|\s)h-/.test(className ?? "") && "h-8", className)}>
+          {field}
+          {arrow && (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-hidden
+              disabled={props.disabled}
               onMouseDown={(e) => e.preventDefault()}
-              onMouseMove={() => active !== i && setActive(i)}
-              onClick={() => take(s)}
-              className={cn(
-                "text-fg cursor-pointer truncate rounded-sm px-2 py-1 font-mono text-xs",
-                i === active && "bg-hover",
-              )}
+              onClick={() => {
+                if (visible) return setOpen(false);
+                input.current?.focus();
+                setOpen(true);
+              }}
+              className="text-muted hover:text-fg absolute inset-y-0 right-0 flex w-7 items-center justify-center"
             >
-              {s}
-            </div>
-          ))}
+              <ChevronDown className={cn("size-3.5 transition-transform", visible && "rotate-180")} />
+            </button>
+          )}
+        </span>
+      )}
+      <Popup open={visible} anchor={bare ? input : box} popup={popup} onClose={() => setOpen(false)} maxHeight={260}>
+        <div id={`${baseId}-list`} role="listbox" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
+          {shown.map((o, i) => {
+            const on = o.value === value;
+            return (
+              <div
+                key={o.value}
+                id={`${baseId}-o${i}`}
+                role="option"
+                aria-selected={on}
+                title={o.value}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseMove={() => active !== i && setActive(i)}
+                onClick={() => take(o.value)}
+                className={cn("flex min-w-0 cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-xs", on ? "text-accent" : "text-fg", i === active && "bg-hover")}
+              >
+                <span className="min-w-0 flex-1 truncate font-mono">{o.value}</span>
+                {o.hint && <span className="text-muted shrink-0 truncate">{o.hint}</span>}
+                <span className="flex size-3.5 shrink-0 items-center justify-center">{on && <Check className="size-3.5" strokeWidth={2.5} />}</span>
+              </div>
+            );
+          })}
         </div>
+        {value && !known && <div className="border-line text-faint shrink-0 border-t px-2 py-1 text-xs">Or keep what you typed.</div>}
       </Popup>
     </>
   );

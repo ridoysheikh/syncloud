@@ -263,7 +263,7 @@ function Settings({
               type="number"
               min={1}
               max={168}
-              value={f.everyHours}
+              unit="h" presets={[1, 6, 24]} value={f.everyHours}
               onChange={(e) =>
                 setF({ ...f, everyHours: Number(e.target.value) })
               }
@@ -274,7 +274,7 @@ function Settings({
               type="number"
               min={1}
               max={500}
-              value={f.keep}
+              presets={[3, 7, 14, 30]} value={f.keep}
               onChange={(e) => setF({ ...f, keep: Number(e.target.value) })}
             />
           </Field>

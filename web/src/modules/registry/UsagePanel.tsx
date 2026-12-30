@@ -162,7 +162,7 @@ export function UsagePanel() {
         </div>
       </div>
       <div className="border-line mt-3 border-t py-2">
-        <Input
+        <Input type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Filter repositories"

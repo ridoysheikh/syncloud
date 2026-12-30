@@ -21,6 +21,8 @@ import {
   releaseCommandsError,
   type CommandRow,
 } from "./ReleaseCommandList";
+import { Combobox } from "@/ui/select";
+import { TEST_COMMANDS, RUN_COMMANDS, BUILD_VARS } from "@/modules/suggest";
 
 /* Service › Deploy: image updates, command, release commands, build settings, rollout. */
 
@@ -300,18 +302,18 @@ function BuildSettingsForm({
           </p>
           {checks.map((c, i) => (
             <div key={i} className="flex items-center gap-1">
-              <Input
+              <Combobox suggestions={TEST_COMMANDS}
                 value={c}
-                onChange={(e) => {
+                onChange={(v) => {
                   touch();
                   setChecks(
-                    checks.map((x, j) => (j === i ? e.target.value : x)),
+                    checks.map((x, j) => (j === i ? v : x)),
                   );
                 }}
                 placeholder="npm test"
                 aria-label={`Check ${i + 1}`}
                 className="font-mono"
-                spellCheck={false}
+               
               />
               <IconButton
                 label="Remove"
@@ -352,15 +354,15 @@ function BuildSettingsForm({
               ] as const
             ).map(([k, label, ph]) => (
               <Field key={k} label={label}>
-                <Input
+                <Combobox suggestions={RUN_COMMANDS}
                   value={cmds[k]}
-                  onChange={(e) => {
+                  onChange={(v) => {
                     touch();
-                    setCmds({ ...cmds, [k]: e.target.value });
+                    setCmds({ ...cmds, [k]: v });
                   }}
                   placeholder={ph}
                   className="font-mono"
-                  spellCheck={false}
+                 
                 />
               </Field>
             ))}
@@ -376,20 +378,20 @@ function BuildSettingsForm({
           </p>
           {vars.map((v, i) => (
             <div key={i} className="flex items-center gap-1">
-              <Input
+              <Combobox suggestions={BUILD_VARS}
                 value={v.key}
-                onChange={(e) => {
+                onChange={(v) => {
                   touch();
                   setVars(
                     vars.map((x, j) =>
-                      j === i ? { ...x, key: e.target.value } : x,
+                      j === i ? { ...x, key: v } : x,
                     ),
                   );
                 }}
                 placeholder="NPM_TOKEN"
                 aria-label={`Variable ${i + 1} name`}
                 className="w-48 font-mono"
-                spellCheck={false}
+               
               />
               <Input
                 value={v.value ?? ""}
@@ -507,7 +509,7 @@ function RolloutPanel({ path, spec }: { path: string; spec: Spec }) {
           hint="How long a replaced task keeps running after it leaves the load balancer, so in-flight requests finish (0–600)."
         >
           <Input
-            value={drain}
+            type="number" min={0} unit="s" presets={[0, 10, 30, 60].map((s) => ({ value: s, label: `${s} s` }))} value={drain}
             onChange={(e) => setDrain(e.target.value)}
             inputMode="numeric"
             className="w-28"

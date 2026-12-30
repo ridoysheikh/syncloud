@@ -426,7 +426,7 @@ export function PgRolePage() {
                       <Input
                         type="number"
                         min={-1}
-                        value={f.connLimit}
+                        presets={[10, 50, 100]} value={f.connLimit}
                         onChange={(e) => set("connLimit", e.target.value)}
                       />
                     </Field>

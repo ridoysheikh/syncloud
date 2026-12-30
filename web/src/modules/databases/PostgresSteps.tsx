@@ -45,7 +45,7 @@ export function PgCapacityStep({
               type="number"
               step="0.25"
               min={0.05}
-              value={f.cpu}
+              presets={[0.25, 0.5, 1, 2, 4]} value={f.cpu}
               onChange={(e) => set("cpu", e.target.value)}
               className="max-w-40"
             />

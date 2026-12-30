@@ -5,21 +5,12 @@ import { api, ApiError } from "@/lib/api";
 import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
-import {
-  Alert,
-  Button,
-  Field,
-  IconButton,
-  Input,
-  StatusBadge,
-  Toggle,
-} from "@/ui/controls";
+import { Alert, Button, Field, IconButton, StatusBadge, Toggle } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
 import { confirmAction } from "@/ui/dialogs";
-import { Select } from "@/ui/select";
+import { Select, Combobox } from "@/ui/select";
 import { DomainPicker } from "@/modules/domains/DomainPicker";
-import { useHostnames } from "@/modules/suggest";
-import { Combobox } from "@/ui/select";
+import { useHostnames, PATH_PREFIXES } from "@/modules/suggest";
 
 interface DomainCheck {
   host: string;
@@ -251,12 +242,12 @@ export function DomainsPanel({
           {mode === "route" ? (
             <>
               <Field label="Path prefix (optional)">
-                <Input
+                <Combobox suggestions={PATH_PREFIXES}
                   value={prefix}
-                  onChange={(e) => setPrefix(e.target.value)}
+                  onChange={(v) => setPrefix(v)}
                   placeholder="/api"
                   className="w-36 font-mono"
-                  spellCheck={false}
+                 
                 />
               </Field>
               {!only && httpPorts.length > 1 && (

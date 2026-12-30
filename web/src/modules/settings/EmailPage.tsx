@@ -12,6 +12,7 @@ import { confirmAction } from "@/ui/dialogs";
 import { cn, stack } from "@/ui/cn";
 import { Combobox } from "@/ui/select";
 import { useUserEmails } from "@/modules/suggest";
+import { ProviderChips, SMTP_PROVIDERS } from "@/modules/providers";
 
 type Security = SMTPView["security"];
 const defaultPort: Record<Security, number> = {
@@ -92,6 +93,7 @@ function SMTPForm({ current }: { current: SMTPView }) {
         className="flex max-w-2xl flex-col gap-3 text-xs"
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_7rem]">
+          <div className="sm:col-span-2 flex flex-col gap-1"><span className="text-muted text-xs">Provider</span><ProviderChips items={SMTP_PROVIDERS} selected={(p) => p.host === f.host} onPick={(p) => { set("host", p.host); set("port", p.port); }} /></div>
           <Field label="Host">
             <Input
               value={f.host}
@@ -106,7 +108,7 @@ function SMTPForm({ current }: { current: SMTPView }) {
               type="number"
               min={1}
               max={65535}
-              value={f.port || ""}
+              presets={[25, 465, 587, 2525]} value={f.port || ""}
               placeholder={String(defaultPort[f.security])}
               onChange={(e) => set("port", Number(e.target.value))}
             />

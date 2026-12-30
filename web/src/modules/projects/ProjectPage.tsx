@@ -551,7 +551,7 @@ function ProjectGeneralPanel({
             type="number"
             min={1}
             max={50}
-            value={win}
+            presets={[3, 5, 10, 20]} value={win}
             onChange={(e) => setWin(e.target.value)}
             aria-invalid={bad}
           />

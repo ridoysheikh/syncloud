@@ -298,10 +298,10 @@ function PresetFields({ type, config, set }: { type: PresetType; config: Record<
       return (
         <div className="grid grid-cols-2 gap-2">
           <Field label="Requests per second" hint="per client IP, on average">
-            <Input type="number" min={1} value={config.average ?? ""} onChange={(e) => patch({ average: Number(e.target.value) })} />
+            <Input type="number" min={1} unit="/s" presets={[10, 50, 100, 500]} value={config.average ?? ""} onChange={(e) => patch({ average: Number(e.target.value) })} />
           </Field>
           <Field label="Burst" hint="requests allowed at once">
-            <Input type="number" min={1} value={config.burst ?? ""} onChange={(e) => patch({ burst: Number(e.target.value) })} />
+            <Input type="number" min={1} presets={[20, 100, 200]} value={config.burst ?? ""} onChange={(e) => patch({ burst: Number(e.target.value) })} />
           </Field>
         </div>
       );
@@ -348,7 +348,7 @@ function PresetFields({ type, config, set }: { type: PresetType; config: Record<
             <PickList label="Allowed headers" value={items(config.headers)} onChange={(v) => patch({ headers: v })} options={CORS_HEADERS.map((h) => ({ value: h }))} customLabel="Another header" searchPlaceholder="Search headers…" />
           </ChoiceField>
           <Field label="Max age" hint="seconds browsers cache the answer">
-            <Input type="number" value={config.maxAge ?? 0} onChange={(e) => patch({ maxAge: Number(e.target.value) })} />
+            <Input type="number" unit="s" presets={[0, { value: 600, label: "10 min" }, { value: 86400, label: "1 day" }]} value={config.maxAge ?? 0} onChange={(e) => patch({ maxAge: Number(e.target.value) })} />
           </Field>
           <Toggle checked={!!config.credentials} onChange={(v) => patch({ credentials: v })} label="Allow credentials (cookies)" />
         </div>
@@ -379,7 +379,7 @@ function PresetFields({ type, config, set }: { type: PresetType; config: Record<
     case "retry":
       return (
         <Field label="Attempts" hint="1 turns retries off">
-          <Input type="number" min={1} max={10} value={config.attempts ?? 2} onChange={(e) => patch({ attempts: Number(e.target.value) })} />
+          <Input type="number" min={1} max={10} presets={[2, 3, 5]} value={config.attempts ?? 2} onChange={(e) => patch({ attempts: Number(e.target.value) })} />
         </Field>
       );
     case "redirect-www":

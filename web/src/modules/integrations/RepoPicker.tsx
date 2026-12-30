@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Check, ExternalLink, Link2, Lock, Plus, Search } from "lucide-react";
+import { Check, ExternalLink, Link2, Lock, Plus } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { Alert, Input } from "@/ui/controls";
 import { cn } from "@/ui/cn";
@@ -123,8 +123,7 @@ export function RepoPicker({
           <span className="text-muted text-xs">Repository</span>
           <div className="flex flex-col gap-1">
             <div className="relative">
-              <Search className="text-faint absolute top-2 left-2 size-3.5" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter repositories" className="pl-7" />
+              <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter repositories"  />
             </div>
             {repos.error && <Alert>{repos.error instanceof ApiError ? repos.error.message : "Could not list repositories"}</Alert>}
             <div className="border-line-strong max-h-56 overflow-y-auto rounded-sm border">

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Boxes, Eye, Search, Trash2 } from "lucide-react";
+import { Boxes, Eye, Trash2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { bytes, since } from "@/lib/nodes";
 import { serviceUrl, useServices } from "@/lib/workloads";
@@ -217,12 +217,11 @@ export function RepoOverview({
       >
         <div className="flex flex-wrap items-center gap-2 py-2">
           <div className="relative w-full max-w-xs">
-            <Search className="text-faint pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
-            <Input
+            <Input type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search repositories"
-              className="h-7 pl-7 text-xs"
+              className="h-7 text-xs"
             />
           </div>
           <span className="text-muted flex items-center gap-1.5 text-xs">

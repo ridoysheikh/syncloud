@@ -13,10 +13,12 @@ import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
 import { cn, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { ChoiceCards } from "@/ui/choice";
-import { Select } from "@/ui/select";
+import { Select, Combobox } from "@/ui/select";
 import { useS3Buckets, useS3Endpoints } from "@/lib/pg";
 import { RecoveryKeyPanel } from "./RecoveryKeyPanel";
 import { CarryPanel } from "./CarryPanel";
+import { S3_REGIONS } from "@/modules/suggest";
+import { ProviderChips, S3_PROVIDERS } from "@/modules/providers";
 
 interface BackupObject {
   name: string;
@@ -202,6 +204,7 @@ export function BackupsPage() {
               ) : (
                 <>
                   <div className="sm:col-span-2">
+                    <div className="mb-3 flex flex-col gap-1"><span className="text-muted text-xs">Provider</span><ProviderChips items={S3_PROVIDERS} selected={(p) => p.url === form.endpoint} onPick={(p) => setForm({ ...form, endpoint: p.url, region: p.region })} /></div>
                     <Field label="Endpoint" hint="AWS, Cloudflare R2, Backblaze B2, MinIO, SeaweedFS… (http only on a private network)">
                       <Input value={form.endpoint} onChange={set("endpoint")} placeholder="https://s3.eu-central-1.amazonaws.com" className="font-mono" required />
                     </Field>
@@ -210,7 +213,7 @@ export function BackupsPage() {
                     <Input value={form.bucket} onChange={set("bucket")} className="font-mono" required />
                   </Field>
                   <Field label="Region">
-                    <Input value={form.region} onChange={set("region")} placeholder="us-east-1" className="font-mono" />
+                    <Combobox suggestions={S3_REGIONS} value={form.region} onChange={(region) => setForm({ ...form, region })} placeholder="us-east-1" className="font-mono" />
                   </Field>
                   <Field label="Prefix">
                     <Input value={form.prefix} onChange={set("prefix")} placeholder="syncloud/prod" className="font-mono" />
@@ -228,13 +231,13 @@ export function BackupsPage() {
               {/* When and how long, apart from where. */}
               <div className="border-line grid grid-cols-1 items-start gap-3 border-t pt-3 sm:col-span-2 sm:grid-cols-3">
                 <Field label="Every (minutes)">
-                  <Input type="number" min={5} value={form.intervalMinutes} onChange={set("intervalMinutes")} />
+                  <Input type="number" min={5} unit="min" presets={[{ value: 60, label: "hourly" }, { value: 360, label: "6 h" }, { value: 1440, label: "daily" }]} value={form.intervalMinutes} onChange={set("intervalMinutes")} />
                 </Field>
                 <Field label="Keep (backups)">
-                  <Input type="number" min={1} max={1000} value={form.retain} onChange={set("retain")} />
+                  <Input type="number" min={1} max={1000} presets={[7, 14, 30]} value={form.retain} onChange={set("retain")} />
                 </Field>
                 <Field label="Daily copies (days)" hint="Also the newest backup of each day; -1 for none.">
-                  <Input type="number" min={-1} max={3650} value={form.retainDays ?? 30} onChange={set("retainDays")} />
+                  <Input type="number" min={-1} max={3650} unit="days" presets={[7, 30, 90]} value={form.retainDays ?? 30} onChange={set("retainDays")} />
                 </Field>
               </div>
               {save.error && (

@@ -112,12 +112,11 @@ export function PgExplorer({
             ))}
           </Select>
           <div className="relative">
-            <Search className="text-faint absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
-            <Input
+            <Input type="search"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Filter objects"
-              className="h-7 pl-7"
+              className="h-7"
             />
           </div>
           <Toggle

@@ -7,6 +7,7 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 ### Changed
 
 - **The dashboard offers what it already knows instead of asking you to type it.** Allowed addresses are picked from the address book, and fields such as host names, DNS records, emails, IAM resources, environment names and buckets suggest values. A new value can still be typed.
+- **Richer form controls.** Suggestion fields look and search like selects, number fields have − / + buttons, units and one-click values, filter boxes have a clear button, and S3, email and certificate authority forms can be filled in by choosing the provider.
 
 ### Fixed
 

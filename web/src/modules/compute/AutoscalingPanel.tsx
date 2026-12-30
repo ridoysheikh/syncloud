@@ -274,7 +274,7 @@ export function AutoscalingPanel({
                   type="number"
                   min={0}
                   step="any"
-                  value={form.target}
+                  presets={[50, 70, 80]} value={form.target}
                   onChange={(e) => set("target", Number(e.target.value))}
                 />
               </Field>
@@ -282,7 +282,7 @@ export function AutoscalingPanel({
                 <Input
                   type="number"
                   min={0}
-                  value={form.min}
+                  presets={[1, 2, 3, 5]} value={form.min}
                   onChange={(e) => set("min", Number(e.target.value))}
                 />
               </Field>
@@ -290,25 +290,25 @@ export function AutoscalingPanel({
                 <Input
                   type="number"
                   min={1}
-                  value={form.max}
+                  presets={[3, 5, 10, 20]} value={form.max}
                   onChange={(e) => set("max", Number(e.target.value))}
                 />
               </Field>
             </div>
             <div className="border-line grid grid-cols-1 gap-2 border-t pt-3 sm:grid-cols-3">
-              <Field label="Scale-out cooldown" hint="seconds">
+              <Field label="Scale-out cooldown">
                 <Input
                   type="number"
-                  value={form.scaleOutCooldown}
+                  unit="s" presets={[30, 60, 120, 300]} value={form.scaleOutCooldown}
                   onChange={(e) =>
                     set("scaleOutCooldown", Number(e.target.value))
                   }
                 />
               </Field>
-              <Field label="Scale-in cooldown" hint="seconds">
+              <Field label="Scale-in cooldown">
                 <Input
                   type="number"
-                  value={form.scaleInCooldown}
+                  unit="s" presets={[60, 300, 600]} value={form.scaleInCooldown}
                   onChange={(e) =>
                     set("scaleInCooldown", Number(e.target.value))
                   }
@@ -320,7 +320,7 @@ export function AutoscalingPanel({
               >
                 <Input
                   type="number"
-                  value={form.scaleInChecks}
+                  presets={[3, 5, 10]} value={form.scaleInChecks}
                   onChange={(e) => set("scaleInChecks", Number(e.target.value))}
                 />
               </Field>

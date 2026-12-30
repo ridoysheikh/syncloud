@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { Button, IconButton, Input } from "@/ui/controls";
 import { cn } from "@/ui/cn";
+import { Combobox } from "@/ui/select";
+import { ENV_KEYS } from "@/modules/suggest";
 
 export interface VarRow {
   key: string;
@@ -199,9 +201,9 @@ export function VarsEditor({
               key={i}
               className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] gap-1"
             >
-              <Input
+              <Combobox suggestions={ENV_KEYS}
                 value={r.key}
-                onChange={(e) => set(i, { key: e.target.value })}
+                onChange={(v) => set(i, { key: v })}
                 placeholder="NAME"
                 className={cn(
                   "h-7 font-mono text-xs",

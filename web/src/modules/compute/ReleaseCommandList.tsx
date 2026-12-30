@@ -2,6 +2,8 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { runTone, type JobRun } from "@/lib/jobs";
 import { since } from "@/lib/nodes";
 import { Button, IconButton, Input, StatusBadge } from "@/ui/controls";
+import { Combobox } from "@/ui/select";
+import { RUN_COMMANDS } from "@/modules/suggest";
 
 /* Release commands as an editable, ordered list: the new-service wizard and
    the service's Deploy tab share it. */
@@ -100,14 +102,14 @@ function CommandList({
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <label className="flex flex-col gap-0.5">
                 <span className="text-muted text-xs">Command {i + 1}</span>
-                <Input
+                <Combobox suggestions={RUN_COMMANDS}
                   value={r.command}
-                  onChange={(e) =>
-                    update(i, { command: e.target.value, raw: undefined })
+                  onChange={(v) =>
+                    update(i, { command: v, raw: undefined })
                   }
                   placeholder={placeholder}
                   className="font-mono"
-                  spellCheck={false}
+                 
                 />
               </label>
               <div className="text-faint flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -128,7 +130,7 @@ function CommandList({
               <label className="flex flex-col gap-0.5">
                 <span className="text-muted text-xs">Timeout (s)</span>
                 <Input
-                  value={r.timeout}
+                  type="number" min={1} step={60} unit="s"  value={r.timeout}
                   onChange={(e) => update(i, { timeout: e.target.value })}
                   placeholder="3600"
                   inputMode="numeric"
@@ -138,7 +140,7 @@ function CommandList({
               <label className="flex flex-col gap-0.5">
                 <span className="text-muted text-xs">Retries</span>
                 <Input
-                  value={r.retries}
+                  type="number" min={0}  value={r.retries}
                   onChange={(e) => update(i, { retries: e.target.value })}
                   placeholder="0"
                   inputMode="numeric"

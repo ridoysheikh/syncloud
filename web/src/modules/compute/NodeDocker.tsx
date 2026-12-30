@@ -1,17 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Box,
-  Container,
-  Database,
-  Eraser,
-  HardDrive,
-  Layers,
-  RefreshCw,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { Box, Container, Database, Eraser, HardDrive, Layers, RefreshCw, Trash2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { bytes, since } from "@/lib/nodes";
 import { serviceUrl } from "@/lib/workloads";
@@ -445,12 +435,11 @@ export function NodeDockerTab({ nodeId }: { nodeId: string }) {
             className="min-w-0 flex-1"
           />
           <div className="relative w-full max-w-60">
-            <Search className="text-faint pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
-            <Input
+            <Input type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search"
-              className="h-7 pl-7 text-xs"
+              className="h-7 text-xs"
             />
           </div>
       </div>

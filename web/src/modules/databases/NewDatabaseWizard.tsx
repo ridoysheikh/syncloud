@@ -746,7 +746,7 @@ export function CapacityStep({
               type="number"
               min={5}
               max={95}
-              value={f.cpuTarget}
+              unit="%" presets={[50, 70, 85]} value={f.cpuTarget}
               onChange={(e) => set("cpuTarget", e.target.value)}
             />
           </Field>
@@ -766,7 +766,7 @@ export function CapacityStep({
             type="number"
             step="0.05"
             min={0.01}
-            value={f.cpu}
+            presets={[0.25, 0.5, 1, 2, 4]} value={f.cpu}
             onChange={(e) => set("cpu", e.target.value)}
             className="max-w-40"
           />

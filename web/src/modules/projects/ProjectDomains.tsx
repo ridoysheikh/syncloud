@@ -7,10 +7,11 @@ import { servicePath, type Service } from "@/lib/workloads";
 import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
-import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
+import { Alert, Button, Field, StatusBadge } from "@/ui/controls";
 import { cn, stack } from "@/ui/cn";
-import { Select } from "@/ui/select";
+import { Select, Combobox } from "@/ui/select";
 import { DomainPicker } from "@/modules/domains/DomainPicker";
+import { PATH_PREFIXES } from "@/modules/suggest";
 
 /* Project › Domains: every way into the environment's services. */
 
@@ -96,12 +97,12 @@ export function ProjectDomains({
               <DomainPicker project={project} value={host} onChange={setHost} />
             </div>
             <Field label="Path prefix (optional)">
-              <Input
+              <Combobox suggestions={PATH_PREFIXES}
                 value={prefix}
-                onChange={(e) => setPrefix(e.target.value)}
+                onChange={(v) => setPrefix(v)}
                 placeholder="/api"
                 className="w-32 font-mono"
-                spellCheck={false}
+               
               />
             </Field>
             <Field label="Service">

@@ -211,7 +211,7 @@ export function SpecForm({
           />
           <Field label="Drain time (seconds)">
             <Input
-              value={rollout.drain}
+              type="number" min={0} unit="s" presets={[0, 10, 30, 60].map((s) => ({ value: s, label: `${s} s` }))} value={rollout.drain}
               onChange={(e) => setRollout({ ...rollout, drain: e.target.value })}
               inputMode="numeric"
               className="w-28"

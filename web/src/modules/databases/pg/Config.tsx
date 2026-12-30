@@ -265,7 +265,7 @@ export function PgParamsField({
   };
   return (
     <div className="flex flex-col gap-2">
-      <Input
+      <Input type="search"
         placeholder="Filter parameters…"
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
@@ -505,7 +505,7 @@ export function PgConfigTab({ d, path }: { d: Database; path: string }) {
                 type="number"
                 step="0.25"
                 min={0.05}
-                value={f.cpu}
+                presets={[0.25, 0.5, 1, 2, 4]} value={f.cpu}
                 onChange={(e) => setF({ ...f, cpu: Number(e.target.value) })}
               />
             </Field>
@@ -523,7 +523,7 @@ export function PgConfigTab({ d, path }: { d: Database; path: string }) {
               type="number"
               min={0}
               max={5000}
-              value={f.maxConnections}
+              presets={[50, 100, 200, 500]} value={f.maxConnections}
               onChange={(e) =>
                 setF({ ...f, maxConnections: Number(e.target.value) })
               }

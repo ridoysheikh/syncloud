@@ -23,6 +23,9 @@ import {
 } from "@/lib/branding";
 import { Alert, Button, Field, Input, Toggle } from "@/ui/controls";
 import { cn } from "@/ui/cn";
+import { Combobox } from "@/ui/select";
+import { S3_REGIONS } from "@/modules/suggest";
+import { ProviderChips, S3_PROVIDERS } from "@/modules/providers";
 
 const MIN_PASSWORD = 12;
 const DEFAULT_LOGO = "/logo-square.png";
@@ -449,6 +452,7 @@ export function SetupPage() {
             {step === 3 && (
               <>
                 <div className="grid gap-4 md:grid-cols-2">
+                  <div className="sm:col-span-2 flex flex-col gap-1"><span className="text-muted text-xs">Provider</span><ProviderChips items={S3_PROVIDERS} selected={(p) => p.url === form.s3Url} onPick={(p) => setForm({ ...form, s3Url: p.url, s3Region: p.region })} /></div>
                   <Field
                     label="S3 address"
                     hint="AWS, Cloudflare R2, Backblaze B2, Wasabi, MinIO…"
@@ -461,7 +465,7 @@ export function SetupPage() {
                     />
                   </Field>
                   <Field label="Region" hint="Empty for most providers.">
-                    <Input value={form.s3Region} onChange={set("s3Region")} />
+                    <Combobox suggestions={S3_REGIONS} value={form.s3Region} onChange={(s3Region) => setForm({ ...form, s3Region })} />
                   </Field>
                   <Field label="Bucket" hint="It must exist.">
                     <Input value={form.s3Bucket} onChange={set("s3Bucket")} />

@@ -658,6 +658,11 @@ function NewKey({
           </Field>
           <Field label="TTL (seconds)">
             <Input
+              type="number"
+              min={1}
+              step={60}
+              unit="s"
+              presets={[{ value: "", label: "Never" }, { value: 60, label: "1 min" }, { value: 3600, label: "1 h" }, { value: 86400, label: "1 day" }]}
               value={ttl}
               onChange={(e) => setTtl(e.target.value)}
               placeholder="none"

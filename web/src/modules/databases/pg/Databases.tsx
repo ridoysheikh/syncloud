@@ -141,7 +141,7 @@ export function PgDatabases({
               <Input
                 type="number"
                 min={-1}
-                value={form.connLimit}
+                presets={[10, 50, 100]} value={form.connLimit}
                 onChange={(e) =>
                   setForm({ ...form, connLimit: e.target.value })
                 }

@@ -511,7 +511,7 @@ export function RequestsTail({
               setApplied(client.trim());
             }}
           >
-            <Input
+            <Input type="search"
               value={client}
               onChange={(e) => setClient(e.target.value)}
               placeholder="Client IP…"

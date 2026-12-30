@@ -124,12 +124,12 @@ export function ResourceFields({
         <div className="flex flex-wrap gap-2">
           {f.cpuMode === "reserved" && (
             <Field label="Cores reserved per task">
-              <Input value={f.cpu} onChange={(e) => set({ cpu: num(e.target.value) })} inputMode="decimal" className="w-28" />
+              <Input type="number" min={0} step={0.25} unit="cores" presets={[0.25, 0.5, 1, 2, 4]} value={f.cpu} onChange={(e) => set({ cpu: num(e.target.value) })} inputMode="decimal" className="w-28" />
             </Field>
           )}
           <Field label="Limit (cores)" hint="Empty: no limit.">
             <Input
-              value={f.cpuLimit}
+              type="number" min={0} step={0.25} unit="cores" presets={[0.25, 0.5, 1, 2, 4]} value={f.cpuLimit}
               onChange={(e) => set({ cpuLimit: num(e.target.value) })}
               inputMode="decimal"
               placeholder="No limit"
@@ -174,12 +174,12 @@ export function ResourceFields({
         <div className="flex flex-wrap gap-2">
           {f.memoryMode === "reserved" && (
             <Field label="MiB reserved per task">
-              <Input value={f.memory} onChange={(e) => set({ memory: num(e.target.value) })} inputMode="numeric" className="w-28" />
+              <Input type="number" min={0} step={64} unit="MiB" presets={[{ value: 128, label: "128 MB" }, { value: 256, label: "256 MB" }, { value: 512, label: "512 MB" }, { value: 1024, label: "1 GB" }, { value: 2048, label: "2 GB" }]} value={f.memory} onChange={(e) => set({ memory: num(e.target.value) })} inputMode="numeric" className="w-28" />
             </Field>
           )}
           <Field label="Limit (MiB)" hint="Empty: no limit. A task over it is restarted.">
             <Input
-              value={f.memoryLimit}
+              type="number" min={0} step={64} unit="MiB" presets={[{ value: 128, label: "128 MB" }, { value: 256, label: "256 MB" }, { value: 512, label: "512 MB" }, { value: 1024, label: "1 GB" }, { value: 2048, label: "2 GB" }]} value={f.memoryLimit}
               onChange={(e) => set({ memoryLimit: num(e.target.value) })}
               inputMode="numeric"
               placeholder="No limit"

@@ -1,14 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  Landmark,
-  Plus,
-  Search,
-  ShieldCheck,
-  Sparkles,
-  Upload,
-} from "lucide-react";
+import { Landmark, Plus, ShieldCheck, Sparkles, Upload } from "lucide-react";
 import { api } from "@/lib/api";
 import { PageHeader } from "@/ui/PageHeader";
 import { Panel } from "@/ui/Panel";
@@ -166,12 +159,11 @@ export function SslPage() {
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             <div className="relative">
-              <Search className="text-faint pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
-              <Input
+              <Input type="search"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Name or authority"
-                className="h-7 w-44 pl-7"
+                className="h-7 w-44"
               />
             </div>
             <Select

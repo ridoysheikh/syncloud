@@ -157,7 +157,7 @@ export function LogsView({ filter, showSource = true }: { filter: LogFilter; sho
               setApplied(text.trim());
             }}
           >
-            <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search text…" className="h-7 w-40 sm:w-56" />
+            <Input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Search text…" className="h-7 w-40 sm:w-56" />
           </form>
           <Select value={since} onChange={setSince} size="sm">
             {["5m", "15m", "1h", "6h", "24h", "168h"].map((s) => (

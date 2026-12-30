@@ -38,6 +38,7 @@ import {
 } from "./lib";
 import { useUserEmails } from "@/modules/suggest";
 import { Combobox } from "@/ui/select";
+import { ProviderChips, ACME_PROVIDERS } from "@/modules/providers";
 
 /* Domains › Authorities: who issues certificates. Let's Encrypt is
    built in and the default; others are added with their directory and, for
@@ -437,6 +438,7 @@ export function AuthorityFormPage() {
               )
             ) : (
               <>
+                <div className="flex flex-col gap-1"><span className="text-muted text-xs">Known authorities</span><ProviderChips items={ACME_PROVIDERS} selected={(p) => p.url === dir} onPick={(p) => setDir(p.url)} /></div>
                 <Field
                   label="Directory URL"
                   hint="The ACME directory the authority publishes."

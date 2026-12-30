@@ -12,6 +12,8 @@ import { ChoiceField, Segmented } from "@/ui/choice";
 import { cn, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { Combobox, Select } from "@/ui/select";
+import { S3_REGIONS } from "@/modules/suggest";
+import { ProviderChips, S3_PROVIDERS } from "@/modules/providers";
 
 interface Endpoint {
   id: string;
@@ -163,11 +165,12 @@ export function EndpointFormPage() {
             <Field label="Name" hint="how bindings and synctl refer to it">
               <Input value={f.name} onChange={set("name")} placeholder="r2" autoFocus={isNew} />
             </Field>
+            <div className="sm:col-span-2 flex flex-col gap-1"><span className="text-muted text-xs">Provider</span><ProviderChips items={S3_PROVIDERS} selected={(p) => p.url === f.url} onPick={(p) => setF({ ...f, url: p.url, region: p.region })} /></div>
             <Field label="URL" hint="scheme and host, no bucket or path">
               <Input value={f.url} onChange={set("url")} placeholder="https://s3.eu-central-1.amazonaws.com" className="font-mono" />
             </Field>
             <Field label="Region" hint="auto for R2; empty for MinIO">
-              <Input value={f.region} onChange={set("region")} placeholder="eu-central-1" />
+              <Combobox suggestions={S3_REGIONS} value={f.region} onChange={(region) => setF({ ...f, region })} placeholder="eu-central-1" />
             </Field>
             <ChoiceField label="Bucket addressing">
               <Segmented

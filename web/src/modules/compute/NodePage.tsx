@@ -32,6 +32,7 @@ import { confirmAction } from "@/ui/dialogs";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
 import { useRegions, useZones } from "@/lib/nodes";
 import { Combobox } from "@/ui/select";
+import { REGION_LABELS, ZONE_LABELS } from "@/modules/suggest";
 
 const nodesPath: string = "/compute/nodes";
 
@@ -361,10 +362,10 @@ function PlaceDialog({ node, onClose }: { node: Node; onClose: () => void }) {
         }}
       >
         <Field label="Region" hint="Servers that can reach each other quickly, such as eu-central. Empty uses the pool's or the detected one.">
-          <Combobox value={region} onChange={setRegion} suggestions={regions} placeholder={node.region} />
+          <Combobox value={region} onChange={setRegion} suggestions={[...regions, ...REGION_LABELS]} placeholder={node.region} />
         </Field>
         <Field label="Zone" hint="One datacentre inside the region.">
-          <Combobox value={zone} onChange={setZone} suggestions={zones} placeholder={node.zone} />
+          <Combobox value={zone} onChange={setZone} suggestions={[...zones, ...ZONE_LABELS]} placeholder={node.zone} />
         </Field>
         {save.error && <Alert>{save.error instanceof ApiError ? save.error.message : "Request failed."}</Alert>}
       </form>

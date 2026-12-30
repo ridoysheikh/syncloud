@@ -50,3 +50,18 @@ export function useUserEmails(): string[] {
   const { data: users = [] } = useIamUsers();
   return unique(users.filter((u) => u.kind === "user").map((u) => u.email));
 }
+
+export const BRANCHES = ["main", "master", "develop", "release/*"];
+export const CONTEXT_DIRS = [".", "app", "server", "web", "api"];
+export const DOCKERFILES = ["Dockerfile", "Dockerfile.prod", "docker/Dockerfile"];
+export const IMAGE_TAGS = ["latest", "stable", "production", "staging"];
+export const PATH_PREFIXES = ["/api", "/app", "/admin", "/v1", "/auth"];
+export const HEALTH_PATHS = ["/healthz", "/health", "/ready", "/ping", "/"];
+export const HEALTH_COMMANDS = ["pg_isready -q", "redis-cli ping", "curl -fsS http://localhost:8080/healthz", "wget -qO- http://localhost:8080/healthz", "test -f /tmp/healthy"];
+export const TEST_COMMANDS = ["npm test", "npm run lint", "pnpm test", "go test ./...", "pytest", "cargo test", "bundle exec rspec"];
+export const RUN_COMMANDS = ["npm run migrate", "npx prisma migrate deploy", "python manage.py migrate", "bundle exec rails db:migrate", "php artisan migrate --force", "npm run worker", "node worker.js"];
+export const BUILD_VARS = ["NODE_ENV", "NPM_TOKEN", "GITHUB_TOKEN", "PIP_INDEX_URL", "GOFLAGS"];
+export const ENV_KEYS = ["NODE_ENV", "PORT", "LOG_LEVEL", "DATABASE_URL", "REDIS_URL", "SECRET_KEY", "API_KEY", "PUBLIC_URL", "TZ"];
+export const S3_REGIONS = ["auto", "us-east-1", "us-east-2", "us-west-2", "eu-central-1", "eu-west-1", "eu-west-2", "ap-south-1", "ap-southeast-1", "ap-northeast-1"];
+export const REGION_LABELS = ["eu-central", "eu-west", "us-east", "us-west", "ap-south", "ap-southeast"];
+export const ZONE_LABELS = ["hetzner-fsn", "hetzner-nbg", "contabo-nbg", "ovh-gra", "do-fra"];

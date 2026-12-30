@@ -256,7 +256,7 @@ function DnsPanel() {
       </Panel>
       <Panel
         title={`Internal zone · ${data?.items.length ?? 0} records`}
-        actions={<Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="filter" className="h-7 w-48 font-mono" />}
+        actions={<Input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="filter" className="h-7 w-48 font-mono" />}
       >
         <DataTable
           rows={rows}

@@ -2,14 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  Cloud,
-  Globe,
-  Plus,
-  Search,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { Cloud, Globe, Plus, ShieldCheck, Sparkles } from "lucide-react";
 import { PageHeader } from "@/ui/PageHeader";
 import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
@@ -166,12 +159,11 @@ export function DomainsPage() {
         title="Registered domains"
         actions={
           <div className="relative">
-            <Search className="text-faint pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
-            <Input
+            <Input type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Find a domain"
-              className="h-7 w-44 pl-7"
+              className="h-7 w-44"
             />
           </div>
         }

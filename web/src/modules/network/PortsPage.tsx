@@ -94,7 +94,7 @@ export function PortsPage() {
         title="Port table"
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
-            <Input
+            <Input type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Port or owner"

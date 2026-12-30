@@ -89,7 +89,7 @@ export function ApiPage() {
           </span>
         </div>
       </Panel>
-      <Panel title={`API reference · ${ops.length} operations`} actions={<Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="filter" className="h-7 w-56" />}>
+      <Panel title={`API reference · ${ops.length} operations`} actions={<Input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="filter" className="h-7 w-56" />}>
         <div className="flex flex-col gap-4">
           {tags.map((t) => (
             <div key={t} className="flex flex-col">

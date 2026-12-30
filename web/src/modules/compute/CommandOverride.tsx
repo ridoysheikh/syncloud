@@ -3,8 +3,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/lib/api";
 import type { Spec } from "@/lib/workloads";
 import { Panel } from "@/ui/Panel";
-import { Alert, Button, Field, Input } from "@/ui/controls";
+import { Alert, Button, Field } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
+import { Combobox } from "@/ui/select";
+import { RUN_COMMANDS } from "@/modules/suggest";
 
 /* What containers run: the image's own command, a shell line or exact arguments. */
 
@@ -96,13 +98,13 @@ export function CommandFields({
         </div>
       </ChoiceField>
       {f.mode === "shell" && (
-        <Input
+        <Combobox suggestions={RUN_COMMANDS}
           value={f.line}
-          onChange={(e) => set("line", e.target.value)}
+          onChange={(v) => set("line", v)}
           placeholder="node worker.js --queue emails"
           aria-label="Shell command"
           className="font-mono"
-          spellCheck={false}
+         
           autoComplete="off"
         />
       )}

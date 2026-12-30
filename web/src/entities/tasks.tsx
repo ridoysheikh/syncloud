@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Container, RotateCw, Search, SquareTerminal } from "lucide-react";
+import { Container, RotateCw, SquareTerminal } from "lucide-react";
 import { api } from "@/lib/api";
 import { since } from "@/lib/nodes";
 import { taskTone, type Task } from "@/lib/workloads";
@@ -358,13 +358,12 @@ export function TasksTable({
           </div>
           {tasks.length > 8 && (
             <label className="relative ml-auto">
-              <Search className="text-faint pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
-              <Input
+              <Input type="search"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Filter by ID, service, node or IP"
                 aria-label="Filter tasks"
-                className="h-7 w-64 max-w-full pl-7 text-xs"
+                className="h-7 w-64 max-w-full text-xs"
               />
             </label>
           )}

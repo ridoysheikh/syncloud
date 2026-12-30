@@ -647,7 +647,7 @@ export function RolePage() {
               <Input value={description} onChange={(e) => setDescription(e.target.value)} />
             </Field>
             <Field label="Longest session" hint="minutes, 15 to 720">
-              <Input type="number" min={15} max={720} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} />
+              <Input type="number" min={15} max={720} unit="min" presets={[{ value: 60, label: "1 h" }, { value: 240, label: "4 h" }, { value: 720, label: "12 h" }]} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} />
             </Field>
           </div>
         </FormSection>
@@ -981,7 +981,7 @@ export function AuditPage() {
           <Combobox suggestions={actionFilters} value={action} onChange={setAction} placeholder="service:*" className="w-56 font-mono" />
         </Field>
         <Field label="Search">
-          <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="resource, IP, detail" className="w-56" />
+          <Input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="resource, IP, detail" className="w-56" />
         </Field>
         <Field label="Since">
           <Select value={since} onChange={setSince}>

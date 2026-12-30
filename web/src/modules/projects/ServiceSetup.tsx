@@ -163,12 +163,12 @@ export function ResourcesStep({
           }
         />
         {scaling.enabled && (
-          <div className="flex flex-wrap items-end gap-1.5">
+          <div className="flex flex-wrap items-start gap-1.5">
             <Field label="Fewest tasks">
-              <Input value={scaling.min} onChange={(e) => onScaling({ ...scaling, min: digits(e.target.value) })} inputMode="numeric" className="w-20" />
+              <Input type="number" min={0} presets={[1, 2, 3]} value={scaling.min} onChange={(e) => onScaling({ ...scaling, min: digits(e.target.value) })} inputMode="numeric" className="w-20" />
             </Field>
             <Field label="Most tasks">
-              <Input value={scaling.max} onChange={(e) => onScaling({ ...scaling, max: digits(e.target.value) })} inputMode="numeric" className="w-20" />
+              <Input type="number" min={1} presets={[3, 5, 10]} value={scaling.max} onChange={(e) => onScaling({ ...scaling, max: digits(e.target.value) })} inputMode="numeric" className="w-20" />
             </Field>
             <Field label="Follows">
               <Select
@@ -183,7 +183,7 @@ export function ResourcesStep({
             </Field>
             <Field label={`Target (${metricInfo[scaling.metric].unit})`}>
               <Input
-                value={scaling.target}
+                type="number" min={0} step={5} presets={[50, 70, 80]} value={scaling.target}
                 onChange={(e) => onScaling({ ...scaling, target: e.target.value.replace(/[^0-9.]/g, "") })}
                 inputMode="decimal"
                 className="w-24"

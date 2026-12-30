@@ -1,21 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  Bell,
-  Cloud,
-  DatabaseBackup,
-  ExternalLink,
-  GitBranch,
-  Globe,
-  HardDrive,
-  Lock,
-  Package,
-  Plug,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { ArrowRight, Bell, Cloud, DatabaseBackup, ExternalLink, GitBranch, Globe, HardDrive, Lock, Package, Plug, Trash2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { since } from "@/lib/nodes";
 import { PageHeader } from "@/ui/PageHeader";
@@ -470,8 +456,7 @@ export function GitConnectionPage() {
         title={`Repositories${repos.data ? ` · ${repos.data.length}` : ""}`}
         actions={
           <div className="relative">
-            <Search className="text-faint absolute top-1.5 left-1.5 size-3.5" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" className="h-7 w-48 pl-6 text-xs" />
+            <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" className="h-7 w-48 text-xs" />
           </div>
         }
       >

@@ -1,16 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  Check,
-  Eraser,
-  Minus,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Trash2,
-  Wand2,
-} from "lucide-react";
+import { ArrowRight, Check, Eraser, Minus, Pencil, Plus, RefreshCw, Trash2, Wand2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
@@ -186,7 +176,7 @@ function RecordDialog({
         <div className="grid grid-cols-2 gap-2">
           <Field label="TTL (seconds, empty = automatic)">
             <Input
-              value={ttl}
+              type="number" min={0} step={60} unit="s" presets={[{ value: "", label: "Auto" }, { value: 60, label: "1 min" }, { value: 300, label: "5 min" }, { value: 3600, label: "1 h" }, { value: 86400, label: "1 day" }]} value={ttl}
               onChange={(e) => setTtl(e.target.value.replace(/\D/g, ""))}
               inputMode="numeric"
               placeholder="automatic"
@@ -195,7 +185,7 @@ function RecordDialog({
           {(type === "MX" || type === "SRV") && (
             <Field label="Priority">
               <Input
-                value={priority}
+                type="number" min={0} presets={[10, 20, 30]} value={priority}
                 onChange={(e) => setPriority(e.target.value.replace(/\D/g, ""))}
                 inputMode="numeric"
                 placeholder="10"
@@ -701,7 +691,7 @@ export function RecordsTab({ domain }: { domain: Domain }) {
         title="DNS records"
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
-            <Input
+            <Input type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Name or content"

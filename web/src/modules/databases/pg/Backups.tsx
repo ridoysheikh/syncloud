@@ -383,7 +383,7 @@ function BackupSettings({
               type="number"
               min={1}
               max={168}
-              value={f.everyHours}
+              unit="h" presets={[6, 12, 24, { value: 168, label: "weekly" }]} value={f.everyHours}
               onChange={(e) => set("everyHours", Number(e.target.value))}
             />
           </Field>
@@ -392,7 +392,7 @@ function BackupSettings({
               type="number"
               min={1}
               max={100}
-              value={f.retainFull}
+              presets={[3, 7, 14]} value={f.retainFull}
               onChange={(e) => set("retainFull", Number(e.target.value))}
             />
           </Field>
@@ -404,7 +404,7 @@ function BackupSettings({
               type="number"
               min={0}
               max={365}
-              value={f.retainDays}
+              unit="days" presets={[7, 14, 30, 90]} value={f.retainDays}
               onChange={(e) => set("retainDays", Number(e.target.value))}
             />
           </Field>

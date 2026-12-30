@@ -25,7 +25,8 @@ import {
   useGitConnections,
 } from "@/modules/integrations/RepoPicker";
 import { confirmAction } from "@/ui/dialogs";
-import { Select } from "@/ui/select";
+import { Select, Combobox } from "@/ui/select";
+import { BRANCHES, CONTEXT_DIRS, DOCKERFILES } from "@/modules/suggest";
 
 export type Builder = "auto" | "dockerfile" | "nixpacks" | "static";
 
@@ -209,17 +210,17 @@ function ConnectForm({ path, initial }: { path: string; initial?: GitSource }) {
                 onChange={setBranch}
               />
             ) : (
-              <Input
+              <Combobox suggestions={BRANCHES}
                 value={branch}
-                onChange={(e) => setBranch(e.target.value)}
+                onChange={(v) => setBranch(v)}
                 className="font-mono"
               />
             )}
           </Field>
           <Field label="Context directory">
-            <Input
+            <Combobox suggestions={CONTEXT_DIRS}
               value={context}
-              onChange={(e) => setContext(e.target.value)}
+              onChange={(v) => setContext(v)}
               placeholder="(root)"
               className="font-mono"
             />
@@ -252,9 +253,9 @@ function ConnectForm({ path, initial }: { path: string; initial?: GitSource }) {
           </div>
           {(builder === "auto" || builder === "dockerfile") && (
             <Field label="Dockerfile">
-              <Input
+              <Combobox suggestions={DOCKERFILES}
                 value={dockerfile}
-                onChange={(e) => setDockerfile(e.target.value)}
+                onChange={(v) => setDockerfile(v)}
                 className="font-mono"
               />
             </Field>

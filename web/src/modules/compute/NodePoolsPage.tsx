@@ -20,6 +20,7 @@ import { FloatingIpsPanel, ProviderBalancersPanel } from "@/modules/compute/Link
 import { confirmAction } from "@/ui/dialogs";
 import { Combobox, Select } from "@/ui/select";
 import { useRegions, useZones } from "@/lib/nodes";
+import { REGION_LABELS, ZONE_LABELS } from "@/modules/suggest";
 
 interface PoolSpec {
   regionLabel?: string;
@@ -429,10 +430,10 @@ export function NodePoolPage() {
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field label="Region label">
-              <Combobox value={spec.regionLabel ?? ""} onChange={(v) => patch({ regionLabel: v })} suggestions={regions} placeholder="eu-central" />
+              <Combobox value={spec.regionLabel ?? ""} onChange={(v) => patch({ regionLabel: v })} suggestions={[...regions, ...REGION_LABELS]} placeholder="eu-central" />
             </Field>
             <Field label="Zone label">
-              <Combobox value={spec.zoneLabel ?? ""} onChange={(v) => patch({ zoneLabel: v })} suggestions={zones} placeholder="contabo-nbg" />
+              <Combobox value={spec.zoneLabel ?? ""} onChange={(v) => patch({ zoneLabel: v })} suggestions={[...zones, ...ZONE_LABELS]} placeholder="contabo-nbg" />
             </Field>
           </div>
         </FormSection>
@@ -450,10 +451,10 @@ export function NodePoolPage() {
                   <Combobox value={spec.image ?? ""} onChange={(v) => patch({ image: v })} suggestions={used("image")} placeholder="ubuntu-24.04" />
                 </Field>
                 <Field label="CPU cores per server" hint="for planning">
-                  <Input type="number" min={1} value={spec.nodeCpu ?? ""} onChange={(e) => patch({ nodeCpu: num(e.target.value) })} />
+                  <Input type="number" min={1} presets={[1, 2, 4, 8, 16]} value={spec.nodeCpu ?? ""} onChange={(e) => patch({ nodeCpu: num(e.target.value) })} />
                 </Field>
                 <Field label="Memory per server (MiB)">
-                  <Input type="number" min={256} value={spec.nodeMemoryMiB ?? ""} onChange={(e) => patch({ nodeMemoryMiB: num(e.target.value) })} />
+                  <Input type="number" min={256} presets={[1, 2, 4, 8, 16].map((g) => ({ value: g * 1024, label: `${g} GB` }))} value={spec.nodeMemoryMiB ?? ""} onChange={(e) => patch({ nodeMemoryMiB: num(e.target.value) })} />
                 </Field>
                 <Field label="SSH keys" hint="provider key names or IDs, comma-separated">
                   <Input
@@ -469,32 +470,32 @@ export function NodePoolPage() {
             >
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <Field label="Minimum nodes">
-                  <Input type="number" min={0} value={min} onChange={(e) => setMin(Number(e.target.value))} />
+                  <Input type="number" min={0} presets={[0, 1, 2, 3]} value={min} onChange={(e) => setMin(Number(e.target.value))} />
                 </Field>
                 <Field label="Maximum nodes">
-                  <Input type="number" min={0} value={max} onChange={(e) => setMax(Number(e.target.value))} />
+                  <Input type="number" min={0} presets={[3, 5, 10, 20]} value={max} onChange={(e) => setMax(Number(e.target.value))} />
                 </Field>
               </div>
               <Toggle checked={!!spec.autoscale} onChange={(v) => patch({ autoscale: v })} label="Add and remove servers automatically" />
               {spec.autoscale && (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <Field label="Add when tasks wait (s)" hint="no node can take them">
-                    <Input type="number" value={spec.pendingAfter ?? 60} onChange={(e) => patch({ pendingAfter: num(e.target.value) })} />
+                    <Input type="number" unit="s" presets={[30, 60, 300]} value={spec.pendingAfter ?? 60} onChange={(e) => patch({ pendingAfter: num(e.target.value) })} />
                   </Field>
                   <Field label="Add above (% reserved)">
-                    <Input type="number" value={spec.headroom ?? 80} onChange={(e) => patch({ headroom: num(e.target.value) })} />
+                    <Input type="number" unit="%" presets={[70, 80, 90]} value={spec.headroom ?? 80} onChange={(e) => patch({ headroom: num(e.target.value) })} />
                   </Field>
                   <Field label="Remove below (% reserved)">
-                    <Input type="number" value={spec.scaleInBelow ?? 40} onChange={(e) => patch({ scaleInBelow: num(e.target.value) })} />
+                    <Input type="number" unit="%" presets={[20, 40, 60]} value={spec.scaleInBelow ?? 40} onChange={(e) => patch({ scaleInBelow: num(e.target.value) })} />
                   </Field>
                   <Field label="…for (s)">
-                    <Input type="number" value={spec.scaleInAfter ?? 600} onChange={(e) => patch({ scaleInAfter: num(e.target.value) })} />
+                    <Input type="number" unit="s" presets={[{ value: 60, label: "1 min" }, { value: 300, label: "5 min" }, { value: 600, label: "10 min" }, { value: 1800, label: "30 min" }]} value={spec.scaleInAfter ?? 600} onChange={(e) => patch({ scaleInAfter: num(e.target.value) })} />
                   </Field>
                   <Field label="Nodes per step">
-                    <Input type="number" value={spec.maxStep ?? 2} onChange={(e) => patch({ maxStep: num(e.target.value) })} />
+                    <Input type="number" presets={[1, 2, 4]} value={spec.maxStep ?? 2} onChange={(e) => patch({ maxStep: num(e.target.value) })} />
                   </Field>
                   <Field label="Join timeout (s)" hint="a server that does not join is deleted">
-                    <Input type="number" value={spec.joinTimeout ?? 600} onChange={(e) => patch({ joinTimeout: num(e.target.value) })} />
+                    <Input type="number" unit="s" presets={[{ value: 60, label: "1 min" }, { value: 300, label: "5 min" }, { value: 600, label: "10 min" }, { value: 1800, label: "30 min" }]} value={spec.joinTimeout ?? 600} onChange={(e) => patch({ joinTimeout: num(e.target.value) })} />
                   </Field>
                 </div>
               )}

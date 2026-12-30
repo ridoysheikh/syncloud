@@ -8,7 +8,7 @@ import { StatTile } from "@/ui/StatTile";
 import { PickList } from "@/ui/PickList";
 import { useAddressOptions, validateSource } from "@/modules/network/addresses";
 import { CopyBox } from "@/ui/CopyBox";
-import { Alert, Button, Field, Input, StatusBadge, Toggle } from "@/ui/controls";
+import { type Preset, Alert, Button, Field, Input, StatusBadge, Toggle } from "@/ui/controls";
 import { ChoiceCards, Segmented } from "@/ui/choice";
 import { Select } from "@/ui/select";
 import { confirmDialog } from "@/ui/dialogs";
@@ -55,10 +55,12 @@ const healthTone: Record<string, "ok" | "warn" | "bad" | "info" | "neutral"> = {
 };
 
 /** A whole number input (empty = 0). */
-function Num({ value, onChange, min = 0, max, className }: { value: number; onChange: (v: number) => void; min?: number; max?: number; className?: string }) {
+function Num({ value, onChange, min = 0, max, className, unit, presets }: { value: number; onChange: (v: number) => void; min?: number; max?: number; className?: string; unit?: string; presets?: Preset[] }) {
   return (
     <Input
       type="number"
+      unit={unit}
+      presets={presets}
       min={min}
       max={max}
       value={value}
@@ -181,9 +183,9 @@ export function ProtectionPanel({ project, environments }: { project: string; en
                 label="Limit requests per client"
               />
               {rl.average > 0 && (
-                <div className="flex flex-wrap items-end gap-1.5">
+                <div className="flex flex-wrap items-start gap-1.5">
                   <Field label="Requests">
-                    <Num value={rl.average} min={1} max={1000000} onChange={(average) => set({ rateLimit: { ...rl, average } })} />
+                    <Num presets={[10, 50, 100, 500]} value={rl.average} min={1} max={1000000} onChange={(average) => set({ rateLimit: { ...rl, average } })} />
                   </Field>
                   <Field label="Per">
                     <Segmented
@@ -198,16 +200,16 @@ export function ProtectionPanel({ project, environments }: { project: string; en
                     />
                   </Field>
                   <Field label="Burst">
-                    <Num value={rl.burst} min={1} max={1000000} onChange={(burst) => set({ rateLimit: { ...rl, burst } })} />
+                    <Num presets={[20, 100, 200]} value={rl.burst} min={1} max={1000000} onChange={(burst) => set({ rateLimit: { ...rl, burst } })} />
                   </Field>
                 </div>
               )}
-              <div className="flex flex-wrap items-end gap-3">
+              <div className="flex flex-wrap items-start gap-3">
                 <Field label="Concurrent requests per client" hint="0 = no cap">
-                  <Num value={s.maxConcurrent} max={100000} onChange={(maxConcurrent) => set({ maxConcurrent })} />
+                  <Num presets={[0, 10, 50, 100]} value={s.maxConcurrent} max={100000} onChange={(maxConcurrent) => set({ maxConcurrent })} />
                 </Field>
                 <Field label="Request body limit (MB)" hint="0 = no limit; larger bodies get 413">
-                  <Num value={s.maxBodyMb} max={10240} onChange={(maxBodyMb) => set({ maxBodyMb })} />
+                  <Num unit="MB" presets={[0, 1, 10, 100]} value={s.maxBodyMb} max={10240} onChange={(maxBodyMb) => set({ maxBodyMb })} />
                 </Field>
               </div>
             </Section>
@@ -224,7 +226,7 @@ export function ProtectionPanel({ project, environments }: { project: string; en
               />
               {s.clientIp.source === "forwarded" && (
                 <Field label="Depth" hint="1 = the address the last proxy saw">
-                  <Num value={s.clientIp.depth} min={1} max={10} onChange={(depth) => set({ clientIp: { ...s.clientIp, depth } })} />
+                  <Num presets={[1, 2, 3]} value={s.clientIp.depth} min={1} max={10} onChange={(depth) => set({ clientIp: { ...s.clientIp, depth } })} />
                 </Field>
               )}
               {s.clientIp.source === "header" && (
@@ -320,18 +322,18 @@ export function ProtectionPanel({ project, environments }: { project: string; en
               hint="Drops floods before they reach Traefik, in the host firewall of the project's own load-balancer nodes: new connections per second and concurrent connections per source on 80/443. Bypass addresses are exempt."
             >
               {!d.ownNodes && <Alert tone="info">Applies once the project has its own load-balancer nodes (above). The controller's firewall is shared, so it is not limited per project.</Alert>}
-              <div className="flex flex-wrap items-end gap-3">
+              <div className="flex flex-wrap items-start gap-3">
                 <Field label="New connections / second" hint="0 = no limit">
-                  <Num value={g.rate} max={100000} onChange={(rate) => set({ guard: { ...g, rate } })} />
+                  <Num unit="/s" presets={[10, 50, 100]} value={g.rate} max={100000} onChange={(rate) => set({ guard: { ...g, rate } })} />
                 </Field>
                 <Field label="Burst">
-                  <Num value={g.burst} max={100000} onChange={(burst) => set({ guard: { ...g, burst } })} />
+                  <Num presets={[20, 50, 100]} value={g.burst} max={100000} onChange={(burst) => set({ guard: { ...g, burst } })} />
                 </Field>
                 <Field label="Connections at once" hint="0 = no cap">
-                  <Num value={g.maxConnections} max={100000} onChange={(maxConnections) => set({ guard: { ...g, maxConnections } })} />
+                  <Num presets={[50, 100, 500]} value={g.maxConnections} max={100000} onChange={(maxConnections) => set({ guard: { ...g, maxConnections } })} />
                 </Field>
                 <Field label="Ban for (minutes)" hint="0 = drop only, no ban">
-                  <Num value={g.banMinutes} max={10080} onChange={(banMinutes) => set({ guard: { ...g, banMinutes } })} />
+                  <Num unit="min" presets={[10, 60, 1440]} value={g.banMinutes} max={10080} onChange={(banMinutes) => set({ guard: { ...g, banMinutes } })} />
                 </Field>
               </div>
               <p className="text-faint">When several projects share a node, it uses the most permissive guard among them. Bans show in the node's Firewall tab.</p>

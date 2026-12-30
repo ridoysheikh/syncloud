@@ -55,7 +55,7 @@ import {
   useGitConnections,
   type GitConnection,
 } from "@/modules/integrations/RepoPicker";
-import { Select } from "@/ui/select";
+import { Select, Combobox } from "@/ui/select";
 import { CommandFields, commandError, commandForm, commandSpec, type CommandForm } from "@/modules/compute/CommandOverride";
 import { intervals } from "@/modules/compute/ImageUpdates";
 import {
@@ -65,6 +65,7 @@ import {
 } from "@/modules/compute/ReleaseCommandList";
 import { resourceForm, resourceSpec, resourceSummary, type ResourceForm } from "./Resources";
 import { ImagePicker } from "@/modules/registry/ImagePicker";
+import { BRANCHES, CONTEXT_DIRS, DOCKERFILES } from "@/modules/suggest";
 
 const nameRE = /^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/;
 const steps = ["Source", "Basics", "Network", "Resources", "Variables", "Deploy", "Review"] as const;
@@ -523,25 +524,25 @@ function SourceStep({
                   onChange={(v) => set("branch", v)}
                 />
               ) : (
-                <Input
+                <Combobox suggestions={BRANCHES}
                   value={f.branch}
-                  onChange={(e) => set("branch", e.target.value)}
+                  onChange={(v) => set("branch", v)}
                   className="font-mono"
                 />
               )}
             </Field>
             <Field label="Context directory">
-              <Input
+              <Combobox suggestions={CONTEXT_DIRS}
                 value={f.context}
-                onChange={(e) => set("context", e.target.value)}
+                onChange={(v) => set("context", v)}
                 placeholder="(repository root)"
                 className="font-mono"
               />
             </Field>
             <Field label="Dockerfile">
-              <Input
+              <Combobox suggestions={DOCKERFILES}
                 value={f.dockerfile}
-                onChange={(e) => set("dockerfile", e.target.value)}
+                onChange={(v) => set("dockerfile", v)}
                 disabled={f.builder === "nixpacks" || f.builder === "static"}
                 className="font-mono"
               />
@@ -710,7 +711,7 @@ function BasicsStep({
             type="number"
             min={0}
             max={100}
-            value={f.tasks}
+            presets={[0, 1, 2, 3, 5]} value={f.tasks}
             onChange={(e) => set("tasks", e.target.value)}
           />
         </Field>

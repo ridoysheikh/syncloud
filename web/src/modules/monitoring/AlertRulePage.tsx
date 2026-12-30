@@ -479,7 +479,7 @@ export function AlertRulePage() {
                     <Input
                       type="number"
                       min={1}
-                      value={(r.windowSeconds ?? 300) / 60}
+                      unit="min" presets={[1, 5, 15, 60]} value={(r.windowSeconds ?? 300) / 60}
                       onChange={(e) =>
                         set("windowSeconds", Math.round(Number(e.target.value) * 60))
                       }
@@ -513,7 +513,7 @@ export function AlertRulePage() {
                   <Input
                     type="number"
                     min={1}
-                    value={(r.windowSeconds ?? 300) / 60}
+                    unit="min" presets={[1, 5, 15, 60]} value={(r.windowSeconds ?? 300) / 60}
                     onChange={(e) =>
                       set(
                         "windowSeconds",
@@ -554,7 +554,7 @@ export function AlertRulePage() {
                 <Input
                   type="number"
                   min={0}
-                  value={r.forSeconds}
+                  unit="s" presets={[{ value: 60, label: "1 min" }, { value: 300, label: "5 min" }, { value: 600, label: "10 min" }, { value: 900, label: "15 min" }]} value={r.forSeconds}
                   onChange={(e) => set("forSeconds", Number(e.target.value))}
                 />
               </Field>
@@ -567,7 +567,7 @@ export function AlertRulePage() {
                   type="number"
                   min={0}
                   max={168}
-                  value={r.repeatHours ?? 0}
+                  unit="h" presets={[{ value: 0, label: "never" }, 1, 4, 24]} value={r.repeatHours ?? 0}
                   onChange={(e) => set("repeatHours", Number(e.target.value))}
                 />
               </Field>
