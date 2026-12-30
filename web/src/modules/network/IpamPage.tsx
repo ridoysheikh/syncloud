@@ -13,6 +13,8 @@ import { Meter } from "@/ui/Meter";
 import { Alert, Button, Input, StatusBadge } from "@/ui/controls";
 import { NodeLink } from "@/entities/nodes";
 import { cn, gap, stack } from "@/ui/cn";
+import { useInternalNames } from "@/modules/suggest";
+import { Combobox } from "@/ui/select";
 
 interface Address {
   ip: string;
@@ -215,6 +217,7 @@ function DnsPanel() {
   });
   const [filter, setFilter] = useState("");
   const [name, setName] = useState("");
+  const internal = useInternalNames();
   const lookup = useMutation({ mutationFn: () => api<DnsAnswer>("GET", `/network/dns/lookup?name=${encodeURIComponent(name)}`) });
   const rows = useMemo(() => (data?.items ?? []).filter((r) => r.name.includes(filter.toLowerCase())), [data, filter]);
   const submit = (e: FormEvent) => {
@@ -226,7 +229,7 @@ function DnsPanel() {
     <>
       <Panel title="DNS lookup">
         <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="web.production.shop, tasks.web.production.shop or example.com" className="w-96 font-mono" />
+          <Combobox suggestions={internal} value={name} onChange={setName} placeholder="web.production.shop, tasks.web.production.shop or example.com" className="w-96 font-mono" />
           <Button type="submit" variant="primary" disabled={!name || lookup.isPending}>
             <Search className="size-3.5" /> Resolve
           </Button>

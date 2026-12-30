@@ -374,7 +374,8 @@ export function Combobox({
   const baseId = useId();
 
   const shown = useMemo(() => {
-    const q = value.trim().toLowerCase();
+    // A chosen value must not filter the other choices away.
+    const q = suggestions.includes(value) ? "" : value.trim().toLowerCase();
     return [...new Set(suggestions)]
       .filter((s) => s !== value && s.toLowerCase().includes(q))
       .slice(0, SUGGEST_MAX);

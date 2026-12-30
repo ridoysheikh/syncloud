@@ -4,6 +4,8 @@ import { Panel } from "@/ui/Panel";
 import { Alert, Button, Field, IconButton, Input } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
 import { CopyBox } from "@/ui/CopyBox";
+import { useHostnames } from "@/modules/suggest";
+import { Combobox } from "@/ui/select";
 
 const install =
   "curl -fsSL https://github.com/ridoysheikh/syncloud/releases/latest/download/install-watchdog.sh | sudo bash -s -- --config ";
@@ -47,6 +49,7 @@ export function WatchdogProgram() {
   ]);
   const [kind, setKind] = useState<Kind>("telegram");
   const [values, setValues] = useState<Record<string, string>>({});
+  const urls = useHostnames().map((h) => `https://${h}`);
   const set = (i: number, k: "name" | "url", v: string) =>
     setTargets((t) => t.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
 
@@ -85,10 +88,11 @@ export function WatchdogProgram() {
               />
             </Field>
             <Field label="Address that should answer">
-              <Input
+              <Combobox
                 type="url"
+                suggestions={urls}
                 value={t.url}
-                onChange={(e) => set(i, "url", e.target.value)}
+                onChange={(v) => set(i, "url", v)}
                 className="font-mono"
               />
             </Field>

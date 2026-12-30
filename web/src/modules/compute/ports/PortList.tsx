@@ -22,6 +22,8 @@ import {
   type Protocol,
   type Reach,
 } from "./model";
+import { AddressList } from "@/modules/network/AddressList";
+import { splitList } from "@/ui/PickList";
 
 /* The one list of a service's ports: each port is a group headed by what it is
    and how clients reach it, with its settings in labelled parts under that.
@@ -417,15 +419,7 @@ function Row({
         <Addresses of={addresses.filter((a) => !links.includes(a))} />
         {reach === "lbip" && (
           <>
-            <Field label="Allowed clients" hint="Addresses or CIDRs, comma separated. Empty: anyone.">
-              <Input
-                value={r.allow}
-                onChange={(e) => onChange({ allow: e.target.value })}
-                placeholder="anyone"
-                className="w-80 max-w-full font-mono"
-                spellCheck={false}
-              />
-            </Field>
+            <AddressList label="Allowed clients" hint="Addresses or CIDRs. Empty: anyone." value={splitList(r.allow)} onChange={(v) => onChange({ allow: v.join(", ") })} />
             {r.protocol !== "udp" && (
               <>
                 <Toggle
@@ -450,18 +444,7 @@ function Row({
         )}
         {reach === "server" && (
           <>
-            <Field
-              label="Allowed clients"
-              hint="The server's firewall lets only these in (addresses or CIDRs, comma separated). Empty: anyone."
-            >
-              <Input
-                value={r.allow}
-                onChange={(e) => onChange({ allow: e.target.value })}
-                placeholder="anyone"
-                className="w-80 max-w-full font-mono"
-                spellCheck={false}
-              />
-            </Field>
+            <AddressList label="Allowed clients" hint="The server's firewall lets only these in. Empty: anyone." value={splitList(r.allow)} onChange={(v) => onChange({ allow: v.join(", ") })} />
             <span className="text-faint text-xs">
               Opened on the IP of the server running the task, with the client's real address. Its rule is listed on that
               server's Firewall page. One task per server; the app gets that IP in SYNCLOUD_NODE_IP.

@@ -25,11 +25,13 @@ import { Tabs } from "@/ui/Tabs";
 import { NodeFirewallTab } from "@/modules/network/HostFirewall";
 import { NodeDockerTab } from "./NodeDocker";
 import { Terminal } from "@/ui/Terminal";
-import { Alert, Button, Field, Input } from "@/ui/controls";
+import { Alert, Button, Field } from "@/ui/controls";
 import { Dialog } from "@/ui/Dialog";
 import { cn, gap, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
+import { useRegions, useZones } from "@/lib/nodes";
+import { Combobox } from "@/ui/select";
 
 const nodesPath: string = "/compute/nodes";
 
@@ -321,6 +323,8 @@ function Details({ node }: { node: Node }) {
 
 function PlaceDialog({ node, onClose }: { node: Node; onClose: () => void }) {
   const qc = useQueryClient();
+  const regions = useRegions();
+  const zones = useZones();
   const [region, setRegion] = useState(node.placeByHand.region);
   const [zone, setZone] = useState(node.placeByHand.zone);
   const save = useMutation({
@@ -357,10 +361,10 @@ function PlaceDialog({ node, onClose }: { node: Node; onClose: () => void }) {
         }}
       >
         <Field label="Region" hint="Servers that can reach each other quickly, such as eu-central. Empty uses the pool's or the detected one.">
-          <Input value={region} onChange={(e) => setRegion(e.target.value)} placeholder={node.region} />
+          <Combobox value={region} onChange={setRegion} suggestions={regions} placeholder={node.region} />
         </Field>
         <Field label="Zone" hint="One datacentre inside the region.">
-          <Input value={zone} onChange={(e) => setZone(e.target.value)} placeholder={node.zone} />
+          <Combobox value={zone} onChange={setZone} suggestions={zones} placeholder={node.zone} />
         </Field>
         {save.error && <Alert>{save.error instanceof ApiError ? save.error.message : "Request failed."}</Alert>}
       </form>

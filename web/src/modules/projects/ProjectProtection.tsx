@@ -16,6 +16,9 @@ import { cn, gap, stack } from "@/ui/cn";
 import { servicePath, useServices } from "@/lib/workloads";
 import { ServicePorts } from "@/modules/compute/ports/ServicePorts";
 import { ProjectIngressPanel } from "./ProjectIngress";
+import { ChoiceField } from "@/ui/choice";
+import { Combobox } from "@/ui/select";
+import { CLIENT_IP_HEADERS } from "@/modules/suggest";
 
 /* Project › Load balancer: who serves the project's traffic, and
    the Traefik-managed protection in front of it. */
@@ -226,7 +229,7 @@ export function ProtectionPanel({ project, environments }: { project: string; en
               )}
               {s.clientIp.source === "header" && (
                 <Field label="Header">
-                  <Input value={s.clientIp.header} onChange={(e) => set({ clientIp: { ...s.clientIp, header: e.target.value } })} className="w-56 font-mono" />
+                  <Combobox suggestions={CLIENT_IP_HEADERS} value={s.clientIp.header} onChange={(header) => set({ clientIp: { ...s.clientIp, header } })} className="w-56 font-mono" />
                 </Field>
               )}
               <p className="text-faint">The block and bypass address lists always match the connection's address.</p>
@@ -275,9 +278,9 @@ export function ProtectionPanel({ project, environments }: { project: string; en
               <PickList label="Blocked clients" value={s.block} onChange={(block) => set({ block })} options={blockable} validate={validateSource} customLabel="IP or CIDR to block" customPlaceholder="203.0.113.0/24" searchPlaceholder="Search known addresses…" />
             </Section>
             <Section title="Bypass" icon={Shield} hint="Requests that match any of these skip the rate and concurrency limits (the body limit and block list still apply).">
-              <Field label="From these addresses" hint="Your office, monitoring, partners.">
+              <ChoiceField label="From these addresses" hint="Your office, monitoring, partners.">
                 <PickList label="Bypass addresses" value={s.bypass.ips} onChange={(ips) => set({ bypass: { ...s.bypass, ips } })} options={trusted} validate={validateSource} customLabel="IP or CIDR" customPlaceholder="203.0.113.0/24" searchPlaceholder="Search known addresses…" />
-              </Field>
+              </ChoiceField>
               <Field label="Under these paths" hint="Health checks, webhooks.">
                 <PathsInput value={s.bypass.paths} onChange={(paths) => set({ bypass: { ...s.bypass, paths } })} />
               </Field>

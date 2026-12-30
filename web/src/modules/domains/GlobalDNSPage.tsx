@@ -7,18 +7,13 @@ import { Panel } from "@/ui/Panel";
 import { CopyBox } from "@/ui/CopyBox";
 import { DataTable } from "@/ui/DataTable";
 import { ChipSelect } from "@/ui/choice";
-import {
-  Alert,
-  Button,
-  Field,
-  Input,
-  StatusBadge,
-  Toggle,
-} from "@/ui/controls";
+import { Alert, Button, Field, StatusBadge, Toggle } from "@/ui/controls";
 import { confirmAction } from "@/ui/dialogs";
 import { cn, stack } from "@/ui/cn";
 import { errText } from "./lib";
 import { globalDNSQuery, type GlobalDNS, type NameServer } from "./globaldns";
+import { Combobox } from "@/ui/select";
+import { useDomains } from "./lib";
 
 interface CheckItem {
   name: string;
@@ -65,6 +60,7 @@ function NameServerChoice({
 /** Domains › Global DNS: one subdomain handed to SynCloud's own name servers,
     which send each visitor to the nearest region that is up. */
 export function GlobalDNSPage() {
+  const { data: domains = [] } = useDomains();
   const queries = useQueryClient();
   const { data, error, isLoading } = useQuery(globalDNSQuery);
   const [zone, setZone] = useState("");
@@ -165,9 +161,10 @@ export function GlobalDNSPage() {
           >
             <div className="max-w-md">
               <Field label="Subdomain">
-                <Input
+                <Combobox
+                  suggestions={domains.map((d) => `lb.${d.name}`)}
                   value={zone}
-                  onChange={(e) => setZone(e.target.value)}
+                  onChange={setZone}
                   placeholder="lb.example.com"
                   className="font-mono"
                   spellCheck={false}

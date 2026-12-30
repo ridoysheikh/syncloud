@@ -34,23 +34,24 @@ export function allowed(d: Domain, project: string, host: string): string {
     : `${d.name} is not granted to ${project || "this project"}`;
 }
 
-/** Which certificate covers a host: exact, or one label of a wildcard. */
+/** Whether a certificate name covers a host: exact, or one label of a wildcard. */
+export const covers = (name: string, host: string) =>
+  name === host ||
+  (name.startsWith("*.") &&
+    !host.startsWith("*.") &&
+    host.endsWith(name.slice(1)) &&
+    !host.slice(0, -(name.length - 1)).includes("."));
+
 export function coverage(
   host: string,
   certs: Certificate[],
 ): Certificate | undefined {
-  const covers = (n: string) =>
-    n === host ||
-    (n.startsWith("*.") &&
-      !host.startsWith("*.") &&
-      host.endsWith(n.slice(1)) &&
-      !host.slice(0, -(n.length - 1)).includes("."));
   return certs.find(
     (c) =>
       c.status !== "revoked" &&
       c.daysLeft >= 0 &&
       c.source !== "self-signed" &&
-      c.names.some(covers) &&
+      c.names.some((n) => covers(n, host)) &&
       (c.status === "valid" || c.status === "awaiting_dns"),
   );
 }

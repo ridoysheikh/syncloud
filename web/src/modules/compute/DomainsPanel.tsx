@@ -18,6 +18,8 @@ import { ChoiceField, Segmented } from "@/ui/choice";
 import { confirmAction } from "@/ui/dialogs";
 import { Select } from "@/ui/select";
 import { DomainPicker } from "@/modules/domains/DomainPicker";
+import { useHostnames } from "@/modules/suggest";
+import { Combobox } from "@/ui/select";
 
 interface DomainCheck {
   host: string;
@@ -87,6 +89,7 @@ export function DomainsPanel({
   const [prefix, setPrefix] = useState("");
   const [strip, setStrip] = useState(false);
   const [redirectTo, setRedirectTo] = useState("");
+  const hosts = useHostnames();
   const add = useMutation({
     mutationFn: () =>
       api(
@@ -282,9 +285,10 @@ export function DomainsPanel({
             </>
           ) : (
             <Field label="Redirect to">
-              <Input
+              <Combobox
+                suggestions={hosts}
                 value={redirectTo}
-                onChange={(e) => setRedirectTo(e.target.value)}
+                onChange={setRedirectTo}
                 placeholder="example.com"
                 className="w-56 font-mono"
                 spellCheck={false}

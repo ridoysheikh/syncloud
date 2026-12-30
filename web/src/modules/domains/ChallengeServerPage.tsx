@@ -8,7 +8,7 @@ import { Panel } from "@/ui/Panel";
 import { StatTile } from "@/ui/StatTile";
 import { CopyBox } from "@/ui/CopyBox";
 import { DataTable } from "@/ui/DataTable";
-import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
+import { Alert, Button, Field, StatusBadge } from "@/ui/controls";
 import { confirmAction } from "@/ui/dialogs";
 import { cn, gap, stack } from "@/ui/cn";
 import {
@@ -18,6 +18,8 @@ import {
   useSetChallengeServer,
 } from "./lib";
 import { TurnOnChallengeServer } from "./ChallengeServerButton";
+import { useServerAddresses } from "@/modules/suggest";
+import { Combobox } from "@/ui/select";
 
 interface CheckResult {
   ok: boolean;
@@ -68,6 +70,7 @@ function Path({ s }: { s: ChallengeServer }) {
 function TurnOn() {
   const [ip, setIp] = useState("");
   const [more, setMore] = useState(false);
+  const addresses = useServerAddresses();
   return (
     <Panel title="Turn it on">
       <div className="flex max-w-xl flex-col gap-3">
@@ -92,9 +95,10 @@ function TurnOn() {
             label="Public address of this controller"
             hint="Default: detected, and followed when it changes. An address given here is kept."
           >
-            <Input
+            <Combobox
+              suggestions={addresses}
               value={ip}
-              onChange={(e) => setIp(e.target.value)}
+              onChange={setIp}
               placeholder="203.0.113.9"
               className="font-mono"
               spellCheck={false}

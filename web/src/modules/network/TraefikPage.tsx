@@ -9,6 +9,8 @@ import { Alert, Button, Field, Input, StatusBadge, Toggle } from "@/ui/controls"
 import { NodeLink } from "@/entities/nodes";
 import { cn, stack } from "@/ui/cn";
 import { Select } from "@/ui/select";
+import { AddressList } from "@/modules/network/AddressList";
+import { splitList } from "@/ui/PickList";
 
 export interface TraefikSettings {
   logLevel: "DEBUG" | "INFO" | "WARN" | "ERROR";
@@ -53,6 +55,7 @@ const STATIC: (keyof TraefikSettings)[] = [
   "responseHeaderTimeout",
   "maxIdleConnsPerHost",
 ];
+
 
 /** Cloudflare's published edge ranges (cloudflare.com/ips). */
 const CLOUDFLARE = [
@@ -103,10 +106,7 @@ export function TraefikPage() {
     () =>
       form && {
         ...form,
-        trustedIPs: ips
-          .split(/[\s,]+/)
-          .map((s) => s.trim())
-          .filter(Boolean),
+        trustedIPs: splitList(ips),
       },
     [form, ips],
   );
@@ -235,19 +235,14 @@ export function TraefikPage() {
 
         <FormSection title="Client addresses · restarts Traefik">
           <div className="flex max-w-3xl flex-col gap-3">
-            <Field
+            <AddressList
               label="Trusted proxies"
-              hint="IPs or CIDRs, one per line. Their X-Forwarded-For/Proto headers are kept; from anyone else Traefik replaces them."
-            >
-              <textarea
-                value={ips}
-                onChange={(e) => setIps(e.target.value)}
-                rows={4}
-                spellCheck={false}
-                placeholder="e.g. 10.0.0.0/8"
-                className="bg-bg border-control focus:border-line-accent w-full rounded-input border p-2 font-mono text-xs outline-none"
-              />
-            </Field>
+              hint="Their X-Forwarded-For/Proto headers are kept; from anyone else Traefik replaces them."
+              value={splitList(ips)}
+              onChange={(v) => setIps(v.join("\n"))}
+              exclude={["you", "attempt", "blocked"]}
+              empty="none"
+            />
             <div className="flex flex-wrap items-center gap-1.5">
               <Button onClick={() => setIps(CLOUDFLARE.join("\n"))}>Use Cloudflare ranges</Button>
               <Button variant="ghost" disabled={!ips} onClick={() => setIps("")}>

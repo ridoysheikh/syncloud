@@ -3,9 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { statusQuery } from "@/lib/auth";
 import { useProjects } from "@/lib/workloads";
-import { Button, Field, Toggle } from "@/ui/controls";
-import { cn } from "@/ui/cn";
+import { Button, Toggle } from "@/ui/controls";
 import { Combobox } from "@/ui/select";
+import { AddressList } from "@/modules/network/AddressList";
+import { splitList } from "@/ui/PickList";
 
 /** The platform's base domain ("" in development without one). */
 export function useBaseDomain() {
@@ -168,28 +169,16 @@ export function PublicFields({
         />
       )}
       {enabled && (
-        <Field
+        <AddressList
           label="Allowed client addresses"
-          hint="One IP address or CIDR per line. Empty: anywhere (the password still protects it)."
-        >
-          <textarea
-            value={allow}
-            onChange={(e) => onAllow(e.target.value)}
-            rows={3}
-            placeholder={"203.0.113.0/24\n198.51.100.7"}
-            className={cn(
-              "bg-bg border-control focus:border-line-accent w-full rounded-input border px-2 py-1 font-mono text-xs outline-none",
-            )}
-          />
-        </Field>
+          hint="Empty: anywhere (the password still protects it)."
+          value={allowList(allow)}
+          onChange={(v) => onAllow(v.join("\n"))}
+          empty="anywhere"
+        />
       )}
     </div>
   );
 }
 
-/** Splits an allow-list textarea into entries. */
-export const allowList = (s: string) =>
-  s
-    .split(/[\s,]+/)
-    .map((x) => x.trim())
-    .filter(Boolean);
+export const allowList = splitList;

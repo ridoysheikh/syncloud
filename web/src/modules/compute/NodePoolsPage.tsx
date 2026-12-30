@@ -18,7 +18,8 @@ import { cn, stack } from "@/ui/cn";
 import { useLazyList } from "@/ui/paging";
 import { FloatingIpsPanel, ProviderBalancersPanel } from "@/modules/compute/LinkedPanels";
 import { confirmAction } from "@/ui/dialogs";
-import { Select } from "@/ui/select";
+import { Combobox, Select } from "@/ui/select";
+import { useRegions, useZones } from "@/lib/nodes";
 
 interface PoolSpec {
   regionLabel?: string;
@@ -334,6 +335,10 @@ export function NodePoolPage() {
   const { data: pools } = usePools();
   const { data: providers = [] } = useProviders();
   const existing = pools?.find((p) => p.name === ref);
+  const regions = useRegions();
+  const zones = useZones();
+  // What other pools use, as each provider has its own names.
+  const used = (key: "region" | "type" | "image") => (pools ?? []).flatMap((p) => (p.provider === provider && p.spec[key] ? [p.spec[key]] : []));
   const [name, setName] = useState("");
   const [role, setRole] = useState<"worker" | "edge">("worker");
   const [provider, setProvider] = useState("");
@@ -424,10 +429,10 @@ export function NodePoolPage() {
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field label="Region label">
-              <Input value={spec.regionLabel ?? ""} onChange={(e) => patch({ regionLabel: e.target.value })} placeholder="eu-central" />
+              <Combobox value={spec.regionLabel ?? ""} onChange={(v) => patch({ regionLabel: v })} suggestions={regions} placeholder="eu-central" />
             </Field>
             <Field label="Zone label">
-              <Input value={spec.zoneLabel ?? ""} onChange={(e) => patch({ zoneLabel: e.target.value })} placeholder="contabo-nbg" />
+              <Combobox value={spec.zoneLabel ?? ""} onChange={(v) => patch({ zoneLabel: v })} suggestions={zones} placeholder="contabo-nbg" />
             </Field>
           </div>
         </FormSection>
@@ -436,13 +441,13 @@ export function NodePoolPage() {
             <FormSection title="Servers">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <Field label="Region">
-                  <Input value={spec.region ?? ""} onChange={(e) => patch({ region: e.target.value })} placeholder="fsn1, fra1" />
+                  <Combobox value={spec.region ?? ""} onChange={(v) => patch({ region: v })} suggestions={used("region")} placeholder="fsn1, fra1" />
                 </Field>
                 <Field label="Type">
-                  <Input value={spec.type ?? ""} onChange={(e) => patch({ type: e.target.value })} placeholder="cx32, s-2vcpu-4gb" />
+                  <Combobox value={spec.type ?? ""} onChange={(v) => patch({ type: v })} suggestions={used("type")} placeholder="cx32, s-2vcpu-4gb" />
                 </Field>
                 <Field label="Image">
-                  <Input value={spec.image ?? ""} onChange={(e) => patch({ image: e.target.value })} placeholder="ubuntu-24.04" />
+                  <Combobox value={spec.image ?? ""} onChange={(v) => patch({ image: v })} suggestions={used("image")} placeholder="ubuntu-24.04" />
                 </Field>
                 <Field label="CPU cores per server" hint="for planning">
                   <Input type="number" min={1} value={spec.nodeCpu ?? ""} onChange={(e) => patch({ nodeCpu: num(e.target.value) })} />

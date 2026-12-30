@@ -4,6 +4,10 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+### Changed
+
+- **The dashboard offers what it already knows instead of asking you to type it.** Allowed addresses are picked from the address book, and fields such as host names, DNS records, emails, IAM resources, environment names and buckets suggest values. A new value can still be typed.
+
 ### Fixed
 
 - **Commit statuses are named `syncloud/<project>/<environment>/<service>` again.** Every release so far sent them as `github.com/ridoysheikh/syncloud/…`. If a branch protection rule requires the long name, change it to the short one.

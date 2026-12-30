@@ -1,4 +1,5 @@
 import type { Port, Spec } from "@/lib/workloads";
+import { splitList } from "@/ui/PickList";
 
 /* One port of a service as the list shows it: what it is, and how clients
    reach it. The spec holds the port itself; its URL and load balancer port
@@ -239,7 +240,6 @@ export function portsSpec({ host, rows, health }: PortsForm) {
   };
 }
 
-const clients = (v: string) => v.split(/[\s,]+/).filter(Boolean);
 
 function routingOf(r: PortRow): RoutingInput {
   const out: RoutingInput = {};
@@ -254,7 +254,7 @@ function routingOf(r: PortRow): RoutingInput {
   }
   out.public = true;
   out.publicPort = publicOf(r);
-  out.allow = clients(r.allow);
+  out.allow = splitList(r.allow);
   if (transport(r.protocol) === "tcp") {
     out.proxyProtocol = r.proxyProtocol;
     out.tls = r.tls ? "terminate" : "none";
@@ -271,10 +271,10 @@ export function routingChanges(form: PortsForm, was?: PortsForm): Record<string,
     const onServer = form.host || r.reach === "server";
     const wasOnServer = !!old && (was!.host || old.reach === "server");
     if (onServer) {
-      const allow = clients(r.allow);
+      const allow = splitList(r.allow);
       // A port coming from the load balancer keeps its list there: send what
       // the row says, even when that is nobody in particular.
-      const changed = !old ? allow.length > 0 : !wasOnServer || allow.join() !== clients(old.allow).join();
+      const changed = !old ? allow.length > 0 : !wasOnServer || allow.join() !== splitList(old.allow).join();
       if (changed) out[r.name] = { allow };
       continue;
     }

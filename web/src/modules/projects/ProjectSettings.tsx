@@ -17,6 +17,8 @@ import {
 } from "@/ui/controls";
 import { alertDialog, confirmChoice } from "@/ui/dialogs";
 import { Select } from "@/ui/select";
+import { Combobox } from "@/ui/select";
+import { ENV_NAMES } from "@/modules/suggest";
 
 /* Project › Settings: environments with their deploy policy,
    cloning, and deleting with everything in them. */
@@ -296,9 +298,10 @@ export function EnvironmentsPanel({
         className="border-line-strong flex flex-wrap items-end gap-2 border-t pt-3"
       >
         <Field label="New environment">
-          <Input
+          <Combobox
+            suggestions={ENV_NAMES.filter((n) => !envs.some((e) => e.name === n))}
             value={name}
-            onChange={(e) => setName(e.target.value.toLowerCase())}
+            onChange={(v) => setName(v.toLowerCase())}
             placeholder="e.g. qa"
             className="w-40 font-mono"
           />

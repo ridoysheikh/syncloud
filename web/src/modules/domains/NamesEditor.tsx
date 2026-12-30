@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Plus, Sparkles, X } from "lucide-react";
-import { Button, Input } from "@/ui/controls";
+import { Button } from "@/ui/controls";
 import { cn } from "@/ui/cn";
 import type { Domain } from "./lib";
+import { useHostnames } from "@/modules/suggest";
+import { Combobox } from "@/ui/select";
 
 export const nameRE =
   /^(\*\.)?([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9-]{2,}$/;
@@ -41,12 +43,18 @@ export function NamesEditor({
   const quick = domains
     .filter((d) => !preferDomain || d.name === preferDomain)
     .slice(0, 6);
+  const hosts = useHostnames();
+  const offered = [
+    ...domains.filter((d) => !preferDomain || d.name === preferDomain).flatMap((d) => [d.name, `*.${d.name}`]),
+    ...hosts.filter((h) => !preferDomain || h.endsWith(preferDomain)),
+  ].filter((n) => !value.includes(n));
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-1.5">
-        <Input
+        <Combobox
+          suggestions={offered}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={setText}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === ",") {
               e.preventDefault();

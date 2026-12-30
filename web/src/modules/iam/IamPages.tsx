@@ -14,6 +14,7 @@ import { ChipSelect, ChoiceCards, ChoiceField } from "@/ui/choice";
 import { cn, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { Combobox, Select } from "@/ui/select";
+import { useResourceNames, useUserEmails } from "@/modules/suggest";
 
 // ── types and hooks ─────────────────────────────────────────────────────────
 
@@ -853,16 +854,21 @@ export function PolicyPage() {
   );
 }
 
+function useActionNames() {
+  const { data = [] } = useQuery({ queryKey: ["iam", "actions"], queryFn: items<{ action: string }>("/iam/actions") });
+  return useMemo(() => [...new Set(data.map((a) => a.action))], [data]);
+}
+
 function SimulatorPanel() {
   const { data: users = [] } = useIamUsers();
   const { data: roles = [] } = useIamRoles();
-  const { data: actions = [] } = useQuery({ queryKey: ["iam", "actions"], queryFn: items<{ action: string }>("/iam/actions") });
+  const actionNames = useActionNames();
   const [principal, setPrincipal] = useState("");
   const [action, setAction] = useState("service:ScaleService");
-  const [resource, setResource] = useState("srn:syncloud:project/shop/env/production/service/web");
+  const [resource, setResource] = useState("");
+  const resourceNames = useResourceNames();
   const [mfa, setMfa] = useState(false);
   const sim = useMutation({ mutationFn: () => api<{ allowed: boolean; reason: string }>("POST", "/iam/simulate", { principal, action, resource, mfa }) });
-  const actionNames = useMemo(() => [...new Set(actions.map((a) => a.action))], [actions]);
   return (
     <Panel title="Policy simulator">
       <form
@@ -891,12 +897,12 @@ function SimulatorPanel() {
           <Combobox suggestions={actionNames} value={action} onChange={setAction} className="w-72 max-w-[calc(100vw-3rem)] font-mono" />
         </Field>
         <Field label="Resource">
-          <Input value={resource} onChange={(e) => setResource(e.target.value)} className="w-[32rem] max-w-[calc(100vw-3rem)] font-mono" />
+          <Combobox suggestions={resourceNames} value={resource} onChange={setResource} placeholder="srn:syncloud:project/…" className="w-[32rem] max-w-[calc(100vw-3rem)] font-mono" />
         </Field>
         <span className="flex h-8 items-center">
           <Toggle checked={mfa} onChange={setMfa} label="with MFA" />
         </span>
-        <Button type="submit" variant="primary" disabled={!principal || sim.isPending}>
+        <Button type="submit" variant="primary" disabled={!principal || !resource || sim.isPending}>
           Simulate
         </Button>
       </form>
@@ -935,6 +941,9 @@ export function AuditPage() {
   const [action, setAction] = useState("");
   const [text, setText] = useState("");
   const [since, setSince] = useState("24h");
+  const emails = useUserEmails();
+  const actions = useActionNames();
+  const actionFilters = [...new Set(actions.map((a) => `${a.split(":")[0]}:*`)), ...actions];
   const q = new URLSearchParams({ limit: String(LAZY_BATCH), since });
   if (actor) q.set("actor", actor);
   if (action) q.set("action", action);
@@ -966,10 +975,10 @@ export function AuditPage() {
       />
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Who">
-          <Input value={actor} onChange={(e) => setActor(e.target.value)} placeholder="email" className="w-56" />
+          <Combobox suggestions={emails} value={actor} onChange={setActor} placeholder="email" className="w-56" />
         </Field>
         <Field label="Action">
-          <Input value={action} onChange={(e) => setAction(e.target.value)} placeholder="service:*" className="w-56 font-mono" />
+          <Combobox suggestions={actionFilters} value={action} onChange={setAction} placeholder="service:*" className="w-56 font-mono" />
         </Field>
         <Field label="Search">
           <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="resource, IP, detail" className="w-56" />

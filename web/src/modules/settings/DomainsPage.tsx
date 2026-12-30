@@ -8,8 +8,10 @@ import { PageHeader } from "@/ui/PageHeader";
 import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
-import { Alert, Button, Field, IconButton, Input, StatusBadge } from "@/ui/controls";
+import { Alert, Button, Field, IconButton, StatusBadge } from "@/ui/controls";
 import { cn, stack } from "@/ui/cn";
+import { Combobox } from "@/ui/select";
+import { useDomains } from "@/modules/domains/lib";
 
 interface DomainSettings {
   baseDomain: string;
@@ -57,6 +59,7 @@ export function DomainsPage() {
   );
 
   const [value, setValue] = useState("");
+  const { data: domains = [] } = useDomains();
   const [result, setResult] = useState<DomainSettings | null>(null);
   const save = useMutation({
     mutationFn: (baseDomain: string) => api<DomainSettings>("PUT", "/settings/domain", { baseDomain }),
@@ -150,7 +153,7 @@ export function DomainsPage() {
           <form onSubmit={submit} className="flex flex-col gap-2.5">
             <Field label="Domain" hint="Point an A record for the domain and its registry. subdomain (or a wildcard) at the public IP first.">
               <div className="flex gap-1.5">
-                <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="cloud.example.com" className="flex-1 font-mono" />
+                <Combobox suggestions={domains.map((d) => d.name)} value={value} onChange={setValue} placeholder="cloud.example.com" className="flex-1 font-mono" />
                 <Button variant="primary" type="submit" disabled={save.isPending || !value.trim()}>
                   Save
                 </Button>

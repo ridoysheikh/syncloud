@@ -14,6 +14,7 @@ import { Alert, Button, Field, IconButton, Input, StatusBadge, Toggle } from "@/
 import { ChoiceCards, Segmented } from "@/ui/choice";
 import { confirmAction } from "@/ui/dialogs";
 import { cn, gap, stack } from "@/ui/cn";
+import { ChoiceField } from "@/ui/choice";
 
 /* The locked-down host firewall: SSH access, the block list and
    each node's firewall view. */
@@ -200,9 +201,9 @@ export function SSHAccessPanel() {
             ]}
           />
           {restricted && (
-            <Field label="Allowed sources">
+            <ChoiceField label="Allowed sources">
               <PickList label="Allowed SSH sources" value={v.sources} onChange={(sources) => setV({ ...v, sources })} options={sshKnown} validate={validateSource} customLabel="IP or CIDR" customPlaceholder="203.0.113.0/24" searchPlaceholder="Search known addresses…" empty="add at least one address" />
-            </Field>
+            </ChoiceField>
           )}
         </div>
         <div className="flex flex-col gap-3">
@@ -240,9 +241,9 @@ export function SSHAccessPanel() {
               )}
             </div>
           </div>
-          <Field label="Never rate limited" hint="Cluster nodes always are exempt.">
+          <ChoiceField label="Never rate limited" hint="Cluster nodes always are exempt.">
             <PickList label="Exempt sources" value={v.exempt} onChange={(exempt) => setV({ ...v, exempt })} options={sshKnown} validate={validateSource} customLabel="IP or CIDR" customPlaceholder="203.0.113.0/24" searchPlaceholder="Search known addresses…" />
-          </Field>
+          </ChoiceField>
         </div>
         <div className="flex flex-col gap-3">
           <Field label="Extra SSH ports" hint="Besides 22 and the ports sshd is seen listening on.">

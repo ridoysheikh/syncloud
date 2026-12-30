@@ -9,7 +9,10 @@ import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, IconButton, Input, Toggle } from "@/ui/controls";
-import { ChipSelect, ChoiceCards } from "@/ui/choice";
+import { ChipSelect, ChoiceCards, ChoiceField } from "@/ui/choice";
+import { PickList } from "@/ui/PickList";
+import { AddressList } from "@/modules/network/AddressList";
+import { CORS_HEADERS, HTTP_METHODS, useHostnames } from "@/modules/suggest";
 import { cn, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
 import { Select } from "@/ui/select";
@@ -277,22 +280,19 @@ const defaults: Record<PresetType, Record<string, unknown>> = {
   "rate-limit": { average: 20, burst: 40 },
   "basic-auth": { users: [{ username: "", password: "" }], realm: "" },
   "redirect-www": {},
-  cors: { origins: ["https://"], methods: [], headers: [], credentials: false, maxAge: 600 },
+  cors: { origins: [], methods: [], headers: [], credentials: false, maxAge: 600 },
   "security-headers": { hsts: true, frameDeny: true, noSniff: true, referrerPolicy: "strict-origin-when-cross-origin" },
   "circuit-breaker": { expression: "NetworkErrorRatio() > 0.30 || ResponseCodeRatio(500, 600, 0, 600) > 0.25" },
   compress: {},
   retry: { attempts: 3 },
 };
 
-const list = (v: unknown) => (Array.isArray(v) ? (v as string[]).join(", ") : "");
-const split = (s: string) =>
-  s
-    .split(",")
-    .map((x) => x.trim())
-    .filter(Boolean);
+const items = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
 
 function PresetFields({ type, config, set }: { type: PresetType; config: Record<string, any>; set: (c: Record<string, any>) => void }) {
   const patch = (p: Record<string, unknown>) => set({ ...config, ...p });
+  const hosts = useHostnames();
+  const origins = [{ value: "*", hint: "any origin" }, ...hosts.map((h) => ({ value: `https://${h}` }))];
   switch (type) {
     case "rate-limit":
       return (
@@ -307,9 +307,7 @@ function PresetFields({ type, config, set }: { type: PresetType; config: Record<
       );
     case "ip-allowlist":
       return (
-        <Field label="Allowed addresses" hint="IPs or CIDRs, comma-separated; everyone else gets 403">
-          <Input value={list(config.sourceRange)} onChange={(e) => patch({ sourceRange: split(e.target.value) })} placeholder="203.0.113.0/24, 198.51.100.7" className="font-mono" />
-        </Field>
+        <AddressList label="Allowed addresses" hint="Everyone else gets 403." value={items(config.sourceRange)} onChange={(v) => patch({ sourceRange: v })} empty="add at least one address" />
       );
     case "basic-auth": {
       const users = (config.users ?? []) as { username: string; password?: string }[];
@@ -340,15 +338,15 @@ function PresetFields({ type, config, set }: { type: PresetType; config: Record<
     case "cors":
       return (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <Field label="Origins" hint="comma-separated, or *">
-            <Input value={list(config.origins)} onChange={(e) => patch({ origins: split(e.target.value) })} className="font-mono" />
-          </Field>
-          <Field label="Methods" hint="empty: GET, POST, PUT, PATCH, DELETE, OPTIONS">
-            <Input value={list(config.methods)} onChange={(e) => patch({ methods: split(e.target.value.toUpperCase()) })} className="font-mono" />
-          </Field>
-          <Field label="Allowed headers">
-            <Input value={list(config.headers)} onChange={(e) => patch({ headers: split(e.target.value) })} className="font-mono" placeholder="Authorization, Content-Type" />
-          </Field>
+          <ChoiceField label="Origins">
+            <PickList label="Origins" value={items(config.origins)} onChange={(v) => patch({ origins: v })} options={origins} customLabel="Another origin" customPlaceholder="https://app.example.com" searchPlaceholder="Search hosts…" empty="add at least one origin" />
+          </ChoiceField>
+          <ChoiceField label="Methods" hint="none chosen: GET, POST, PUT, PATCH, DELETE, OPTIONS">
+            <ChipSelect label="Methods" mono value={items(config.methods)} onChange={(v) => patch({ methods: v })} options={HTTP_METHODS.map((m) => ({ value: m, label: m }))} />
+          </ChoiceField>
+          <ChoiceField label="Allowed headers">
+            <PickList label="Allowed headers" value={items(config.headers)} onChange={(v) => patch({ headers: v })} options={CORS_HEADERS.map((h) => ({ value: h }))} customLabel="Another header" searchPlaceholder="Search headers…" />
+          </ChoiceField>
           <Field label="Max age" hint="seconds browsers cache the answer">
             <Input type="number" value={config.maxAge ?? 0} onChange={(e) => patch({ maxAge: Number(e.target.value) })} />
           </Field>

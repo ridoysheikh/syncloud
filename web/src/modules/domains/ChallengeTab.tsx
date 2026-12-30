@@ -13,9 +13,9 @@ import {
 import { api } from "@/lib/api";
 import { Panel } from "@/ui/Panel";
 import { CopyBox } from "@/ui/CopyBox";
-import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
+import { Alert, Button, Field, StatusBadge } from "@/ui/controls";
 import { ChoiceCards } from "@/ui/choice";
-import { Select } from "@/ui/select";
+import { Combobox, Select } from "@/ui/select";
 import { confirmAction } from "@/ui/dialogs";
 import { cn, stack } from "@/ui/cn";
 import { Propagation } from "./Propagation";
@@ -274,9 +274,10 @@ function Inspect({ d }: { d: Domain }) {
           label="Host or wildcard"
           hint={`Leave empty for ${d.name} itself. A wildcard like *.shop.${d.name} is proved at _acme-challenge.shop.${d.name}.`}
         >
-          <Input
+          <Combobox
+            suggestions={[d.name, `*.${d.name}`]}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={setText}
             placeholder={`*.${d.name}`}
             className="font-mono"
             spellCheck={false}

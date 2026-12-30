@@ -10,6 +10,7 @@ import { EmptyState } from "@/ui/EmptyState";
 import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
 import { cn, stack } from "@/ui/cn";
 import { Select } from "@/ui/select";
+import { DomainPicker } from "@/modules/domains/DomainPicker";
 
 /* Project › Domains: every way into the environment's services. */
 
@@ -91,15 +92,9 @@ export function ProjectDomains({
       {web.length > 0 && (
         <Panel title="Add a custom domain">
           <form onSubmit={submit} className="flex flex-wrap items-end gap-1.5">
-            <Field label="Domain">
-              <Input
-                value={host}
-                onChange={(e) => setHost(e.target.value)}
-                placeholder="shop.example.com"
-                className="w-56 font-mono"
-                spellCheck={false}
-              />
-            </Field>
+            <div className="w-full">
+              <DomainPicker project={project} value={host} onChange={setHost} />
+            </div>
             <Field label="Path prefix (optional)">
               <Input
                 value={prefix}

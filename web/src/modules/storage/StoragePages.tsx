@@ -11,7 +11,7 @@ import { Alert, Button, Field, IconButton, Input } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
 import { cn, stack } from "@/ui/cn";
 import { confirmAction } from "@/ui/dialogs";
-import { Select } from "@/ui/select";
+import { Combobox, Select } from "@/ui/select";
 
 interface Endpoint {
   id: string;
@@ -197,6 +197,20 @@ export function EndpointFormPage() {
 }
 
 /** One endpoint: its buckets and the services bound to it. */
+const useBuckets = (endpoint: string) =>
+  useQuery({
+    queryKey: ["s3-buckets", endpoint],
+    enabled: !!endpoint,
+    queryFn: async () => (await api<{ items: Bucket[] }>("GET", `/s3/endpoints/${enc(endpoint)}/buckets`)).items,
+    retry: false,
+  });
+
+/** A bucket of the endpoint, or a name typed. */
+function BucketInput({ endpoint, value, onChange }: { endpoint: string; value: string; onChange: (v: string) => void }) {
+  const { data = [] } = useBuckets(endpoint);
+  return <Combobox suggestions={data.map((b) => b.name)} value={value} onChange={onChange} className="h-7 w-44 font-mono" />;
+}
+
 export function EndpointPage() {
   const { endpoint } = useParams({ strict: false }) as { endpoint: string };
   const nav = useNavigate();
@@ -205,11 +219,7 @@ export function EndpointPage() {
     queryKey: ["s3-endpoint", endpoint],
     queryFn: () => api<{ endpoint: Endpoint; bindings: Binding[] }>("GET", `/s3/endpoints/${enc(endpoint)}`),
   });
-  const buckets = useQuery({
-    queryKey: ["s3-buckets", endpoint],
-    queryFn: async () => (await api<{ items: Bucket[] }>("GET", `/s3/endpoints/${enc(endpoint)}/buckets`)).items,
-    retry: false,
-  });
+  const buckets = useBuckets(endpoint);
   const [name, setName] = useState("");
   const mb = useMutation({
     mutationFn: () => api("POST", `/s3/endpoints/${enc(endpoint)}/buckets`, { name }),
@@ -551,7 +561,7 @@ export function ServiceS3Panel({ path }: { path: string }) {
               </Select>
             </Field>
             <Field label="Bucket">
-              <Input value={r.bucket} onChange={(e) => patch(i, { bucket: e.target.value })} className="h-7 w-44 font-mono" />
+              <BucketInput endpoint={r.endpoint} value={r.bucket} onChange={(bucket) => patch(i, { bucket })} />
             </Field>
             <Field label="Prefix">
               <Input value={r.prefix} onChange={(e) => patch(i, { prefix: e.target.value })} placeholder="optional" className="h-7 w-40 font-mono" />

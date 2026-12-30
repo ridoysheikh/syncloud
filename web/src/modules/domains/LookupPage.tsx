@@ -6,11 +6,13 @@ import { PageHeader } from "@/ui/PageHeader";
 import { Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
-import { Alert, Button, Input, StatusBadge } from "@/ui/controls";
+import { Alert, Button, StatusBadge } from "@/ui/controls";
 import { Segmented } from "@/ui/choice";
-import { Select } from "@/ui/select";
+import { Combobox, Select } from "@/ui/select";
 import { cn, stack } from "@/ui/cn";
 import { errText } from "./lib";
+import { useHostnames } from "@/modules/suggest";
+import { useDomains } from "./lib";
 
 interface Answer {
   server: string;
@@ -43,6 +45,9 @@ export function LookupPage() {
         `/dns/lookup?${new URLSearchParams({ name: asked!.name, type: asked!.type, ...(asked!.via ? { via: asked!.via } : {}) })}`,
       ),
   });
+  const hosts = useHostnames();
+  const { data: domains = [] } = useDomains();
+  const names = [...hosts, ...domains.map((d) => `_acme-challenge.${d.name}`)];
   const go = () => {
     const n = name.trim();
     if (!n) return;
@@ -65,9 +70,10 @@ export function LookupPage() {
       <Panel title="Query">
         <div className="flex flex-wrap items-end gap-1.5">
           <div className="min-w-60 flex-1">
-            <Input
+            <Combobox
+              suggestions={names}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={setName}
               onKeyDown={(e) => e.key === "Enter" && go()}
               placeholder="shop.example.com or _acme-challenge.example.com"
               className="font-mono"

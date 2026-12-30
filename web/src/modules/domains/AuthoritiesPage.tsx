@@ -36,6 +36,8 @@ import {
   useProviders,
   type Authority,
 } from "./lib";
+import { useUserEmails } from "@/modules/suggest";
+import { Combobox } from "@/ui/select";
 
 /* Domains › Authorities: who issues certificates. Let's Encrypt is
    built in and the default; others are added with their directory and, for
@@ -287,6 +289,7 @@ export function AuthorityFormPage() {
   const [name, setName] = useState("");
   const [dir, setDir] = useState("");
   const [email, setEmail] = useState("");
+  const emails = useUserEmails();
   const [kid, setKid] = useState("");
   const [hmac, setHmac] = useState("");
   const [provider, setProvider] = useState("");
@@ -450,11 +453,7 @@ export function AuthorityFormPage() {
                   label="Account email"
                   hint="Where the authority writes about expiry and problems. Optional."
                 >
-                  <Input
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    type="email"
-                  />
+                  <Combobox suggestions={emails} value={email} onChange={setEmail} type="email" />
                 </Field>
                 {needsEab && (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

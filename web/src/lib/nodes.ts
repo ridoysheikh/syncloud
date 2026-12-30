@@ -63,6 +63,12 @@ export function useRegions(chosen: string[] = []) {
   return [...new Set([...nodes.map((n) => n.region), ...chosen].filter(Boolean))].sort();
 }
 
+/** The zones servers are labelled with. */
+export function useZones() {
+  const { data: nodes = [] } = useNodes();
+  return [...new Set(nodes.map((n) => n.zone).filter(Boolean))].sort();
+}
+
 /** "region · zone", or what is known of it. */
 export const placeLabel = (p: NodePlace) => [p.region, p.zone].filter(Boolean).join(" · ");
 

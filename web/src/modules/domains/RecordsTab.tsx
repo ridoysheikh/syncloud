@@ -25,7 +25,7 @@ import {
   Toggle,
 } from "@/ui/controls";
 import { Dialog } from "@/ui/Dialog";
-import { Select } from "@/ui/select";
+import { Combobox, Select } from "@/ui/select";
 import { CopyBox } from "@/ui/CopyBox";
 import { confirmAction } from "@/ui/dialogs";
 import { cn, stack } from "@/ui/cn";
@@ -37,6 +37,7 @@ import {
   type PlanStep,
   type PointResult,
 } from "./lib";
+import { useServerAddresses } from "@/modules/suggest";
 
 const types = ["A", "AAAA", "CNAME", "TXT", "MX", "SRV", "CAA", "NS"] as const;
 const proxiable = (t: string) => t === "A" || t === "AAAA" || t === "CNAME";
@@ -56,6 +57,17 @@ function useDebounce<T>(v: T, ms = 350): T {
   }, [v, ms]);
   return x;
 }
+
+const useZoneRecords = (zone: string) =>
+  useQuery({
+    queryKey: ["dm", "records", zone, "", ""],
+    queryFn: async () => (await api<{ items: DnsRecord[] }>("GET", `/domains/${zone}/records?`)).items,
+  }).data ?? [];
+
+/** Names to offer: the zone's own, after @ and *. */
+const nameChoices = (records: DnsRecord[], zone: string) => [
+  ...new Set(["@", "*", ...records.map((r) => shortName(r.name, zone)).filter((n) => !n.startsWith("_"))]),
+];
 
 // ── one record ──────────────────────────────────────────────────────────────
 
@@ -82,6 +94,16 @@ function RecordDialog({
   const [priority, setPriority] = useState(
     record?.priority != null ? String(record.priority) : "",
   );
+  const records = useZoneRecords(zone);
+  const servers = useServerAddresses();
+  // What content of this type has been before, or can point at.
+  const contents = [
+    ...new Set([
+      ...(type === "A" || type === "AAAA" ? servers.filter((a) => a.includes(":") === (type === "AAAA")) : []),
+      ...(type === "CNAME" ? [zone, ...records.map((r) => r.name)] : []),
+      ...(type === "TXT" ? [] : records.filter((r) => r.type === type).map((r) => r.content)),
+    ]),
+  ];
   const save = useMutation({
     mutationFn: () => {
       const body = {
@@ -145,12 +167,12 @@ function RecordDialog({
             hint={`Under ${zone}: a label, a name like apps.shop, or @ for the domain itself`}
           >
             <div className="flex items-center gap-1">
-              <Input
+              <Combobox
+                suggestions={nameChoices(records, zone)}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={setName}
                 placeholder="@"
                 className="font-mono"
-                spellCheck={false}
               />
               <span className="text-faint font-mono text-xs whitespace-nowrap">
                 .{zone}
@@ -159,12 +181,7 @@ function RecordDialog({
           </Field>
         </div>
         <Field label="Content" hint={hint[type]}>
-          <Input
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            className="font-mono"
-            spellCheck={false}
-          />
+          <Combobox suggestions={contents} value={content} onChange={setContent} className="font-mono" />
         </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label="TTL (seconds, empty = automatic)">
@@ -278,6 +295,7 @@ function PointDialog({
   const [proxied, setProxied] = useState(false);
   const [follow, setFollow] = useState(true);
   const debounced = useDebounce(name);
+  const records = useZoneRecords(domain.name);
   // The preview is for the name typed a moment ago: what is applied is
   // what was previewed, so Apply waits until they are the same.
   const stale = name !== debounced;
@@ -353,12 +371,12 @@ function PointDialog({
           hint="Where services will be reached: @ for the domain itself, a label like shop or a name like apps.shop. A wildcard record is *."
         >
           <div className="flex items-center gap-1">
-            <Input
+            <Combobox
+              suggestions={nameChoices(records, domain.name)}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={setName}
               placeholder="@"
               className="font-mono"
-              spellCheck={false}
               autoFocus
             />
             <span className="text-faint font-mono text-xs whitespace-nowrap">
@@ -869,9 +887,10 @@ function ManualRecords({ domain }: { domain: Domain }) {
               hint="@ for the domain itself, a label like shop, or * for a wildcard record"
             >
               <div className="flex items-center gap-1">
-                <Input
+                <Combobox
+                  suggestions={["@", "*", "www", "api", "app"]}
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={setName}
                   onKeyDown={(e) => e.key === "Enter" && setAsked(name)}
                   placeholder="@"
                   className="w-48 font-mono"

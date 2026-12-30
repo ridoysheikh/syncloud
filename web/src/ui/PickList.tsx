@@ -285,6 +285,9 @@ interface CommonProps {
   label: string;
 }
 
+/** Entries of a list typed with commas, spaces or new lines. */
+export const splitList = (s: string) => s.split(/[\s,]+/).filter(Boolean);
+
 /** Many values as removable chips, added from the list or as a custom value. */
 export function PickList({
   value,

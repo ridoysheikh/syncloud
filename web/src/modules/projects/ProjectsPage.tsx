@@ -20,6 +20,8 @@ import { UsageMatrix } from "@/entities/UsageMatrix";
 import { NetRates, sumFigures, useUsage, type Figures } from "@/entities/usage";
 import { formatBytes } from "./MetricsPanel";
 import { useLazyList } from "@/ui/paging";
+import { Combobox } from "@/ui/select";
+import { ENV_NAMES } from "@/modules/suggest";
 
 const nameRE = /^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/;
 
@@ -239,9 +241,10 @@ export function NewProjectPage() {
               envErr || "Add more (staging, preview, …) from the project page."
             }
           >
-            <Input
+            <Combobox
+              suggestions={ENV_NAMES}
               value={env}
-              onChange={(e) => setEnv(e.target.value.toLowerCase())}
+              onChange={(v) => setEnv(v.toLowerCase())}
               className="font-mono"
             />
           </Field>

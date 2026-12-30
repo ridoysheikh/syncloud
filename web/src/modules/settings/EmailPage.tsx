@@ -10,6 +10,8 @@ import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
 import { confirmAction } from "@/ui/dialogs";
 import { cn, stack } from "@/ui/cn";
+import { Combobox } from "@/ui/select";
+import { useUserEmails } from "@/modules/suggest";
 
 type Security = SMTPView["security"];
 const defaultPort: Record<Security, number> = {
@@ -203,6 +205,7 @@ function SMTPForm({ current }: { current: SMTPView }) {
 function TestPanel() {
   const me = useQuery(meQuery);
   const [to, setTo] = useState("");
+  const emails = useUserEmails();
   useEffect(() => {
     if (me.data?.email) setTo((t) => t || me.data!.email);
   }, [me.data]);
@@ -222,12 +225,7 @@ function TestPanel() {
         className="flex flex-col gap-2.5 text-xs"
       >
         <Field label="To">
-          <Input
-            type="email"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-            required
-          />
+          <Combobox type="email" suggestions={emails} value={to} onChange={setTo} required />
         </Field>
         <div>
           <Button type="submit" disabled={!to || test.isPending}>

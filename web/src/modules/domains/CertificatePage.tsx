@@ -53,6 +53,10 @@ import {
   useCertificate,
   useDomains,
 } from "./lib";
+import { PickList, splitList } from "@/ui/PickList";
+import { ChoiceField } from "@/ui/choice";
+import { useHostnames } from "@/modules/suggest";
+import { covers } from "./DomainPicker";
 
 type Tab = "Overview" | "Challenge" | "Details" | "History" | "Settings";
 
@@ -570,6 +574,7 @@ function SettingsTab({ c }: { c: Certificate }) {
   const { data: domains = [] } = useDomains();
   const [days, setDays] = useState(c.alertDays.join(", "));
   const [pins, setPins] = useState(c.pinnedHosts.join(", "));
+  const hosts = useHostnames().filter((h) => c.names.some((n) => covers(n, h)));
   const [names, setNames] = useState(c.names);
   const patch = useMutation({
     mutationFn: (b: Record<string, unknown>) =>
@@ -701,30 +706,33 @@ function SettingsTab({ c }: { c: Certificate }) {
               </Button>
             </div>
           </Field>
-          <Field
+          <ChoiceField
             label="Pinned hosts"
-            hint="Hosts this certificate must serve even when another covers them better (comma-separated)."
+            hint="Hosts this certificate must serve even when another covers them better."
           >
             <div className="flex gap-1.5">
-              <Input
-                value={pins}
-                onChange={(e) => setPins(e.target.value)}
-                className="max-w-md font-mono"
-                placeholder="www.example.com"
-                spellCheck={false}
+              <PickList
+                label="Pinned hosts"
+                value={splitList(pins)}
+                onChange={(v) => setPins(v.join(", "))}
+                options={hosts.map((h) => ({ value: h }))}
+                customLabel="Host"
+                customPlaceholder="www.example.com"
+                searchPlaceholder="Search host names…"
+                empty="none"
               />
               <Button
                 disabled={patch.isPending}
                 onClick={() =>
                   patch.mutate({
-                    pinnedHosts: pins.split(/[\s,]+/).filter(Boolean),
+                    pinnedHosts: splitList(pins),
                   })
                 }
               >
                 Save
               </Button>
             </div>
-          </Field>
+          </ChoiceField>
         </div>
       </FormSection>
       {c.managed && acme && (
