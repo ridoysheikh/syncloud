@@ -1091,7 +1091,7 @@ func (m *Manager) sendStatus(r statusReport) {
 			target = dash + "/projects/" + sv.Project + "/" + sv.Environment + "/services/" + sv.Name + "?tab=builds"
 		}
 	}
-	st := gitprovider.Status{State: r.state, Context: "github.com/ridoysheikh/syncloud/" + sv.Project + "/" + sv.Environment + "/" + sv.Name, Description: r.desc, TargetURL: target}
+	st := gitprovider.Status{State: r.state, Context: "syncloud/" + sv.Project + "/" + sv.Environment + "/" + sv.Name, Description: r.desc, TargetURL: target}
 	if err := prov.SetStatus(ctx, g.Repo, r.b.SHA, st); err != nil {
 		m.log.Warn("set commit status", "repo", g.Repo, "sha", r.b.SHA[:12], "err", err)
 	}

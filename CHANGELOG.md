@@ -2,6 +2,12 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org): from 1.0, breaking changes come only in a new major version. Releases before 1.0 could break things in a minor version, and each entry says how to upgrade.
 
+## [Unreleased]
+
+### Fixed
+
+- **Commit statuses are named `syncloud/<project>/<environment>/<service>` again.** Every release so far sent them as `github.com/ridoysheikh/syncloud/…`. If a branch protection rule requires the long name, change it to the short one.
+
 ## [1.5.0] - 2026-12-30
 
 ### Upgrading
