@@ -22,7 +22,7 @@ function toLocalInput(iso: string) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
-/** Point-in-time restore into a new database (§13c): a full page. */
+/** Point-in-time restore into a new database. */
 export function PgRestorePage() {
   const { name } = useParams({ strict: false }) as { name: string };
   const backupParam =

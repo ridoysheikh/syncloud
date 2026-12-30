@@ -12,11 +12,7 @@ import { cn } from "./cn";
 /** The 1px rule under a tab row, drawn as a shadow so it survives the scroller's clipping. */
 export const tabRule = "shadow-[inset_0_-1px_0_var(--color-line)]";
 
-/**
- * Underlined tab row. It stays one row: when the tabs do not fit it scrolls
- * sideways (wheel, swipe or the arrows that appear at a clipped end), and
- * the selected tab is kept in view. One underline slides to the selection.
- */
+/** One row of tabs that scrolls and keeps the selected tab in view. */
 export function Tabs<T extends string>({
   tabs,
   value,

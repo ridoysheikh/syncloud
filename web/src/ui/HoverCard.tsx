@@ -18,12 +18,7 @@ const canHover = () =>
   typeof window !== "undefined" &&
   window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
 
-/**
- * A preview card for an inline reference (§10.1, Phase 16). It opens after a
- * short delay on hover or keyboard focus, renders in a portal next to the
- * trigger and flips to stay inside the viewport. The content mounts only while
- * open, so a table full of references costs nothing until one is hovered.
- */
+/** Hover or focus preview card; content mounts only while open. */
 export function HoverCard({
   trigger,
   children,

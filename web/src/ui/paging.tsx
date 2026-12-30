@@ -10,10 +10,7 @@ export const PAGE_SIZE = 15;
 export const LAZY_BATCH = 30;
 const PAGE_SIZES = [15, 30, 50, 100];
 
-/**
- * Pager for a table: range, page size and prev/next. `more` means the server
- * has rows beyond those loaded, so the total is shown as "N+".
- */
+/** `more`: the server has more rows, so the total shows as "N+". */
 export function Pagination({
   page,
   pageSize,
@@ -76,10 +73,7 @@ export function Pagination({
   );
 }
 
-/**
- * Paginates rows on the client. A server-paged list passes hasMore/onLoadMore
- * and the next batch is fetched while the user is one page from the end.
- */
+/** Client-side paging; a server-paged list is fetched one page before the end. */
 export function usePagination<T>(
   rows: T[],
   {
@@ -118,11 +112,7 @@ export function usePagination<T>(
   };
 }
 
-/**
- * Renders a long list LAZY_BATCH items at a time: map `shown`, and place
- * `more` after the list to reveal the next batch as it scrolls into view.
- * A server-paged list passes hasMore/onLoadMore to fetch once all are shown.
- */
+/** Renders LAZY_BATCH items at a time; place `more` after the list. */
 export function useLazyList<T>(
   items: T[],
   {

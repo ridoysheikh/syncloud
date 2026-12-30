@@ -13,7 +13,7 @@ import { StatusBadge } from "@/ui/controls";
 import { cn, pad } from "@/ui/cn";
 import { TaskDots } from "./TaskDots";
 
-/* Services, drawn the same way everywhere (Phase 16). */
+/* Services, drawn the same way everywhere. */
 
 const dotTone = {
   ok: "bg-ok",
@@ -95,10 +95,7 @@ function ServiceCardBody({ s }: { s: Service }) {
   );
 }
 
-/**
- * A service reference: state dot and `project/env/name` (or just the name),
- * linking to the service, with a preview card on hover.
- */
+/** A service link with state dot and preview card. */
 export function ServiceLink({
   project,
   environment,

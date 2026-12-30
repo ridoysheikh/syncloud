@@ -25,7 +25,7 @@ export interface SankeyLink {
 const css = (n: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
-/** Hostname → service → task flows, sized by requests per second (§5.7). */
+/** Hostname → service → task flows, sized by requests per second. */
 export function TrafficSankey({
   nodes,
   links,

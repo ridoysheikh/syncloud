@@ -53,7 +53,7 @@ function where(t: Target, endpointName?: string) {
   return `s3://${t.bucket}${t.prefix ? "/" + t.prefix : ""}${endpointName ? ` (${endpointName})` : ""}`;
 }
 
-/** Where the registry keeps its images, and switching it (Phase 19). */
+/** Where the registry keeps its images, and switching it. */
 export function StoragePanel() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);

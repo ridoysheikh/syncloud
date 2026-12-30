@@ -159,7 +159,7 @@ export function DatabasesTable({
   );
 }
 
-/** Every managed database, standalone and in projects (Phase 12). */
+/** Every managed database, standalone and in projects. */
 export function DatabasesPage() {
   const { data = [], isLoading, error } = useDatabases();
   const newTo: string = "/databases/new";

@@ -8,11 +8,7 @@ export interface Column<T> {
   className?: string;
 }
 
-/**
- * Dense table: small text, ~30px rows, sticky header (§10.1). Rows are
- * paginated, pageSize (15) per page; a server-paged list passes
- * hasMore/onLoadMore and its next batch loads as the user pages toward it.
- */
+/** Dense paginated table; a server-paged list loads as the user pages toward it. */
 export function DataTable<T>({
   columns,
   rows,

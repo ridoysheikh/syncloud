@@ -405,7 +405,7 @@ export function PgConfigTab({ d, path }: { d: Database; path: string }) {
       api("PUT", path, {
         spec: {
           ...d.spec,
-          // PostgreSQL clusters have a fixed size until autoscaling (13d).
+          // PostgreSQL clusters have a fixed size until autoscaling.
           replicas: { min: f.replicas, max: f.replicas },
           memory: { min: f.memory, max: f.memory },
           cpu: f.cpu,

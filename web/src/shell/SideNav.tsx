@@ -22,15 +22,8 @@ function isPrefix(prefix: string, path: string) {
 
 const visible = modules.flatMap((m) => m.pages.filter((p) => !p.hidden).map((p) => ({ module: m, page: p })));
 
-/**
- * The nav entry for the route the router matched (its pattern, e.g.
- * "/projects/$project/$env/services/$name"): the page itself when it is in
- * the nav, else the nav page that is its longest whole-segment prefix (in its
- * own module first, then anywhere: a project's new-database wizard lives
- * under Projects), else the module's first page. Pattern matching, not URL prefixes, so "/projects/quotas"
- * never also lights "/projects" and a project called "quotas" lights
- * Projects.
- */
+// The active nav entry: the route pattern itself, else its longest segment prefix.
+// Patterns, so a project named "quotas" does not light Quotas.
 export function activeNav(pattern: string): { module: string; path: string } | null {
   const own = modules.find((m) => m.pages.some((p) => p.path === pattern));
   const direct = visible.find((v) => v.page.path === pattern);
@@ -41,7 +34,7 @@ export function activeNav(pattern: string): { module: string; path: string } | n
   return hit ? { module: hit.module.id, path: hit.page.path } : null;
 }
 
-/** Modular side nav built from the module registry (§10.1). Collapses to an icon rail. */
+/** Modular side nav built from the module registry. Collapses to an icon rail. */
 export function SideNav({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   // The matched route's pattern (the deepest match), not the raw URL.
   const pattern = useRouterState({ select: (s) => s.matches[s.matches.length - 1]?.fullPath ?? s.location.pathname });

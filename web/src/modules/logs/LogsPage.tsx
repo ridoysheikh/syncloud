@@ -5,7 +5,7 @@ import { cn, stack } from "@/ui/cn";
 import { LogsView } from "./LogsView";
 import { Select } from "@/ui/select";
 
-/** Logs of every service, or one project/environment/service (§9.2). */
+/** Logs of every service, or one project/environment/service. */
 export function LogsPage() {
   const { data: projects = [] } = useProjects();
   const { data: services = [] } = useServices();

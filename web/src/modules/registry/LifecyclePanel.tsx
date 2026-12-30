@@ -74,11 +74,7 @@ const toRule = (r: Row): Rule => ({
 /** The name of the default policy, applied to repositories without their own. */
 export const DEFAULT_POLICY = "*";
 
-/**
- * A repository's lifecycle policy with a dry-run preview (§5.10). With repo
- * "*" it edits the default policy, which applies to every repository that
- * has none of its own; the preview then tries it on a repository you pick.
- */
+/** A repository's lifecycle policy with dry run; "*" edits the default policy. */
 export function LifecyclePanel({ repo }: { repo: string }) {
   const qc = useQueryClient();
   const isDefault = repo === DEFAULT_POLICY;

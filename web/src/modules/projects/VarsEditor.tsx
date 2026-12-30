@@ -80,11 +80,7 @@ function toDotenv(rows: VarRow[]): string {
     .join("\n");
 }
 
-/**
- * Key/value editor for environment variables. `inherited` lists variables
- * that come from elsewhere (the environment's shared variables) and shows
- * which of them the rows override.
- */
+/** Environment variable editor; `inherited` shows which ones the rows override. */
 export function VarsEditor({
   rows,
   onChange,

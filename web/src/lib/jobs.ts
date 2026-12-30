@@ -1,4 +1,4 @@
-/** A run of a job (§5.11): one-off, scheduled, or a deploy hook. */
+/** A run of a job: one-off, scheduled, or a deploy hook. */
 export interface JobRun {
   id: string;
   job: string;

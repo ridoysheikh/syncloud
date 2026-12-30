@@ -30,11 +30,7 @@ interface ArchiveInfo {
 
 type KeyTransform = "none" | "hex" | "base64";
 
-/**
- * Restore a WAL-G archive another PostgreSQL server wrote into a new
- * managed database: a full page. The new database gets SynCloud's own
- * passwords; the source archive is only read.
- */
+/** Restores another server's WAL-G archive into a new database, only reading it. */
 export function PgArchiveRestorePage() {
   const qc = useQueryClient();
   const navigate = useNavigate();

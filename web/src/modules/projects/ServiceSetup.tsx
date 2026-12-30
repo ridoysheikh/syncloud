@@ -13,7 +13,7 @@ import { useBaseDomain } from "@/modules/databases/Network";
 import { NodeLimitEditor } from "./NodeLimits";
 import { ResourceFields, resourceError, resourceSummary, type ResourceForm } from "./Resources";
 
-/* The new-service wizard's Network, Resources and Review parts (Phase 27):
+/* The new-service wizard's Network, Resources and Review parts:
    the port list, resources with autoscaling and placement. */
 
 const digits = (v: string) => v.replace(/\D/g, "");

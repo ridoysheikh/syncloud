@@ -38,7 +38,7 @@ const certLabel = { valid: "valid", pending: "requesting", failed: "failed", rat
 const domainKey = ["settings", "domain"];
 const certKey = ["certificates"];
 
-/** Base domain and TLS certificates (§5.0.2). */
+/** Base domain and TLS certificates. */
 export function DomainsPage() {
   const qc = useQueryClient();
   const { data: settings } = useQuery({ queryKey: domainKey, queryFn: () => api<DomainSettings>("GET", "/settings/domain") });

@@ -8,10 +8,7 @@ const fill: Record<"running" | "starting" | "missing" | "bad", string> = {
   missing: "border-control bg-transparent",
 };
 
-/**
- * One square per wanted task: running, starting, failing, or missing. Shows
- * at a glance how far a service is from its desired count.
- */
+/** One square per wanted task: running, starting, failing or missing. */
 export function TaskDots({
   running,
   starting = 0,

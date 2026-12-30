@@ -52,7 +52,7 @@ function serviceLink(path: string) {
   );
 }
 
-/** Network › IPAM & DNS (§8.1, §8.2): the address plan and internal names. */
+/** Network › IPAM & DNS: the address plan and internal names. */
 export function IpamPage() {
   const { data, isLoading } = useQuery({ queryKey: ["ipam"], queryFn: () => api<Ipam>("GET", "/network/ipam"), refetchInterval: 10_000 });
   const [historyIP, setHistoryIP] = useState("");
@@ -279,7 +279,7 @@ interface Throughput {
 
 const fmtRate = (v: number) => `${formatBytes(v)}/s`;
 
-/** Node and mesh throughput, and the busiest services and tasks (§8.4). */
+/** Node and mesh throughput, and the busiest services and tasks. */
 export function ThroughputPanels() {
   const [range, setRange] = useState("1h");
   const { data, error } = useQuery({

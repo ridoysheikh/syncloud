@@ -11,7 +11,7 @@ import { Alert, Button, Field, Input, StatusBadge } from "@/ui/controls";
 import { cn, stack } from "@/ui/cn";
 import { Select } from "@/ui/select";
 
-/* Project › Domains (Phase 15c): every way into the environment's services. */
+/* Project › Domains: every way into the environment's services. */
 
 interface Address {
   kind: "generated" | "domain" | "public";

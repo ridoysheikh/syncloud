@@ -34,7 +34,7 @@ function size(n: number) {
   return `${(n / (1 << 20)).toFixed(1)} MiB`;
 }
 
-/** Encrypted controller backups to S3 (§13). */
+/** Encrypted controller backups to S3. */
 export function BackupsPage() {
   const qc = useQueryClient();
   const { data } = useQuery(backupQuery);

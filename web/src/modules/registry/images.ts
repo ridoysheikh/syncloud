@@ -40,11 +40,7 @@ export const isIdTag = (tag: string) => /^[0-9a-f]{7,64}(-r\d+)?$/.test(tag);
 export const shortRef = (ref: string) =>
   ref.replace(/^refs\/(heads|tags)\//, "");
 
-/**
- * Collapses per-tag rows into one row per image: a build pushes a commit id
- * and a branch tag to the same digest, and they are one thing to keep or
- * delete. Order follows the API (newest first).
- */
+/** One row per image: a commit tag and a branch tag share a digest. */
 export function groupImages(items: Image[]): ImageGroup[] {
   const out: ImageGroup[] = [];
   const byDigest = new Map<string, ImageGroup>();

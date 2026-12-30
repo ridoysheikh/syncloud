@@ -174,7 +174,7 @@ export interface Form {
   public: boolean;
   allow: string;
   requireTls: boolean;
-  /** PostgreSQL: add-ons, parameters and replication (§13c2). */
+  /** PostgreSQL: add-ons, parameters and replication. */
   pg: PgConfigForm;
   /** PostgreSQL: WAL-G backups to this S3 endpoint and bucket ("" = off). */
   backupEndpoint: string;
@@ -263,7 +263,7 @@ export function specOf(f: {
 const mib = (v: number) =>
   v >= 1024 ? `${+(v / 1024).toFixed(1)} GiB` : `${v} MiB`;
 
-/** Full-page wizard for a managed database (Phase 12): standalone, or in a project environment. */
+/** Full-page wizard for a managed database: standalone, or in a project environment. */
 export function NewDatabaseWizard() {
   const params = useParams({ strict: false }) as {
     project?: string;

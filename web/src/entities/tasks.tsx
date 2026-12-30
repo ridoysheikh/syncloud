@@ -20,7 +20,7 @@ const Terminal = lazy(() =>
   import("@/ui/Terminal").then((m) => ({ default: m.Terminal })),
 );
 
-/* Tasks, drawn the same way everywhere (Phase 16). */
+/* Tasks, drawn the same way everywhere. */
 
 type Tone = "ok" | "warn" | "bad" | "info" | "neutral";
 
@@ -34,10 +34,7 @@ const healthTone: Record<string, Tone> = {
   unhealthy: "bad",
 };
 
-/**
- * A task's state: "stopping" while a running task is wanted stopped, then its
- * error or why the controller cannot reach it, when there is one.
- */
+/** A task's state, with its error or why it cannot be reached. */
 export function TaskState({
   state,
   desired = "running",
@@ -84,10 +81,7 @@ export function TaskState({
   );
 }
 
-/**
- * A task's health check result, or a dash without a check, with why the
- * last check failed while it is not healthy.
- */
+/** A task's health check result, with why the last check failed. */
 export function TaskHealth({
   health,
   error,
@@ -135,12 +129,7 @@ const filters: Record<Filter, (t: Task) => boolean> = {
 
 const shortId = (id: string) => id.replace(/^task_/, "").slice(0, 10);
 
-/**
- * The one task table (Tasks page, service, deployment and node pages). Filter
- * chips with counts and a search narrow the rows; service and node link to
- * their pages with a preview on hover; running tasks offer a shell and a
- * restart.
- */
+/** The one task table, shared by every page that lists tasks. */
 export function TasksTable({
   tasks,
   loading,

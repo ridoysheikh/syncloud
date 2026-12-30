@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import type { PgAddon, PgParam, PgReplicationSpec } from "./databases";
 
-/** PostgreSQL explorer and administration (§13 "Explorer and administration"). */
+/** PostgreSQL explorer and administration. */
 
 export interface PgDatabase {
   name: string;
@@ -325,7 +325,7 @@ export function usePgSessions(path: string, all: boolean) {
 
 export const pgUrl = withDb;
 
-// ── backups (Phase 13c) ──
+// ── backups ──
 
 export interface PgBaseBackup {
   name: string;
@@ -414,7 +414,7 @@ export function useS3Buckets(endpoint: string) {
   });
 }
 
-// ── configuration and replication (§13c2) ──
+// ── configuration and replication ──
 
 /** A parameter with its live value on the leader. */
 export interface PgSetting extends PgParam {

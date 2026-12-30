@@ -27,7 +27,7 @@ const restoreTo = (name: string, backup?: string) =>
 const fmt = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleString() : "—";
 
-/** WAL archiving, base backups and point-in-time restore (Phase 13c). */
+/** WAL archiving, base backups and point-in-time restore. */
 /** A duration as minutes, hours or days. */
 function span(ms: number) {
   const min = Math.max(0, Math.round(ms / 60000));

@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 
-/** Compact page header: breadcrumb, title, status and primary actions (§10.1). */
+/** Compact page header: breadcrumb, title, status and primary actions. */
 export function PageHeader({
   crumbs,
   title,

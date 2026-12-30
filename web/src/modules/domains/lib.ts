@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/lib/api";
 import { subscribe } from "@/lib/stream";
 
-/* Domains, DNS and certificates (Phase 28): types and queries shared by the
+/* Domains, DNS and certificates: types and queries shared by the
    Domains pages and the domain picker. */
 
 export const errText = (e: unknown, fallback: string) =>

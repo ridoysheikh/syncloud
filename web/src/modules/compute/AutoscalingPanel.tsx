@@ -77,7 +77,7 @@ const fmt = (m: Metric, v: number) =>
       ? `${v.toFixed(v < 10 ? 2 : 0)}/s`
       : `${v.toFixed(0)}ms`;
 
-/** Target tracking autoscaling of one service (§5.5). */
+/** Target tracking autoscaling of one service. */
 export function AutoscalingPanel({
   path,
   desired,

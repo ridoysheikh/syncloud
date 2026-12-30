@@ -2,17 +2,14 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { LAZY_BATCH } from "../ui/paging";
 
-/** A page of a cursor-paginated history list (§14). */
+/** A page of a cursor-paginated history list. */
 export interface Page<T> {
   items: T[];
   /** Cursor of the next page; empty at the end. */
   next?: string;
 }
 
-/**
- * Loads a history list LAZY_BATCH rows at a time (?limit=&before=). Spread
- * `table` into a DataTable to fetch the next batch as the user pages on.
- */
+/** Loads history in batches. Spread `table` into a DataTable to page on. */
 export function usePaged<T>(
   key: readonly unknown[],
   path: string,

@@ -89,7 +89,7 @@ export const sevTone = {
 const errText = (e: unknown) =>
   e instanceof ApiError ? e.message : "Request failed";
 
-/** Firing alerts, for the header bell and the page (§9). */
+/** Firing alerts, for the header bell and the page. */
 export function useActiveAlerts() {
   const qc = useQueryClient();
   const onEvent = useCallback(
@@ -252,7 +252,7 @@ function ActiveTab({
   );
 }
 
-/** Rule types that watch the platform rather than a service (Phase 20b). */
+/** Rule types that watch the platform rather than a service. */
 export const platformTypes = new Set([
   "node",
   "node_overload",

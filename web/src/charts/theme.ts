@@ -1,5 +1,4 @@
-// The single SynCloud ECharts theme (§10.1): transparent, borderless, faint
-// dashed split lines, muted small labels, thin lines, no symbols until hover.
+// The single SynCloud ECharts theme.
 import * as echarts from "echarts/core";
 
 const css = (name: string) =>
@@ -7,11 +6,8 @@ const css = (name: string) =>
 
 export const THEME = "syncloud";
 
-/**
- * Categorical series palette, assigned in this fixed order. Validated against
- * the dark surface (#111418) for lightness, chroma, colorblind separation
- * and contrast; status colors (ok/warn/bad) stay reserved for states.
- */
+// Series colors, assigned in order; validated on #111418 for contrast and color
+// blindness. Status colors stay reserved.
 export const SERIES = [
   "#3987e5", // blue
   "#d95926", // orange

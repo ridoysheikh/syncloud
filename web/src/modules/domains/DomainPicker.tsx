@@ -13,10 +13,7 @@ import {
   useDomains,
 } from "./lib";
 
-/* The domain and subdomain a service takes (Phase 28): chosen from the
-   registered domains, with a wildcard switch, or typed as a custom hostname
-   (the old way, still there). It shows the resulting host, whether the
-   project may use it and how its certificate will be had. */
+/* A service's domain: a registered one (with wildcard) or a custom hostname. */
 
 const labelRE =
   /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;

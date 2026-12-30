@@ -170,7 +170,7 @@ const fromRole = (r?: PgRole): RoleForm => ({
   access: "",
 });
 
-/** Create or change a role: a full page (§10: wizards and forms are pages). */
+/** Create or change a role. */
 export function PgRolePage() {
   const { name, role } = useParams({ strict: false }) as {
     name: string;

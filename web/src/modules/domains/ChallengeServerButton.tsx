@@ -2,11 +2,7 @@ import { Power } from "lucide-react";
 import { Alert, Button } from "@/ui/controls";
 import { errText, useSetChallengeServer } from "./lib";
 
-/**
- * One click turns SynCloud's challenge server on: the zone is
- * _acme-challenge.<public ip>.sslip.io, which sslip.io already delegates to
- * this controller, so nothing has to be created at any DNS host.
- */
+/** The sslip.io zone is already delegated here, so nothing is created at a DNS host. */
 export function TurnOnChallengeServer({
   ip,
   label = "Turn on SynCloud's challenge server",

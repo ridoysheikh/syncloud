@@ -82,7 +82,7 @@ const valkeyTabs: Tab[] = [
   "logs",
   "settings",
 ];
-// Autoscaling for PostgreSQL comes with Phase 13d.
+// PostgreSQL has no autoscaling yet.
 const postgresTabs: Tab[] = [
   "overview",
   "connectivity",
@@ -111,7 +111,7 @@ function formatUptime(sec: number) {
   return `${m}m`;
 }
 
-/** One managed database (Phase 12). */
+/** One managed database. */
 export function DatabasePage() {
   const { name } = useParams({ strict: false }) as { name: string };
   const { data: all, isLoading } = useDatabases();
@@ -616,7 +616,7 @@ function Connectivity({ d, path }: { d: Database; path: string }) {
         .filter((a) => a !== "0.0.0.0/0" && a !== "::/0")
         .join("\n"),
       requireTls: !!d.network.public.requireTls,
-      // Phase 26: the public ports, automatic or chosen.
+      // The public ports, automatic or chosen.
       portMode: (d.public.portMode === "chosen" ||
       d.public.readPortMode === "chosen"
         ? "chosen"
@@ -742,7 +742,7 @@ function Connectivity({ d, path }: { d: Database; path: string }) {
   );
 }
 
-/** The public ports: from the automatic range, or chosen (Phase 26). */
+/** The public ports: from the automatic range, or chosen. */
 function PublicPortsField({
   mode,
   port,

@@ -90,7 +90,7 @@ function RuleList({ rules, dir }: { rules: SGRule[]; dir: "in" | "out" }) {
   );
 }
 
-/** Network › Security groups: every project's groups (§8.3). */
+/** Network › Security groups: every project's groups. */
 export function SecurityGroupsPage() {
   const { data, isLoading } = useSecurityGroups();
   const qc = useQueryClient();
@@ -199,7 +199,7 @@ interface Verdict {
   };
 }
 
-/** "Can A reach B?" (§8.3), answered with the deciding rule. */
+/** "Can A reach B?", answered with the deciding rule. */
 export function ReachabilityPanel({ to: fixedTo }: { to?: string }) {
   const { data: services = [] } = useServices();
   const paths = useMemo(() => services.map((s) => `${s.project}/${s.environment}/${s.name}`).sort(), [services]);
@@ -650,7 +650,7 @@ interface Drop {
   packets: number;
 }
 
-/** The drop log (§8.3): connection attempts a default deny dropped. */
+/** The drop log: connection attempts a default deny dropped. */
 export function DropLogPanel() {
   const nodes = useNodes();
   const { block, dialog } = useBlocker();

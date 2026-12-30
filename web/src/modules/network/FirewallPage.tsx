@@ -49,7 +49,7 @@ function ruleLabel(r: Rule) {
   return `${r.protocol}${r.ports ? ` ${r.ports}` : ""}`;
 }
 
-/** Host firewall policies and each node's effective rules (§8.3). */
+/** Host firewall policies and each node's effective rules. */
 export function FirewallPage() {
   const qc = useQueryClient();
   const { data: policies = [], isLoading } = useQuery({

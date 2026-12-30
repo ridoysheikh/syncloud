@@ -63,7 +63,7 @@ function strength(p: string) {
   return Math.min(4, 2 + (kinds >= 3 ? 1 : 0) + (p.length >= 20 ? 1 : 0));
 }
 
-/** First-run setup (§5.0, Phase 21): a wizard that creates the workspace and its root account. */
+/** First-run setup: a wizard that creates the workspace and its root account. */
 export function SetupPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();

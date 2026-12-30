@@ -48,7 +48,7 @@ export function Header({
   );
 }
 
-/** Firing alerts (§9): a count on the bell, which opens the Alerts page. */
+/** Firing alerts: a count on the bell, which opens the Alerts page. */
 function AlertBell() {
   const { data = [] } = useActiveAlerts();
   const firing = data.filter((a) => a.state === "firing");
@@ -74,7 +74,7 @@ function AlertBell() {
   );
 }
 
-/** A permanent warning until S3 backups are configured and working (§5.0). */
+/** A permanent warning until S3 backups are configured and working. */
 function BackupWarning() {
   const { data } = useQuery(backupQuery);
   if (!data) return null;

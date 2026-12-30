@@ -10,11 +10,7 @@ import { Check } from "lucide-react";
 type Icon = ComponentType<{ className?: string }>;
 import { cn } from "./cn";
 
-/*
- * Selection controls (Phase 16b). A chosen item is shown by a blended accent
- * border and a tinted fill with a small check mark, never a bare checkbox or
- * radio button.
- */
+/* A chosen item gets an accent border, tint and check, never a bare checkbox. */
 
 /** Classes of a selectable surface, selected or not. */
 export const selectable = (selected: boolean, disabled?: boolean) =>
@@ -46,10 +42,7 @@ function useArrowKeys<T>(values: T[], value: T, onChange: (v: T) => void) {
   return { ref, onKeyDown };
 }
 
-/**
- * A selectable card: title, description, an optional icon, and any extra
- * content (meters, badges). `multi` makes it a checkbox; otherwise a radio.
- */
+/** A selectable card: a checkbox with `multi`, otherwise a radio. */
 export function ChoiceCard({
   selected,
   onSelect,
@@ -344,10 +337,7 @@ export function Segmented<T extends string>({
   );
 }
 
-/**
- * A labelled group for a choice control. Unlike Field it is not a <label>:
- * a label around several buttons would forward clicks to the first one.
- */
+/** Not a <label>: a label around several buttons would click the first. */
 export function ChoiceField({
   label,
   hint,

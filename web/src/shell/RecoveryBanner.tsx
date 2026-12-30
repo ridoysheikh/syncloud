@@ -5,7 +5,7 @@ import { recoveryQuery } from "@/lib/recovery";
 import { Alert } from "@/ui/controls";
 
 /** Says on every page that the cluster is being recovered or moved, or that
- * this controller writes nothing outside (Phase 29c, 29d). */
+ * this controller writes nothing outside. */
 export function RecoveryBanner() {
   const { data } = useQuery(recoveryQuery);
   const { data: moving } = useQuery(moveQuery);

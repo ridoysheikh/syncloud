@@ -58,7 +58,7 @@ const bucketAPI = (ep: string, b: string) => `/s3/endpoints/${enc(ep)}/buckets/$
 export const useEndpoints = () =>
   useQuery({ queryKey: ["s3-endpoints"], queryFn: async () => (await api<{ items: Endpoint[] }>("GET", "/s3/endpoints")).items });
 
-/** Storage › S3 (§16): endpoints, buckets and which services use them. */
+/** Storage › S3: endpoints, buckets and which services use them. */
 export function StoragePage() {
   const { data = [], isLoading, error } = useEndpoints();
   return (

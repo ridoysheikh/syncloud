@@ -26,7 +26,7 @@ import { ChoiceCard } from "@/ui/choice";
 import { cn, pad } from "@/ui/cn";
 import { Select } from "@/ui/select";
 
-/* Nodes, drawn the same way everywhere (Phase 16). */
+/* Nodes, drawn the same way everywhere. */
 
 export const nodeUrl = (name: string): string => `/compute/nodes/${name}`;
 
@@ -171,10 +171,7 @@ function NodeCardBody({ node }: { node: Node }) {
   );
 }
 
-/**
- * A node reference: status dot, name and a link to its page, with a preview
- * card on hover. Pass the name or the ID; an unknown node renders as text.
- */
+/** A node link with status dot and preview card; takes a name or ID. */
 export function NodeLink({
   name,
   id,
@@ -510,12 +507,8 @@ function MiniUsage({ node }: { node: Node }) {
 const byRole = (a: string, b: string) =>
   a === CONTROLLER_NODE ? -1 : b === CONTROLLER_NODE ? 1 : a.localeCompare(b);
 
-/**
- * Nodes as selectable cards (Phase 16b): status, controller tag, CPU and
- * memory, and tasks. `value` holds node names; `limit` narrows the choice
- * (a project's allowed nodes). Chosen names that are not (or no longer)
- * nodes stay listed so they can be removed.
- */
+// Nodes as selectable cards; `value` holds names, `limit` narrows the choice.
+// Chosen names no longer present stay listed so they can be removed.
 export function NodePicker({
   value,
   onChange,

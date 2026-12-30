@@ -22,7 +22,7 @@ interface Credential {
 
 const presets = ["docker.io", "ghcr.io", "quay.io", "registry.gitlab.com"];
 
-/** Credentials nodes and builds use for third-party registries (§5.9). */
+/** Credentials nodes and builds use for third-party registries. */
 export function UpstreamsPage() {
   const qc = useQueryClient();
   const key = ["registry", "upstreams"];

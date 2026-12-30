@@ -67,7 +67,7 @@ function summary(m: MiddlewareView) {
   }
 }
 
-/** Network › Routing (§5.7): middleware presets, custom configuration and the served config. */
+/** Network › Routing: middleware presets, custom configuration and the served config. */
 export function RoutingPage() {
   const { data, isLoading } = useMiddlewares();
   const qc = useQueryClient();

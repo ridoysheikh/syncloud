@@ -27,7 +27,7 @@ interface Started {
   command: string;
 }
 
-/** Hands the cluster over to a new server (Phase 29d). */
+/** Hands the cluster over to a new server. */
 export function MovePage() {
   const queries = useQueryClient();
   const { data, error } = useQuery(moveQuery);

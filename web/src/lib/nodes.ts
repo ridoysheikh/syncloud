@@ -105,10 +105,7 @@ export function useNodes() {
   });
 }
 
-/**
- * The nodes for references (links, cards) without a stream listener of their
- * own: they share the cache the pages listing nodes keep live.
- */
+/** Nodes for links and cards, from the cache the list pages keep live. */
 export function useNodeIndex() {
   return useQuery({ queryKey: key, queryFn: fetchNodes, staleTime: 30_000, refetchInterval: 60_000 });
 }

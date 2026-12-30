@@ -72,11 +72,7 @@ export function useBranches(connection: string, repo: string) {
   });
 }
 
-/**
- * Pick where a service builds from: a repository of a connected provider
- * (webhook and commit statuses set up automatically), or any Git URL.
- * connection "" means the URL mode, handled by the caller.
- */
+/** Picks a repository or any Git URL; connection "" means URL mode. */
 export function RepoPicker({
   connections,
   connection,

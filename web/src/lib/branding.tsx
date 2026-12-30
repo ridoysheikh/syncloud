@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/ui/cn";
 import { Button } from "@/ui/controls";
 
-/** The workspace name, browser title and logo (Phase 21). */
+/** The workspace name, browser title and logo. */
 export interface Branding {
   name: string;
   title: string;
@@ -107,10 +107,7 @@ export function readLogo(file: File): Promise<string> {
   });
 }
 
-/**
- * Picks a logo: shows the current one (or the default), and lets the user
- * choose a file or go back to the default.
- */
+/** Picks a logo: shows the current one and lets the user upload or reset it. */
 export function LogoPicker({
   value,
   fallback,

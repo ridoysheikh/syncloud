@@ -2,10 +2,7 @@ import { useEffect, useRef } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "./controls";
 
-/**
- * The end of a lazily loaded list: it calls onMore when it scrolls into view
- * (and offers a button for when it does not), while there is more.
- */
+/** Calls onMore when scrolled into view, with a button as fallback. */
 export function LoadMore({
   more,
   loading,

@@ -7,11 +7,7 @@ import { Alert, Button, Field, Input } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
 import { cn } from "@/ui/cn";
 
-/**
- * A task's CPU and memory, each shared (the default) or reserved (Phase 27).
- * Shared asks for no amount: the task shares the node, and only an optional
- * limit caps it. Reserved sets the amount aside on the node.
- */
+/** CPU and memory, each shared (default, optional limit) or reserved. */
 export interface ResourceForm {
   cpuMode: ResourceMode;
   memoryMode: ResourceMode;

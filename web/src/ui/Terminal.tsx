@@ -5,10 +5,7 @@ import "@xterm/xterm/css/xterm.css";
 
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-/**
- * An interactive shell in a task (§10, kubectl exec), over the exec WebSocket:
- * binary frames carry terminal I/O, text frames carry resize and exit.
- */
+/** Interactive shell over the exec WebSocket: binary is I/O, text is control. */
 export function Terminal({ taskId, command = ["sh"], url, height = "h-[60vh]" }: { taskId: string; command?: string[]; url?: string; height?: string }) {
   const el = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"connecting" | "open" | "closed">("connecting");

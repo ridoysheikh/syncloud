@@ -77,7 +77,7 @@ function useHealth() {
   });
 }
 
-/** Health and uptime of every service (§5.6). */
+/** Health and uptime of every service. */
 export function ServiceHealthPage() {
   const { data = [], isLoading } = useHealth();
   const count = (s: ServiceHealth["state"]) =>
@@ -207,7 +207,7 @@ export function ServiceHealthPage() {
   );
 }
 
-/** Incident timeline (§5.6). */
+/** Incident timeline. */
 export function IncidentsPage() {
   const qc = useQueryClient();
   useEffect(

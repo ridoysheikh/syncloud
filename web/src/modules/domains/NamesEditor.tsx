@@ -15,11 +15,7 @@ export function nameProblem(n: string): string {
   return "";
 }
 
-/**
- * The names of a certificate: type them, or add a registered domain and
- * its wildcard in one click. A wildcard covers one label (*.example.com is
- * not example.com and not a.b.example.com), so the editor says so.
- */
+/** Certificate names; a wildcard covers one label, and the editor says so. */
 export function NamesEditor({
   value,
   onChange,

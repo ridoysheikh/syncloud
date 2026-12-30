@@ -30,7 +30,7 @@ interface SystemTask {
 
 const key = ["system", "tasks"];
 
-/** Platform components run by the controller as system tasks (D20, §5.0). */
+/** Platform components run by the controller. */
 export function PlatformPage() {
   const qc = useQueryClient();
   useEffect(

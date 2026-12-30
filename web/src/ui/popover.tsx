@@ -12,20 +12,12 @@ import { cn } from "./cn";
 const MARGIN = 8;
 const GAP = 4;
 
-/**
- * Where a floating element must render: inside the open modal <dialog> that
- * holds its anchor (the page behind a modal is inert and drawn under the
- * dialog's top layer), else the body.
- */
+/** Floating elements render inside an open modal <dialog>, else they are inert. */
 export function portalRoot(anchor: Element | null): Element {
   return anchor?.closest("dialog[open]") ?? document.body;
 }
 
-/**
- * The fixed position of a popup below its anchor, or above it when there is
- * more room there, kept inside the viewport. Follows the anchor while the page
- * scrolls. Null until measured (render the popup hidden until then).
- */
+/** Positions a popup by its anchor, inside the viewport. Null until measured. */
 export function useAnchoredStyle(
   open: boolean,
   anchor: RefObject<HTMLElement | null>,
@@ -95,10 +87,7 @@ export function useOutsidePress(
   });
 }
 
-/**
- * A floating panel under an anchor (select lists, suggestions). The caller
- * owns open state and keyboard handling; this places, portals and styles it.
- */
+/** A floating panel under an anchor; the caller owns open state and keys. */
 export function Popup({
   open,
   anchor,

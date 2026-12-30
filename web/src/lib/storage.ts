@@ -1,5 +1,4 @@
-// Per-viewer UI preferences only (collapsed nav, drawer state). Storage can be
-// unavailable (private mode, blocked site data), so every access is guarded.
+// UI preferences; storage may be unavailable, so every access is guarded.
 
 export function readPref<T>(key: string, fallback: T): T {
   try {

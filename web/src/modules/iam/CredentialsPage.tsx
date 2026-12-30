@@ -39,7 +39,7 @@ function when(iso: string | null) {
   return <span title={d.toLocaleString()}>{d.toLocaleDateString()}</span>;
 }
 
-/** Your access keys and personal access tokens (§7.1). */
+/** Your access keys and personal access tokens. */
 export function CredentialsPage() {
   return (
     <div className={cn("flex flex-col", stack)}>

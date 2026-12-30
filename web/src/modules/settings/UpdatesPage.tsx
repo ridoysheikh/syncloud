@@ -43,7 +43,7 @@ const terminal = (p?: string) => !p || p === "done" || p === "rolled-back" || p 
 const phaseTone = (p: string) => (p === "done" ? "ok" : p === "rolled-back" ? "warn" : p === "failed" ? "bad" : "info");
 const errText = (e: unknown, f: string) => (e instanceof ApiError ? e.message : f);
 
-/** Settings › Updates (§5.0.1): controller upgrades with automatic rollback, then agents node by node. */
+/** Settings › Updates: controller upgrades with rollback, then agents node by node. */
 export function UpdatesPage() {
   const qc = useQueryClient();
   const up = useQuery({

@@ -6,11 +6,7 @@ import { Panel } from "@/ui/Panel";
 import { Alert, Button, Field, Input } from "@/ui/controls";
 import { ChoiceField, Segmented } from "@/ui/choice";
 
-/*
- * What a service's containers run: the image's own ENTRYPOINT and CMD, a
- * shell line, or exact arguments. One image can then run several services
- * (web, worker, scheduler), each with its own command.
- */
+/* What containers run: the image's own command, a shell line or exact arguments. */
 
 export type CommandMode = "image" | "shell" | "args";
 

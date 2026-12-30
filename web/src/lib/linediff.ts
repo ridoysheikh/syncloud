@@ -3,11 +3,7 @@ export interface DiffLine {
   text: string;
 }
 
-/**
- * A line diff of a and b (longest common subsequence), for comparing
- * revisions' specs. Inputs are small (a few hundred lines), so the
- * quadratic table is fine.
- */
+/** LCS line diff; inputs are small, so the quadratic table is fine. */
 export function lineDiff(a: string, b: string): DiffLine[] {
   const x = a.split("\n");
   const y = b.split("\n");

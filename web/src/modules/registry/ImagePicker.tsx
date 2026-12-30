@@ -7,10 +7,7 @@ import { Field } from "@/ui/controls";
 import { PickOne, type PickOption } from "@/ui/PickList";
 import { groupImages, type Image } from "./images";
 
-/* An image reference chosen instead of typed: the name from what runs now,
-   the private registry and common Docker Hub images, then a tag from what the
-   registry (or the services running it) has. Anything else goes through
-   "Custom value…". */
+/* Picks an image and tag from what exists; anything else is a "Custom value…". */
 
 const REGISTRY = "@registry/";
 

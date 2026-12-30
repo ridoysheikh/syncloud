@@ -41,7 +41,7 @@ const groups = [
   },
 ] as const;
 
-/** Weak points, before one of them fails (Phase 30h). */
+/** Weak points, before one of them fails. */
 export function ReadinessPage() {
   const q = useQuery({
     queryKey: ["readiness"],

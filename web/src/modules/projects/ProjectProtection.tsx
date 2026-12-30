@@ -17,7 +17,7 @@ import { servicePath, useServices } from "@/lib/workloads";
 import { ServicePorts } from "@/modules/compute/ports/ServicePorts";
 import { ProjectIngressPanel } from "./ProjectIngress";
 
-/* Project › Load balancer (Phase 25): who serves the project's traffic, and
+/* Project › Load balancer: who serves the project's traffic, and
    the Traefik-managed protection in front of it. */
 
 interface Spec {

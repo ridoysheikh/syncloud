@@ -12,7 +12,7 @@ import { Select } from "@/ui/select";
 import { NodeLink } from "@/entities/nodes";
 import { cn, stack } from "@/ui/cn";
 
-/* Network › Ports (Phase 26): the port table. Every public port of a
+/* Network › Ports: the port table. Every public port of a
    service or database on every load-balancer node it is served from;
    a port has one holder per node. */
 

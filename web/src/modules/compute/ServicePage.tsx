@@ -80,7 +80,7 @@ type Tab =
   | "placement"
   | "spec";
 
-/** One service: scale, tasks, revisions and its spec (§4). */
+/** One service: scale, tasks, revisions and its spec. */
 export function ServicePage() {
   const { project, env, name } = useParams({ strict: false }) as {
     project: string;
@@ -708,7 +708,7 @@ function ServiceVariables({
 
 const shortTask = (id: string) => id.replace(/^(task|run)_/, "").slice(0, 8);
 
-/** A task's CPU in words: shared needs no amount (Phase 27). */
+/** A task's CPU in words: shared needs no amount. */
 function perTaskCPU(r: Spec["resources"]) {
   const base = r.cpuMode === "reserved" ? `${r.cpu ?? 0.1} CPU reserved` : "Shared CPU";
   return r.cpuLimit ? `${base}, at most ${r.cpuLimit}` : base;

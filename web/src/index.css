@@ -1,9 +1,6 @@
 @import "tailwindcss";
 
-/*
- * SynCloud design tokens (plan §10.1, D11).
- * Dark theme only: there is no light palette and no `dark:` variants.
- */
+/* SynCloud design tokens. Dark theme only: no light palette, no `dark:` variants. */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -23,12 +20,8 @@
      not the light text accent. */
   --color-line-accent: #4a6aa6;
 
-  /* Text, in three WCAG tiers so what matters more reads stronger
-     (internal/web/contrast_test.go):
-       fg    headings and values      14:1 and up
-       muted labels and secondary     AAA, 7:1 and up
-       faint hints and metadata       AA, 4.5:1 and up
-     Status colors double as text, so they are AAA too. */
+  /* Text tiers (internal/web/contrast_test.go): fg 14:1, muted 7:1, faint 4.5:1.
+     Status colors double as text, so they meet 7:1. */
   --color-fg: #eef1f4;
   --color-muted: #aeb6c2;
   --color-faint: #8b94a1;
@@ -37,7 +30,7 @@
   --color-accent: #b4d0ff;
   /* Text on a solid accent or status fill. */
   --color-accent-fg: #0b0d10;
-  /* Button fills: darker than the accent and the raised surface (§10.1).
+  /* Button fills: darker than the accent and the raised surface.
      White on the primary fill is 9:1 (8.3:1 hovered). */
   --color-btn: #0e1115;
   --color-btn-hover: #14181d;
@@ -88,10 +81,7 @@
   }
 }
 
-/*
- * Form fields share one radius and focus color wherever they are styled.
- * Unlayered so it wins over a caller's rounded-* utility.
- */
+/* One radius and focus color for form fields, unlayered to beat rounded-*. */
 input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]),
 select,
 textarea {
@@ -111,11 +101,7 @@ input[type="radio"] {
   opacity: 1;
 }
 
-/*
- * Dialogs (ui/Dialog.tsx) fade and grow in place. No fill mode: a transform
- * left on the dialog would make it the containing block of the fixed popups
- * rendered inside it.
- */
+/* No fill mode: a leftover transform would trap the fixed popups inside dialogs. */
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] {
     animation: dialog-in 140ms ease-out;

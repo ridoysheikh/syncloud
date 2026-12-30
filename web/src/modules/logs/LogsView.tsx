@@ -43,7 +43,7 @@ function colorOf(id: string) {
   return taskColors[h % taskColors.length];
 }
 
-/** Merged logs from every node (§9.2): history from VictoriaLogs plus a live tail. */
+/** Merged logs from every node: history from VictoriaLogs plus a live tail. */
 export function LogsView({ filter, showSource = true }: { filter: LogFilter; showSource?: boolean }) {
   const [since, setSince] = useState("1h");
   const [text, setText] = useState("");
@@ -68,7 +68,7 @@ export function LogsView({ filter, showSource = true }: { filter: LogFilter; sho
     retry: false,
   });
 
-  // Older lines, a page at a time (§14): each request covers the selected
+  // Older lines, a page at a time: each request covers the selected
   // range ending just before the oldest line shown; an empty range moves
   // the cursor back one range.
   const [older, setOlder] = useState<LogLine[]>([]);

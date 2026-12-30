@@ -22,10 +22,7 @@ interface GitServer {
 
 const tone = { off: "neutral", starting: "info", provisioning: "info", ready: "ok", failed: "bad" } as const;
 
-/**
- * Where code comes from (§5.8): the built-in Git server (Forgejo, on or off)
- * and connections to GitHub or self-hosted GitLab and Gitea.
- */
+/** The built-in Git server and connections to GitHub, GitLab and Gitea. */
 export function GitServerPanel() {
   const qc = useQueryClient();
   const server = useQuery({

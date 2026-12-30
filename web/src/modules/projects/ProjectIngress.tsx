@@ -11,8 +11,7 @@ import { Panel } from "@/ui/Panel";
 import { Alert, Button, StatusBadge } from "@/ui/controls";
 import { confirmDialog } from "@/ui/dialogs";
 
-/* Project › Load balancer › Nodes (D22): the controller, or nodes the
-   project chose, serve its public traffic. */
+/* The nodes that serve a project's public traffic. */
 
 interface IngressMove {
   from: string[];

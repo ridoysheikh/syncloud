@@ -4,11 +4,7 @@ import { since } from "@/lib/nodes";
 import { Panel } from "@/ui/Panel";
 import { CopyBox } from "@/ui/CopyBox";
 
-/**
- * The recovery key is managed only on the controller host: no page, API or
- * synctl command can show or change it. A new key is shown once, when it is
- * made with the host command below, and is never stored.
- */
+/** The recovery key is managed only on the controller host; no page or API shows it. */
 export function RecoveryKeyPanel() {
   const { data } = useQuery(backupQuery);
   const setAt = data?.recoveryKeySetAt ?? null;

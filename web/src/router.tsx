@@ -57,7 +57,7 @@ const appRoute = createRoute({
   },
 });
 
-// Routes come from the module registry (§10.1).
+// Routes come from the module registry.
 const moduleRoutes = modules.flatMap((m) =>
   m.pages.map((p) => createRoute({ getParentRoute: () => appRoute, path: p.path, component: p.component })),
 );

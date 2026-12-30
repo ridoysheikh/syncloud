@@ -18,7 +18,7 @@ import {
 import { alertDialog, confirmChoice } from "@/ui/dialogs";
 import { Select } from "@/ui/select";
 
-/* Project › Settings (Phase 15d): environments with their deploy policy,
+/* Project › Settings: environments with their deploy policy,
    cloning, and deleting with everything in them. */
 
 export interface EnvironmentInfo {

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
-/* Public TCP/UDP ports (Phase 26): the live check against the port table
+/* Public TCP/UDP ports: the live check against the port table
    and the presets of the new-service wizard. */
 
 export interface PortCheck {
@@ -75,11 +75,8 @@ export function ServerPortHint({ check, port }: { check: ReturnType<typeof usePo
   return c.reason ? <span className="text-warn">{c.reason}.</span> : <span className="text-ok">Free on every server.</span>;
 }
 
-/**
- * Checks several ports at once and says why the first unusable one can't be
- * used ("" when they all can, or when the checks can't be made, for example
- * without permission: the controller refuses then, and says why).
- */
+// Why the first unusable port cannot be used, or "" (also when it cannot check:
+// the controller then refuses and says why).
 export function usePortsProblem(
   project: string,
   ports: { name: string; protocol: "tcp" | "udp"; port: number }[],

@@ -15,10 +15,7 @@ export interface Port {
   hostPort?: number;
 }
 
-/**
- * Shared: what a task is expected to use; placement goes by the nodes' real
- * usage and CPU never blocks it. Reserved: set aside on the node.
- */
+/** Shared: expected use, never blocks placement. Reserved: set aside on the node. */
 export type ResourceMode = "shared" | "reserved";
 
 export interface Spec {
@@ -198,7 +195,7 @@ export interface Task {
   ip: string;
   containerId: string;
   health: string;
-  /** The controller's probe over the private network (§5.6). */
+  /** The controller's probe over the private network. */
   central?: "ok" | "failing" | "unreachable";
   centralError?: string;
   /** Why the last health check on the task's node failed. */
@@ -275,10 +272,7 @@ export function useServices() {
   });
 }
 
-/**
- * Services for references (links, cards) without a stream listener of their
- * own; the pages listing services keep the shared cache live.
- */
+/** Services for links and cards, from the cache the list pages keep live. */
 export function useServiceIndex() {
   return useQuery({
     queryKey: ["services"],

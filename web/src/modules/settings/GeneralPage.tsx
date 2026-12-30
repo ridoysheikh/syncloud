@@ -15,7 +15,7 @@ import { Alert, Button, Field, Input } from "@/ui/controls";
 import { confirmAction } from "@/ui/dialogs";
 import { cn, stack } from "@/ui/cn";
 
-/** Workspace settings: branding (Phase 21). */
+/** Workspace settings: branding. */
 export function GeneralPage() {
   return (
     <div className={cn("flex flex-col", stack)}>

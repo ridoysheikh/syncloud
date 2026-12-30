@@ -2,10 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, RotateCw } from "lucide-react";
 import { Button } from "./controls";
 
-/**
- * What a view shows when it failed to render: the error and a retry, in place
- * of the view, so the rest of the page (its tabs, the nav) keeps working.
- */
+/** Shown in place of a view that failed to render, keeping the page working. */
 export function ErrorView({
   error,
   onRetry,
@@ -39,10 +36,7 @@ export function ErrorView({
   );
 }
 
-/**
- * Catches render errors below it and shows ErrorView. A new `resetKey` (the
- * tab, the page) clears the error, so moving on never needs a reload.
- */
+/** Catches render errors; a new `resetKey` clears the error. */
 export class ErrorBoundary extends Component<
   { resetKey?: unknown; children: ReactNode },
   { error: unknown; key: unknown }

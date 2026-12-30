@@ -55,7 +55,7 @@ function ServiceLink({
   );
 }
 
-/** Every service built from Git, with its watch rule and last check (§5.8). */
+/** Every service built from Git, with its watch rule and last check. */
 export function GitSourcesPage() {
   const { data = [], isLoading } = useQuery({
     queryKey: ["git", "sources"],
@@ -173,7 +173,7 @@ export function GitSourcesPage() {
   );
 }
 
-/** Recent builds of every service: queue, history and logs (§5.8). */
+/** Recent builds of every service: queue, history and logs. */
 export function BuildsPage() {
   const q = usePaged<Build>(["builds", "recent"], "/builds", {
     refetchInterval: buildsRefetch,

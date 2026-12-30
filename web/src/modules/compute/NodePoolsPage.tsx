@@ -63,7 +63,7 @@ const usePools = () =>
 const useProviders = () =>
   useQuery({ queryKey: ["cloud-providers"], queryFn: async () => (await api<{ items: Provider[] }>("GET", "/cloud-providers")).items });
 
-/** Compute › Node pools (§6.5): manual and provider-backed pools, cluster autoscaling. */
+/** Compute › Node pools: manual and provider-backed pools, cluster autoscaling. */
 export function NodePoolsPage() {
   const { data: pools = [], isLoading, error } = usePools();
   const { data: providers = [] } = useProviders();
@@ -502,8 +502,7 @@ export function NodePoolPage() {
   );
 }
 
-/** Network › Load balancers (§8.5, D22): Traefik replicas on edge pools and
- * on the nodes projects chose as their load balancers. */
+/** Traefik replicas on edge pools and projects' load-balancer nodes. */
 export function EdgeNodesPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["edges"],

@@ -62,7 +62,7 @@ function bytes(n: number) {
   return `${(n / (1 << 30)).toFixed(2)} GiB`;
 }
 
-/** WireGuard mesh topology and per-node state (§8, §8.4). */
+/** WireGuard mesh topology and per-node state. */
 export function TopologyPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["network", "mesh"],

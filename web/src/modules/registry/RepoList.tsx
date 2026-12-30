@@ -73,11 +73,7 @@ export function useRepoUsers(): Map<string, RepoUser[]> {
 
 const path = (u: RepoUser) => `${u.project}/${u.environment}/${u.name}`;
 
-/**
- * Deletes a whole repository after the user types its name. A repository a
- * service runs is refused by the server and asks again before it is forced;
- * any other failure shows the registry's reason.
- */
+/** Deletes a repository after its name is typed; asks again if a service runs it. */
 export async function deleteRepository(
   repo: string,
   info: { tags: number; bytes?: number; users: RepoUser[] },

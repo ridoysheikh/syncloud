@@ -70,10 +70,7 @@ export function Cell({ v }: { v: string | null }) {
   return <span title={v.length > 120 ? v : undefined}>{short}</span>;
 }
 
-/**
- * A grid of query results, with an optional sortable header. Without an
- * offset (rows already paged by the server) the rows are paginated here.
- */
+/** Query results grid; without an offset it paginates the rows itself. */
 export function ResultGrid({
   columns,
   rows,

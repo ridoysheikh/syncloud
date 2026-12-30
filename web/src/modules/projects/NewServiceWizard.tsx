@@ -92,7 +92,7 @@ interface Form {
   network: NetworkForm;
   tasks: string;
   resources: ResourceForm;
-  /** Optional autoscaling and where tasks run (Phase 27). */
+  /** Optional autoscaling and where tasks run. */
   scaling: ScalingForm;
   placement: PlacementForm;
   /** Image services: deploy new pushes of the tag. */
@@ -118,7 +118,7 @@ const hookCommands = (rows: CommandRow[]) =>
     retries: Number(r.retries) || undefined,
   }));
 
-/** Full-page wizard: source → basics → network → resources → variables → deploy → review (§4). */
+/** Full-page wizard: source → basics → network → resources → variables → deploy → review. */
 export function NewServiceWizard() {
   const params = useParams({ strict: false }) as {
     project?: string;

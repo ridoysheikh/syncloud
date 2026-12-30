@@ -30,10 +30,7 @@ export interface TimeSeriesHandle {
   append(t: number, values: number[]): void;
 }
 
-/**
- * A live line chart. Data is pushed imperatively through the ref so streaming
- * updates never re-render the React tree (§10.1). Keeps a rolling window.
- */
+/** A live line chart, fed through the ref so updates never re-render React. */
 export function TimeSeriesChart({
   ref,
   series,

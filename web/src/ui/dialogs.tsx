@@ -11,13 +11,7 @@ import { Button, Input } from "./controls";
 import { ChoiceCard } from "./choice";
 import { cn } from "./cn";
 
-/**
- * App dialogs in place of the browser's confirm(), alert() and prompt():
- *
- *   if (await confirmDialog({ title: "Delete orders?", message: "…", tone: "danger" })) del.mutate();
- *
- * One <DialogHost/> at the root renders them, one at a time.
- */
+/** App dialogs in place of confirm(), alert() and prompt(), shown by <DialogHost/>. */
 
 type Tone = "default" | "danger" | "warn";
 
@@ -77,10 +71,7 @@ export async function confirmDialog(
   ).ok;
 }
 
-/**
- * Asks the user to confirm, with the checkbox of opts.option: resolves
- * whether they confirmed and whether the box was ticked.
- */
+/** Resolves whether the user confirmed and whether opts.option was ticked. */
 export function confirmChoice(
   opts: ConfirmOptions,
 ): Promise<{ ok: boolean; option: boolean }> {
@@ -212,11 +203,7 @@ function PendingDialog({ p }: { p: Pending }) {
   );
 }
 
-/**
- * confirmDialog from one sentence such as "Delete pool x? It must be
- * empty.": the question is the title, the rest the message; the leading
- * verb names the button and destructive verbs make it a danger dialog.
- */
+/** confirmDialog from one sentence: the question is the title and its verb the button. */
 export function confirmAction(
   text: string,
   opts: Partial<ConfirmOptions> = {},

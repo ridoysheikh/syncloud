@@ -41,7 +41,7 @@ import {
 } from "./lib";
 import { since } from "@/lib/nodes";
 
-/* Domains › DNS providers (Phase 28): where SynCloud may write records.
+/* Domains › DNS providers: where SynCloud may write records.
    A provider is optional: a domain without one is "manual" (SynCloud shows
    the records to create and checks them live). */
 

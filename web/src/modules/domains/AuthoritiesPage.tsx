@@ -37,7 +37,7 @@ import {
   type Authority,
 } from "./lib";
 
-/* Domains › Authorities (Phase 28): who issues certificates. Let's Encrypt is
+/* Domains › Authorities: who issues certificates. Let's Encrypt is
    built in and the default; others are added with their directory and, for
    most providers, an external account binding (a key id and an HMAC key). */
 

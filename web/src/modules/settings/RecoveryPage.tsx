@@ -19,7 +19,7 @@ const kinds: Record<RecoveryItem["kind"], string> = {
 
 const tones = { waiting: "neutral", recovering: "info", verifying: "info", done: "ok", failed: "bad", lost: "bad" } as const;
 
-/** How the recovery of this cluster on a new server is going (Phase 29c). */
+/** How the recovery of this cluster on a new server is going. */
 export function RecoveryPage() {
   const { data, error } = useQuery(recoveryQuery);
   const [asked, setAsked] = useState<RecoveryItem | null>(null);

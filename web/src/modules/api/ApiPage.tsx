@@ -54,7 +54,7 @@ function copy(text: string) {
   void navigator.clipboard?.writeText(text);
 }
 
-/** API & CLI (§7.1): the API reference with copy-as-curl/synctl, synctl
+/** API & CLI: the API reference with copy-as-curl/synctl, synctl
  * downloads and Cloud Shell. */
 export function ApiPage() {
   const { data: ops = [] } = useSpec();

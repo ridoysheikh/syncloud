@@ -83,7 +83,7 @@ const CLOUDFLARE = [
 const stateTone = (s: string) => (s === "running" || s === "healthy" ? "ok" : s === "starting" || s === "pulling" ? "info" : "bad");
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Network › Traefik (§5.7): global options for every Traefik replica. */
+/** Network › Traefik: global options for every Traefik replica. */
 export function TraefikPage() {
   const qc = useQueryClient();
   const { data } = useQuery({

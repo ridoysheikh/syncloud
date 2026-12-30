@@ -103,7 +103,7 @@ const types: { id: string; title: string; text: string }[] = [
   },
 ];
 
-/** What the platform itself does (Phase 20b). */
+/** What the platform itself does. */
 const platformTypes: { id: string; title: string; text: string }[] = [
   {
     id: "node_overload",
@@ -216,7 +216,7 @@ const blank: AlertRule = {
   channels: [],
 };
 
-/** Create or edit an alert rule (§9), as a full page. */
+/** Create or edit an alert rule, as a full page. */
 export function AlertRulePage() {
   const { id } = useParams({ strict: false }) as { id?: string };
   const isNew = !id || id === "new";

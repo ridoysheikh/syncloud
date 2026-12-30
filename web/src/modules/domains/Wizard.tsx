@@ -6,11 +6,7 @@ import { Panel } from "@/ui/Panel";
 import { Alert, Button } from "@/ui/controls";
 import { cn, gap, stack } from "@/ui/cn";
 
-/**
- * A full-page wizard: the steps on the left, one panel per step, Back and
- * Next below. A step with a problem stops Next, and the steps after it can
- * not be jumped to.
- */
+/** A full-page wizard. A step with a problem blocks Next and the steps after it. */
 export function Wizard<S extends string>({
   crumbs,
   title,

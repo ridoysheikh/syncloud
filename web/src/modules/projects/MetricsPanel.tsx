@@ -38,10 +38,7 @@ const fmtCPU = (v: number) => `${+v.toFixed(v < 10 ? 1 : 0)}%`;
 const fmtRate = (v: number) => `${formatBytes(v)}/s`;
 const identity = (k: string) => k;
 
-/**
- * Resource charts for one service (a line per task) or a project environment
- * (a line per service). `path` is the API path without "/metrics".
- */
+/** Charts per task or per service; `path` is the API path without "/metrics". */
 export function MetricsPanel({
   path,
   by,

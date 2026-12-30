@@ -74,7 +74,7 @@ function useTaskCounts(serviceIds: string[]) {
   }, [tasks, serviceIds]);
 }
 
-/** Project settings: the nodes its services and jobs may run on (§6.3). */
+/** Project settings: the nodes its services and jobs may run on. */
 export function ProjectNodesPanel({
   project,
   nodes,

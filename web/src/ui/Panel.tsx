@@ -1,16 +1,8 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { cn, gap, pad } from "./cn";
 
-/*
- * Open pages, one card per group. A page's settings sit on the open page
- * background; each group of them is a card (Group, or a FormSection) with its
- * title on top. A Panel is a card too, and whatever sits inside a card is open
- * space told apart by headings, labels, rules and gaps: a Panel or a
- * FormSections inside a card draws no second box, so padding never stacks.
- * `<Panel open>` is the page's own heading and actions with nothing around
- * them, for a page made of Groups. Draw no other wrapper inside a card except
- * a field, a code or log box, or a choice the user clicks.
- */
+// Cards never nest: a Panel or FormSection inside a card is a titled subsection.
+// `<Panel open>` is a page heading with no box.
 
 /** True inside a card: a Panel there is a titled subsection. */
 export const NestedContext = createContext(false);
@@ -88,11 +80,7 @@ export function Panel({
   );
 }
 
-/**
- * One group of settings: a card on the open page, its title on top (with an
- * optional line under it and actions at the end), the fields below. Inside a
- * card it draws no second box, only its title and a rule above.
- */
+/** One group of settings: a card, or a ruled subsection inside a card. */
 export function Group({
   title,
   description,
@@ -129,11 +117,7 @@ export function Group({
   );
 }
 
-/**
- * A group of a long form or a settings page, with its title on top. On the
- * open page it is a card of its own; inside a card, a titled part ruled off
- * from the next. Put them in <FormSections>.
- */
+/** A group in a long form; put them in <FormSections>. */
 export function FormSection({
   title,
   description,

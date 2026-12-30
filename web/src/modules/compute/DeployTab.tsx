@@ -22,7 +22,7 @@ import {
   type CommandRow,
 } from "./ReleaseCommandList";
 
-/* Service › Deploy (Phase 15b): image updates, command, release commands, build settings, rollout. */
+/* Service › Deploy: image updates, command, release commands, build settings, rollout. */
 
 interface HookJob {
   name: string;

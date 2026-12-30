@@ -15,7 +15,7 @@ import { ChoiceCards, Segmented } from "@/ui/choice";
 import { confirmAction } from "@/ui/dialogs";
 import { cn, gap, stack } from "@/ui/cn";
 
-/* The locked-down host firewall (Phase 24): SSH access, the block list and
+/* The locked-down host firewall: SSH access, the block list and
    each node's firewall view. */
 
 export interface FirewallBlock {

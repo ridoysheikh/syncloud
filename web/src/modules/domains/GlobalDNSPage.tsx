@@ -63,7 +63,7 @@ function NameServerChoice({
 }
 
 /** Domains › Global DNS: one subdomain handed to SynCloud's own name servers,
-    which send each visitor to the nearest region that is up (Phase 30e). */
+    which send each visitor to the nearest region that is up. */
 export function GlobalDNSPage() {
   const queries = useQueryClient();
   const { data, error, isLoading } = useQuery(globalDNSQuery);

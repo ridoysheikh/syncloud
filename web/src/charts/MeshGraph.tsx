@@ -24,7 +24,7 @@ export interface GraphLink {
 const css = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-/** Mesh topology (§8.4): nodes on a circle, links colored by health. */
+/** Mesh topology: nodes on a circle, links colored by health. */
 export function MeshGraph({
   nodes,
   links,

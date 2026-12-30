@@ -51,7 +51,7 @@ export interface ValkeyBackupSpec {
   keep: number;
 }
 
-/** How PostgreSQL members replicate and fail over (§13c2). */
+/** How PostgreSQL members replicate and fail over. */
 export interface PgReplicationSpec {
   mode: "async" | "sync" | "strict";
   syncReplicas: number;
@@ -100,7 +100,7 @@ export interface PgParam {
   description: string;
 }
 
-/** WAL archiving and base backups to S3 (Phase 13c). */
+/** WAL archiving and base backups to S3. */
 export interface PgBackupSpec {
   endpoint: string;
   bucket: string;
@@ -149,7 +149,7 @@ export interface PublicEndpoint {
   /** Own read-write and read-only ports: TLS, and plain unless requireTls (0 until assigned). */
   port: number;
   readPort: number;
-  /** How each was picked: from the automatic range, or chosen (Phase 26). */
+  /** How each was picked: from the automatic range, or chosen. */
   portMode?: "auto" | "chosen";
   readPortMode?: "auto" | "chosen";
   /** The engine's shared port: TLS only, the host name (SNI) picks the database. */

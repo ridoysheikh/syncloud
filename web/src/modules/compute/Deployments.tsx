@@ -61,7 +61,7 @@ import { Select } from "@/ui/select";
 import { Segmented } from "@/ui/choice";
 import { useLazyList } from "@/ui/paging";
 
-/* Deployment history, the deployment page and their actions (Phase 15a). */
+/* Deployment history, the deployment page and their actions. */
 
 const triggers: Record<string, { label: string; icon: LucideIcon }> = {
   manual: { label: "Manual", icon: User },
@@ -232,10 +232,7 @@ const deploymentLink = (
   id: string,
 ) => `/projects/${project}/${env}/services/${service}/deployments/${id}`;
 
-/**
- * Deployments, newest first, loading older pages as the table scrolls. With
- * `project` the rows span services (the project's Deployments tab).
- */
+/** Deployments, newest first; with `project`, rows span its services. */
 export function DeploymentsTable({
   path,
   project,
@@ -445,11 +442,7 @@ const clock = (at: string) => {
 
 type LogView = "all" | "problems";
 
-/**
- * A deployment's log: its own steps and those of each task (placement,
- * image pull, container start, health checks on the node, the controller's
- * probe), oldest first, kept with the deployment.
- */
+/** A deployment's own steps and each task's, oldest first. */
 function DeploymentLog({ events }: { events: DeploymentEvent[] }) {
   const [view, setView] = useState<LogView>("all");
   const [node, setNode] = useState("");

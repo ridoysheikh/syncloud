@@ -10,16 +10,8 @@ const sizes = {
   xl: "max-w-5xl",
 };
 
-/**
- * The one modal of the dashboard, built on <dialog> (focus trapping and Esc
- * come from the browser). A title bar, a body that scrolls, and a footer that
- * stays put for the actions; the close control sits on the top-right corner
- * of every dialog, labelled with the key that does the same.
- *
- * Put a form's buttons in `footer` and point them at the form with its id
- * (`<Button type="submit" form="create-token">`), so every dialog's actions
- * sit in the same place.
- */
+// The one modal, on <dialog>. Put form buttons in `footer` and link them with
+// form="id" so actions sit in the same place.
 export function Dialog({
   open,
   onClose,

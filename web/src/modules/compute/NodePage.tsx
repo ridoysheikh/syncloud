@@ -71,7 +71,7 @@ const fmtPct = (v: number) => `${+v.toFixed(v < 10 ? 1 : 0)}%`;
 const fmtRate = (v: number) => `${formatBytes(v)}/s`;
 const fmtCount = (v: number) => `${Math.round(v)}`;
 
-/** One node's own page (§6.4): live usage, history, its tasks and a shell. */
+/** One node's own page: live usage, history, its tasks and a shell. */
 export function NodePage() {
   const { name } = useParams({ strict: false }) as { name: string };
   const { data: nodes, isLoading } = useNodes();

@@ -34,7 +34,7 @@ interface Job {
 const jobPath = (j: Job) =>
   `/projects/${j.project}/environments/${j.environment}/jobs/${j.name}`;
 
-/** One-off, scheduled and deploy-hook jobs (§5.11). */
+/** One-off, scheduled and deploy-hook jobs. */
 export function JobsPage() {
   const qc = useQueryClient();
   const { data: jobs = [], isLoading } = useQuery({

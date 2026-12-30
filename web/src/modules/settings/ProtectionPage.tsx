@@ -32,7 +32,7 @@ const kinds: Record<ProtectionItem["kind"], string> = {
 const tones = { protected: "ok", "at-risk": "bad", "not-needed": "neutral" } as const;
 const labels = { protected: "protected", "at-risk": "at risk", "not-needed": "not needed" } as const;
 
-/** What is backed up to the recovery storage, and what is at risk (Phase 29b). */
+/** What is backed up to the recovery storage, and what is at risk. */
 export function ProtectionPage() {
   const { data, error } = useQuery({
     queryKey: ["backups", "protection"],

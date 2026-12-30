@@ -25,10 +25,7 @@ export interface HistorySeries {
   points: [number, number][];
 }
 
-/**
- * A line chart over a fixed time range (historical data, replaced on every
- * fetch). `format` renders values on the axis and in the tooltip.
- */
+/** A line chart over a fixed range; `format` renders axis and tooltip values. */
 export function HistoryChart({
   series,
   start,

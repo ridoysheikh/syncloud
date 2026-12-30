@@ -1,5 +1,4 @@
-// Thin client for the controller's public API (§5.1). Errors carry the
-// server's stable error code so callers can branch on it.
+// Thin API client; errors carry the server's stable code.
 
 export class ApiError extends Error {
   constructor(

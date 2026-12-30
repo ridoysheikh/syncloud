@@ -21,7 +21,7 @@ const defaultPort: Record<Security, number> = {
 const errText = (e: unknown, def: string) =>
   e instanceof ApiError ? e.message : def;
 
-/** The SMTP server alert emails go through (Phase 20a). */
+/** The SMTP server alert emails go through. */
 export function EmailPage() {
   const smtp = useSMTP();
   return (

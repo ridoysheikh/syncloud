@@ -122,7 +122,7 @@ function useRegistryEvents() {
 
 const actionTone = { push: "ok", pull: "info", delete: "bad" } as const;
 
-/** Recent pushes, pulls and deletes (§5.9 event tracking). */
+/** Recent pushes, pulls and deletes. */
 function ActivityPanel({ repo }: { repo?: string }) {
   const {
     items: data,
@@ -229,7 +229,7 @@ function PushCommands() {
 }
 
 
-/** Registry overview (§5.10). */
+/** Registry overview. */
 export function RegistryDashboard() {
   useRegistryEvents();
   const { data: repos = [], error } = useRepos();
@@ -388,7 +388,7 @@ function RunDialog({ run, onClose }: { run: GCRun | null; onClose: () => void })
   );
 }
 
-/** Lifecycle + garbage collection runs, with "Clean up now" (§5.10). */
+/** Lifecycle + garbage collection runs, with "Clean up now". */
 function Cleanup() {
   const qc = useQueryClient();
   const [open, setOpen] = useState<GCRun | null>(null);
@@ -537,10 +537,7 @@ function Cleanup() {
   );
 }
 
-/**
- * Deletes an image (every tag of it goes). A service running it asks for
- * confirmation; any other failure is shown with the registry's reason.
- */
+/** Deletes an image with all its tags, asking again if a service runs it. */
 async function deleteImage(repo: string, tag: string): Promise<boolean> {
   const path = (force: boolean) =>
     `/registry/images?repository=${encodeURIComponent(repo)}&tag=${encodeURIComponent(tag)}${force ? "&force=1" : ""}`;
@@ -688,7 +685,7 @@ function TagChips({ tags, current }: { tags: string[]; current: string }) {
 
 type Filter = "all" | "used" | "unused";
 
-/** Repositories and their images (§5.10). */
+/** Repositories and their images. */
 export function RepositoriesPage() {
   const qc = useQueryClient();
   useRegistryEvents();

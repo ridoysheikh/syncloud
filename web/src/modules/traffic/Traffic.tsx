@@ -101,11 +101,7 @@ function RouteLink({ r }: { r: RouteTraffic }) {
   );
 }
 
-/**
- * Requests, errors, latency and bandwidth from Traefik (§5.7) for one
- * service, a project environment or every route. `path` is the API path of
- * the traffic endpoint.
- */
+/** Traffic charts; `path` is the API path of the traffic endpoint. */
 export function TrafficPanel({
   path,
   scope,
@@ -302,7 +298,7 @@ interface MapRoute extends RouteTraffic {
   tasks: MapTask[];
 }
 
-/** Live traffic map: hostname → service → task, sized by requests (§5.7). */
+/** Live traffic map: hostname → service → task, sized by requests. */
 export function TrafficMap() {
   const navigate = useNavigate();
   const { data, error } = useQuery({
@@ -431,7 +427,7 @@ const statusClass = (s = "") =>
         ? "text-accent"
         : "text-ok";
 
-/** Live request tail from Traefik's access log (§5.7). */
+/** Live request tail from Traefik's access log. */
 export function RequestsTail({
   filter,
 }: {
@@ -601,7 +597,7 @@ export function RequestsTail({
   );
 }
 
-/** Network › Traffic: every route, the live map and the request tail (§5.7). */
+/** Network › Traffic: every route, the live map and the request tail. */
 export function TrafficPage() {
   return (
     <div className={cn("flex flex-col", stack)}>

@@ -16,11 +16,7 @@ import { Check, ChevronDown, Search } from "lucide-react";
 import { cn } from "./cn";
 import { Popup } from "./popover";
 
-/*
- * Themed replacements for <select> and <datalist> (the browser draws those
- * itself, unthemed). Select is a listbox under a field-styled button and grows
- * a search box on long lists; Combobox is a text field with suggestions.
- */
+/* Themed replacements for <select> and <datalist>. */
 
 export interface SelectOption {
   value: string;
@@ -82,18 +78,7 @@ const SEARCH_FROM = 10;
 /** Lists longer than this do not reserve the width of their longest label. */
 const SIZE_UP_TO = 60;
 
-/**
- * A themed select:
- *
- *   <Select value={env} onChange={setEnv} aria-label="Environment">
- *     <option value="">All environments</option>
- *     {envs.map((e) => <option key={e}>{e}</option>)}
- *   </Select>
- *
- * Takes <option> children like <select>, or `options`. Values are strings
- * (numbers are stringified). Width follows the longest label, as a native
- * select's does, unless the caller sets one.
- */
+/** Takes <option> children or `options`; values are strings. */
 export function Select({
   value,
   onChange,
@@ -365,11 +350,7 @@ export function SearchSelect(props: Parameters<typeof Select>[0]) {
 /** Most suggestions shown at once. */
 const SUGGEST_MAX = 50;
 
-/**
- * A text field with suggestions (in place of <input list> and <datalist>).
- * Typing filters them; arrows and Enter, or a click, take one. Any value can
- * still be typed.
- */
+/** A text field with filtered suggestions; any value can be typed. */
 export function Combobox({
   value,
   onChange,

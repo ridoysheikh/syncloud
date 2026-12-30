@@ -1,5 +1,4 @@
-// One shared WebSocket to /api/v1/stream for the whole dashboard (§5.1).
-// Components subscribe by topic; the connection reconnects with backoff.
+// One shared WebSocket for the dashboard: topic subscriptions, with backoff.
 import { useEffect, useSyncExternalStore } from "react";
 
 export interface StreamEvent<T = unknown> {

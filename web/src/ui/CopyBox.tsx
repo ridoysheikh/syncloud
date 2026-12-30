@@ -3,11 +3,7 @@ import { Check, Copy } from "lucide-react";
 import { IconButton } from "./controls";
 import { cn } from "./cn";
 
-/**
- * A value to copy (a secret, a URL, a command) in a field-styled box with
- * a copy button. `wrap` breaks long values over lines (commands); otherwise
- * one line, truncated.
- */
+/** A value with a copy button; `wrap` breaks long commands over lines. */
 export function CopyBox({ value, wrap }: { value: string; wrap?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (

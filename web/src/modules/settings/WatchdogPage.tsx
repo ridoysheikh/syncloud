@@ -20,7 +20,7 @@ const key = ["settings", "heartbeat"];
 const errText = (e: unknown, def: string) =>
   e instanceof ApiError ? e.message : def;
 
-/** Who is told when the whole platform dies (Phase 30h). */
+/** Who is told when the whole platform dies. */
 export function WatchdogPage() {
   return (
     <div className={cn("flex flex-col", stack)}>

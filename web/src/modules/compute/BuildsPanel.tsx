@@ -65,7 +65,7 @@ export interface Build {
     "queued" | "building" | "checking" | "succeeded" | "failed" | "skipped";
   image: string;
   runId: string;
-  /** The after-build checks' run (Phase 15b). */
+  /** The after-build checks' run. */
   checkRunId?: string;
   message: string;
   deployed: boolean;
@@ -96,7 +96,7 @@ const shortRef = (r: string) => r.replace(/^refs\/(heads|tags)\//, "");
 const errText = (e: unknown, fallback: string) =>
   e instanceof ApiError ? e.message : fallback;
 
-/** Git source, builds and build logs of a service (§5.8). */
+/** Git source, builds and build logs of a service. */
 export function BuildsPanel({ path }: { path: string }) {
   const source = useQuery({
     queryKey: ["git", path],

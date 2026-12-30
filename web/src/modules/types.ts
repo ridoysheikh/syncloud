@@ -1,18 +1,14 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-/**
- * A dashboard feature area (§10.1). Modules declare their nav entries and
- * pages; the shell builds the side nav and routes from the registry, so new
- * areas plug in without touching the shell.
- */
+/** A feature area: the shell builds nav and routes from the registry. */
 export interface DashboardModule {
   id: string;
   label: string;
   icon: LucideIcon;
   /** Position in the side nav (ascending). */
   order: number;
-  /** IAM action needed to see this module. Enforced once IAM lands (Phase 7). */
+  /** IAM action needed to see this module. Enforced once IAM lands. */
   permission?: string;
   pages: ModulePage[];
 }

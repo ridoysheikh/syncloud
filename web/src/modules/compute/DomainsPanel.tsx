@@ -42,7 +42,7 @@ interface ServiceDomain {
   redirectTo: string;
   createdAt: string;
   dns: DomainCheck;
-  /** A *.name host: one label (Phase 28). */
+  /** A *.name host: one label. */
   wildcard?: boolean;
   /** How the host gets its certificate. */
   certificate?: { state: "covered" | "issuing" | "automatic" | "needs_certificate"; note: string };
@@ -51,7 +51,7 @@ interface ServiceDomain {
 const emptyText =
   "Point your own domain, or a path of it, at this service. Several services can share a domain by path. HTTPS certificates are issued automatically once DNS is in place.";
 
-/** Custom domains of a service with live DNS status (§5.7, Phase 15c). */
+/** Custom domains of a service with live DNS status. */
 export function DomainsPanel({
   path,
   httpPorts,

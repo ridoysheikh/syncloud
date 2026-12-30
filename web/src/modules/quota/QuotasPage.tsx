@@ -61,7 +61,7 @@ function UsageCell({ used, limit, unit }: { used: number; limit?: number; unit: 
   return <Meter value={(used / limit) * 100} label={`${u}/${limit}`} className="min-w-36" />;
 }
 
-/** Quotas with usage (§7.2), and metered usage per day. */
+/** Quotas with usage, and metered usage per day. */
 export function QuotasPage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["quotas"],

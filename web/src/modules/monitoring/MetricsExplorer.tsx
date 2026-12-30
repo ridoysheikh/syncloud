@@ -47,7 +47,7 @@ function fmt(v: number): string {
   return String(Math.round(v * 1000) / 1000);
 }
 
-/** Monitoring › Metrics (§9.1): PromQL over everything VictoriaMetrics stores. */
+/** Monitoring › Metrics: PromQL over everything VictoriaMetrics stores. */
 export function MetricsExplorerPage() {
   const initial = new URLSearchParams(window.location.search).get("q") ?? EXAMPLES[0]!.query;
   const [text, setText] = useState(initial);

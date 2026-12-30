@@ -279,7 +279,7 @@ export const modules: DashboardModule[] = [
     ],
   },
   {
-    // Domains, their DNS records, and every SSL certificate (Phase 28).
+    // Domains, their DNS records, and every SSL certificate.
     id: "domains",
     label: "Domains",
     icon: Globe,

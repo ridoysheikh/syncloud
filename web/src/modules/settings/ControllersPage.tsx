@@ -30,7 +30,7 @@ function copyState(c: Controller) {
   return <StatusBadge tone="info">{`${Math.ceil(c.behindBytes / 1024)} KiB behind`}</StatusBadge>;
 }
 
-/** Standby controllers that take over when the leader dies (Phase 30d). */
+/** Standby controllers that take over when the leader dies. */
 export function ControllersPage() {
   const queries = useQueryClient();
   const { data, error } = useQuery(controllersQuery);

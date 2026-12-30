@@ -12,12 +12,7 @@ import { Input } from "./controls";
 import { cn } from "./cn";
 import { Popup } from "./popover";
 
-/*
- * Pickers for values the system already knows (addresses, images, peers):
- * choose from a searchable list, and type a value of your own only through
- * the explicit "Custom value" row. PickList takes many values as chips,
- * PickOne a single one.
- */
+/* Pick known values from a list; own values only via "Custom value". */
 
 export interface PickOption {
   value: string;

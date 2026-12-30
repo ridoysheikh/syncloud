@@ -12,7 +12,7 @@ import { Header } from "./Header";
 import { RecoveryBanner } from "./RecoveryBanner";
 import { SideNav } from "./SideNav";
 
-/** Signed-in layout: header, modular side nav, page, bottom drawer (§10). */
+/** Signed-in layout: header, modular side nav, page, bottom drawer. */
 export function AppShell() {
   const { data: user } = useSuspenseQuery(meQuery);
   const [collapsed, setCollapsed] = useState(() => readPref("nav.collapsed", window.innerWidth < 1024)); // tablets start with the icon rail

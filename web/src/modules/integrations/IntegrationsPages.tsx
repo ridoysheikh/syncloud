@@ -51,7 +51,7 @@ function KindIcon({ kind, className }: { kind: GitKind; className?: string }) {
   return <Icon className={className} />;
 }
 
-/** Integrations (§5.8, §9.3, §16): every connection to an outside service in one place. */
+/** Integrations: every connection to an outside service in one place. */
 function useCount(key: string, path: string) {
   return useQuery({
     queryKey: ["integrations", "count", key],
@@ -181,7 +181,7 @@ function tokenHelp(kind: GitKind, server: string) {
 
 const privateHost = (h: string) => /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || h.endsWith(".localhost");
 
-/** Full-page wizard: connect a Git provider (§5.8). */
+/** Full-page wizard: connect a Git provider. */
 export function GitConnectPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
