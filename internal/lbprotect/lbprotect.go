@@ -1,8 +1,5 @@
-// Package lbprotect is a project's traffic protection on its load balancers
-// (Phase 25): Traefik rate limits (shared through a Valkey, with a fallback
-// to per-node counters while it is down), concurrent-request and body
-// limits, block and bypass lists, and a network guard on the project's own
-// load-balancer nodes.
+// Package lbprotect is a project's rate limits, blocks and guard on its load
+// balancers.
 package lbprotect
 
 import (

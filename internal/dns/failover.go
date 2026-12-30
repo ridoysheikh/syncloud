@@ -1,6 +1,6 @@
 package dns
 
-// DNS follows health (Phase 30c): a followed name holds the addresses of its
+// DNS follows health: a followed name holds the addresses of its
 // load balancer that are healthy. Only records SynCloud made are removed.
 
 import (

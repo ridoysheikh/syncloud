@@ -59,7 +59,7 @@ type TaskView struct {
 	CreatedAt   time.Time  `json:"createdAt"`
 	StartedAt   *time.Time `json:"startedAt"`
 	FinishedAt  *time.Time `json:"finishedAt"`
-	// Central is the controller's probe over the private network (§5.6):
+	// Central is the controller's probe over the private network:
 	// ok, failing or unreachable ("" when not probed).
 	Central      string `json:"central,omitempty"`
 	CentralError string `json:"centralError,omitempty"`
@@ -216,7 +216,7 @@ func (m *Manager) ActiveTasks(ctx context.Context) ([]TaskView, error) {
 // ── changes from the API ────────────────────────────────────────────────────
 
 // AdmitRequest is a change to a service's footprint, checked against quotas
-// (§7.2) before it is stored.
+// before it is stored.
 type AdmitRequest struct {
 	EnvironmentID string
 	ServiceID     string // "" for a new service
@@ -359,10 +359,8 @@ func (m *Manager) Apply(ctx context.Context, env store.Environment, name string,
 // Serving reports whether a task receives traffic (running and healthy).
 func (m *Manager) Serving(ctx context.Context, t store.Task) bool { return m.serving(ctx, t) }
 
-// rollout makes spec (canonical JSON) the service's next revision and
-// deploys it. With hooks and pre-deploy jobs, the new revision becomes
-// current only after they succeed (§5.11); until then the old one keeps
-// running.
+// rollout deploys spec as the next revision. With pre-deploy jobs, the old one
+// stays current until they succeed.
 func (m *Manager) rollout(ctx context.Context, sv store.Service, spec string, desired int, actor string, hooks bool, msg string) error {
 	now := m.now().UTC().Truncate(time.Second)
 	if hooks && m.DeployHooks != nil && m.DeployHooks.HasPreDeploy(ctx, sv) {
@@ -406,7 +404,7 @@ func (m *Manager) startDeployment(ctx context.Context, serviceID string, fromRev
 }
 
 // prePull asks the nodes likely to run the new revision to pull its image
-// now (§5.9): the nodes running the service, then other eligible nodes up
+// now: the nodes running the service, then other eligible nodes up
 // to the desired count.
 func (m *Manager) prePull(ctx context.Context, serviceID string, fromRev, toRev int) {
 	from, err1 := m.SpecFor(ctx, serviceID, fromRev)
@@ -571,8 +569,7 @@ func (m *Manager) RestartTask(ctx context.Context, taskID string) error {
 	return nil
 }
 
-// DomainInput is a custom domain to add (Phase 15c adds Path, StripPrefix
-// and RedirectTo).
+// DomainInput is a custom domain to add.
 type DomainInput struct {
 	Host        string // validated and normalized by the caller
 	Port        string // the HTTP port ("" = the first)

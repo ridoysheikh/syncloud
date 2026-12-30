@@ -11,7 +11,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Project settings (Phase 15d): deploy locks, cloning environments, and
+// Project settings: deploy locks, cloning environments, and
 // deleting environments and projects with everything in them.
 
 // ErrLocked means the environment's deploys are locked.
@@ -163,10 +163,8 @@ type CloneResult struct {
 	ServiceIDs map[string]string `json:"-"`
 }
 
-// CloneEnvironment creates an environment from another: its shared
-// variables and every service's current spec, scaled to 0 unless start.
-// Domains, public ports, Git sources, S3 bindings and databases are not
-// copied.
+// CloneEnvironment copies variables and service specs, at 0 unless start. Domains,
+// ports, Git sources, S3 bindings and databases are not copied.
 func (m *Manager) CloneEnvironment(ctx context.Context, src store.Environment, name string, start bool, actor string) (CloneResult, error) {
 	if err := ValidName(name); err != nil {
 		return CloneResult{}, ErrInvalid{fmt.Errorf("environment name %w", err)}

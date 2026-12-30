@@ -19,7 +19,7 @@ import (
 )
 
 // becomeStandbyCmd turns a server that joined as a worker into a standby
-// controller (Phase 30d). The controller must have been told first
+// controller. The controller must have been told first
 // (`synctl controllers add NODE`); until then it waits.
 func becomeStandbyCmd(args []string) error {
 	fl := flag.NewFlagSet("become-standby", flag.ContinueOnError)

@@ -1,8 +1,4 @@
-// Package ingress decides which Traefik replicas serve each project's public
-// traffic (D22, Phase 23): by default the controller and edge pools, or the
-// nodes a project chose as its load balancers. When a project's ingress
-// changes, the previous one keeps serving each custom domain until that
-// domain's DNS points at the new one.
+// Package ingress picks which Traefik replicas serve each project.
 package ingress
 
 import (
@@ -85,8 +81,8 @@ type Manager struct {
 	// WireGuard endpoints).
 	NodeAddrs func(ctx context.Context) (map[string]string, error)
 	// CheckPorts refuses a change that would put one of the project's
-	// public ports on a node where another owner holds the same port
-	// (Phase 26); ports is who would open them. Nil allows everything.
+	// public ports on a node where another owner holds the same port;
+	// ports is who would open them. Nil allows everything.
 	CheckPorts func(ctx context.Context, project string, ports Target) error
 
 	mu       sync.RWMutex
@@ -187,7 +183,7 @@ func group(project string, nodes []string) string {
 }
 
 // Extra are the addresses in front of the load balancer that serves a
-// project: floating IPs and provider load balancers (Phase 30c).
+// project: floating IPs and provider load balancers.
 func (m *Manager) Extra(ctx context.Context, project string) []string {
 	return m.extra(ctx, group(project, m.Nodes(project)))
 }

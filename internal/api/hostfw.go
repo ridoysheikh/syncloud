@@ -172,7 +172,7 @@ func ruleKind(id string) string {
 	return "policy"
 }
 
-// handleNodeFirewall is one node's firewall at a glance (Phase 24): state,
+// handleNodeFirewall is one node's firewall at a glance: state,
 // what is open and why, what listens and whether it is reachable, recent
 // unauthorized attempts and the blocks that apply.
 func (s *Server) handleNodeFirewall(w http.ResponseWriter, r *http.Request) {
@@ -270,10 +270,8 @@ type addressEntry struct {
 	Detail string `json:"detail"`
 }
 
-// handleFirewallAddressBook lists the addresses the firewall pages offer in
-// place of typing: the caller's own, the controller's, those already trusted
-// in SSH settings and policies, recent unauthorized sources and blocks. The
-// first reason an address is known wins, so each appears once.
+// handleFirewallAddressBook lists addresses to pick from, each under the first
+// reason it is known.
 func (s *Server) handleFirewallAddressBook(w http.ResponseWriter, r *http.Request) {
 	if !s.requireHostFW(w) {
 		return

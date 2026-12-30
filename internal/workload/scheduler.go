@@ -62,11 +62,8 @@ func (c Candidate) memoryShare() float64 {
 	return float64(max(c.ReservedMemory, c.UsedMemory)) / float64(c.MemoryMiB)
 }
 
-// busy reports a node near its limits: it takes new tasks only once the
-// others are too, and the rebalancer moves tasks off it. Below that, real
-// usage does not steer spreading: idle nodes differ in their baseline load
-// (the controller runs the platform, a bigger node shows a lower share), and
-// ranking by it sent every new service's first task to the same node.
+// busy nodes take tasks last. Below that, real usage is ignored: idle baselines
+// differ and would send every first task to the same node.
 func (c Candidate) busy() bool { return c.load() >= busyCPU || c.memoryShare() >= busyMemory }
 
 // fit reports why the node cannot take a task of r, or "" when it can.
@@ -82,12 +79,8 @@ func (c Candidate) fit(r Resources) string {
 	return ""
 }
 
-// Place picks a node for one task (§5.3): filter, then score. It returns ""
-// and a reason when no node fits.
-//
-// Shared CPU never rules a node out: CPU is shared out by weight, so a busy
-// node is slower, not full. Reserved CPU needs that many unreserved cores.
-// Memory, shared or reserved, needs that much free on the node (FreeMemory).
+// Place filters, then scores; "" and a reason when nothing fits. Shared CPU never
+// excludes a node; memory and reserved CPU must be free.
 func Place(cands []Candidate, r Resources, strategy string) (string, string) {
 	return PlaceIn(cands, r, strategy, Wanted{})
 }

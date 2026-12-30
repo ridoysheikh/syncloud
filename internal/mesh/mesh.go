@@ -1,6 +1,4 @@
-// Package mesh runs the controller side of private networking (§8): it
-// allocates each node a WireGuard address and a container subnet (IPAM, §8.2)
-// and sends every agent its view of the full mesh.
+// Package mesh allocates node addresses and subnets and sends agents the mesh.
 package mesh
 
 import (
@@ -22,7 +20,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Address plan (§8).
+// Address plan.
 var (
 	MeshCIDR      = netip.MustParsePrefix("10.90.0.0/16")
 	ContainerCIDR = netip.MustParsePrefix("10.91.0.0/16")
@@ -97,7 +95,7 @@ type NodeView struct {
 type PublicIP func(ctx context.Context) (string, error)
 
 // ConfirmTimeout is how long an agent waits for the controller to confirm a
-// firewall change before rolling it back (§8.3).
+// firewall change before rolling it back.
 const ConfirmTimeout = 60
 
 // Options configure the firewall rules the controller adds by itself.
@@ -112,28 +110,24 @@ type Options struct {
 	// SynCloud's own ACME challenge DNS server (port 53), so a domain's
 	// _acme-challenge CNAME works without anyone editing the firewall.
 	ControllerDNSPorts []string
-	// IsNameServer reports nodes a subdomain is delegated to (Phase 30e):
+	// IsNameServer reports nodes a subdomain is delegated to:
 	// they take DNS queries from anyone.
 	IsNameServer func(nodeName string) bool
 	// Firewall turns the host firewall on.
 	Firewall bool
-	// IsEdge reports edge nodes, which open HTTP and HTTPS (§8.5).
+	// IsEdge reports edge nodes, which open HTTP and HTTPS.
 	IsEdge func(nodeID string) bool
-	// Host adds the locked-down firewall's parts for a node (Phase 24): the
+	// Host adds the locked-down firewall's parts for a node: the
 	// SSH rule, guards and blocks. clusterSources are the nodes' addresses.
 	Host func(nodeName string, clusterSources []string) ([]*agentv1.FirewallRule, []*agentv1.FirewallGuard, []*agentv1.FirewallBlock)
-	// IsIngress reports nodes some project chose as its load balancers
-	// (D22): they open HTTP, HTTPS and those projects' public ports.
+	// IsIngress reports nodes a project chose as load balancers.
 	IsIngress func(nodeName string) bool
-	// PublicPorts are extra ports Traefik serves publicly on the
-	// controller and edge nodes (public databases, Phase 12e; public
-	// service ports, Phase 15c).
+	// PublicPorts are extra ports Traefik serves on controller and edge nodes.
 	PublicPorts func() []PublicPort
 	// EdgeUpstream is the controller's URL on the private network, from which
-	// agents fetch their Traefik's configuration (Phase 30a).
+	// agents fetch their Traefik's configuration.
 	EdgeUpstream string
-	// ExtraAddresses are the floating IPs each node holds, by node ID
-	// (Phase 30c).
+	// ExtraAddresses are the floating IPs each node holds, by node ID.
 	ExtraAddresses func() map[string][]netip.Addr
 }
 
@@ -440,7 +434,7 @@ func FirewallFor(self store.NodeNetwork, all []store.NodeNetwork, policies []sto
 		fw.Guards, fw.Blocks = guards, blocks
 	}
 	// Nothing outside SynCloud opens a way in: forwarded connections from
-	// public interfaces are dropped (Phase 24).
+	// public interfaces are dropped.
 	fw.SealForward = true
 	for _, p := range policies {
 		if !p.AppliesTo(self.NodeID) {

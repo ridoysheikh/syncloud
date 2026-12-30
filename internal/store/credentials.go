@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// MaxAccessKeysPerUser allows rotation: create the new key, switch, delete the old one (§7.1).
+// MaxAccessKeysPerUser allows rotation: create the new key, switch, delete the old one.
 const MaxAccessKeysPerUser = 2
 
 var ErrLimitReached = errors.New("limit reached")

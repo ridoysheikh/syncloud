@@ -46,7 +46,7 @@ func (s *Server) writeTraffic(w http.ResponseWriter, r *http.Request, sc metrics
 }
 
 // handleTraffic charts every route: requests by status, latency, bandwidth
-// and requests per service, plus a table of the last 5 minutes (§5.7).
+// and requests per service, plus a table of the last 5 minutes.
 func (s *Server) handleTraffic(w http.ResponseWriter, r *http.Request) {
 	if !s.requireEverywhere(w, r) {
 		return

@@ -13,7 +13,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// PostgreSQL explorer and administration (§13 "Explorer and administration").
+// PostgreSQL explorer and administration.
 
 // postgres resolves a PostgreSQL database from the path.
 func (s *Server) postgres(w http.ResponseWriter, r *http.Request) (store.Database, bool) {
@@ -424,7 +424,7 @@ func truncate(s string, n int) string {
 	return s[:n] + "…"
 }
 
-// ── configuration (§13c2) ───────────────────────────────────────────────────
+// ── configuration ───────────────────────────────────────────────────
 
 func (s *Server) handleListPgSettings(w http.ResponseWriter, r *http.Request) {
 	d, ok := s.postgres(w, r)
@@ -501,7 +501,7 @@ func (s *Server) signalPg(w http.ResponseWriter, r *http.Request, terminate bool
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-// ── backups (Phase 13c) ─────────────────────────────────────────────────────
+// ── backups ─────────────────────────────────────────────────────
 
 func (s *Server) handleListDatabaseBackups(w http.ResponseWriter, r *http.Request) {
 	d, ok := s.postgres(w, r)

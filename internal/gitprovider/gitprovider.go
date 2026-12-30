@@ -1,7 +1,4 @@
-// Package gitprovider talks to Git hosting APIs (§5.8): GitHub (as a GitHub
-// App or with a token), GitLab and Gitea/Forgejo. It lists repositories and
-// branches, mints tokens for cloning, creates push webhooks and reports
-// commit statuses, so connecting a repository needs no manual setup.
+// Package gitprovider talks to GitHub, GitLab and Gitea APIs.
 package gitprovider
 
 import (

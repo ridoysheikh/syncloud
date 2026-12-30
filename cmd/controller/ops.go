@@ -24,7 +24,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/system"
 )
 
-// restore unpacks a backup into the data directory (§13). The controller must
+// restore unpacks a backup into the data directory. The controller must
 // be stopped. Sources: a local file, or the newest (or named) backup in S3.
 func restore(args []string) error {
 	fs := flag.NewFlagSet("syncloud-controller restore", flag.ContinueOnError)
@@ -102,7 +102,7 @@ func restore(args []string) error {
 	return nil
 }
 
-// doctor checks every component and prints a fix for each problem (§5.0).
+// doctor checks every component and prints a fix for each problem.
 func doctor(args []string) error {
 	cfg, err := config.LoadController(args)
 	if err != nil {

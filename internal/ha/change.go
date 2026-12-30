@@ -47,10 +47,8 @@ func rank(r Role) int {
 	return 1
 }
 
-// Ready reports whether the leader can restart on the list new: a majority of
-// old has it, which then cannot elect any more, and a majority of new, which
-// then can. Lists of fewer than three never elect. has says whether a voter
-// other than the leader holds new.
+// Ready: a majority of both old and new holds the new list, so old cannot elect
+// and new can. has says whether a follower holds it.
 func Ready(old, new Cluster, has func(Voter) bool) bool {
 	majority := func(c Cluster) bool {
 		if len(c.Voters) < 3 {

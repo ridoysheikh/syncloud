@@ -1,8 +1,4 @@
-// Package cli implements synctl, the SynCloud command line (§7.1).
-//
-// Every API operation must have a synctl command (parity, §5.1). Commands that
-// wrap an operation carry its operationId in Annotations[opAnnotation]; a test
-// checks them against the OpenAPI spec.
+// Package cli implements synctl. A test checks every API operation has a command.
 package cli
 
 import (

@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// FirewallBlock is a source the host firewall drops (Phase 24).
+// FirewallBlock is a source the host firewall drops.
 type FirewallBlock struct {
 	ID        string     `json:"id"`
 	Source    string     `json:"source"`

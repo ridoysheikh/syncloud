@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// The port table (Phase 26): every public port on every load-balancer node
+// The port table: every public port on every load-balancer node
 // it is served from. Its primary key (node, protocol, port) is what makes
 // a second holder on one node impossible.
 

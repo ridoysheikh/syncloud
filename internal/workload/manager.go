@@ -26,7 +26,7 @@ const (
 	TopicTask    = "task.updated"
 	// TaskIDPrefix marks service tasks (system tasks use "sys-").
 	TaskIDPrefix = "task_"
-	// Network is the Docker network every service task joins (§8).
+	// Network is the Docker network every service task joins.
 	Network = "syncloud"
 )
 
@@ -42,9 +42,9 @@ const (
 // NetworkReady reports whether tasks can be placed on a node.
 type NetworkReady func(nodeID string) bool
 
-// Manager owns the reconciler (§5.2) and scheduler (§5.3).
+// Manager owns the reconciler and scheduler.
 type Manager struct {
-	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// Hold reports whether a kind of work waits for a recovery;
 	// may be nil.
 	Hold func(kind string) bool
 	// ServiceHeld reports whether a recovery holds a service, and why.
@@ -77,18 +77,18 @@ type Manager struct {
 	// NodePool names a node's pool and its role ("" and "worker" for nodes
 	// outside any pool); edge nodes only run tasks that ask for their pool.
 	NodePool func(nodeID string) (pool, role string)
-	// Admit checks a change against quotas (§7.2); nil admits everything.
+	// Admit checks a change against quotas; nil admits everything.
 	Admit func(ctx context.Context, req AdmitRequest) error
 	// Reachable reports whether the controller can reach a task over the
-	// private network (§5.6); routes leave out tasks it cannot.
+	// private network; routes leave out tasks it cannot.
 	Reachable func(taskID string) bool
 	// DNS returns the resolver and search domains for a task on a node
 	// (nil before the node's private network exists).
 	DNS func(nodeID string, sv store.Service) (servers, search []string)
-	// Hooks runs pre- and post-deploy jobs (§5.11); may be nil.
+	// Hooks runs pre- and post-deploy jobs; may be nil.
 	DeployHooks DeployHooks
 	// ResolveImage turns "@registry/…" into the private registry's reference
-	// and returns pull credentials for the node (§5.9); may be nil.
+	// and returns pull credentials for the node; may be nil.
 	ResolveImage func(image string) (ref, registryAuth string)
 	// ResolveDigest returns the digest an image's tag points to now (an
 	// image of the built-in registry or of any other); may be nil.
@@ -97,7 +97,7 @@ type Manager struct {
 	// image ("" = none): the platform registry's, while self-signed.
 	RegistryCA func(ref string) string
 	// S3Bindings lists a service's S3 bindings for a new revision; S3Env
-	// turns one into environment variables with credentials (§16).
+	// turns one into environment variables with credentials.
 	S3Bindings func(ctx context.Context, serviceID string) ([]S3Ref, error)
 	S3Env      func(ctx context.Context, ref S3Ref) (map[string]string, error)
 	// ExtraUsage is per-node reservations outside service tasks (database
@@ -118,7 +118,7 @@ type Manager struct {
 	// lo–hi ("" if none; nil: unknown), so tasks are not placed there.
 	Listening func(node, protocol string, lo, hi int) string
 	NodeIP    func(nodeID string) string
-	// Ports is the port table (Phase 26): public ports are checked and
+	// Ports is the port table: public ports are checked and
 	// claimed there (nil: a table of its own, every port on one node).
 	Ports *ports.Ledger
 
@@ -287,7 +287,7 @@ func (m *Manager) held(ctx context.Context, serviceID string) (string, bool) {
 	return m.ServiceHeld(ctx, serviceID)
 }
 
-// reconcile drives one service towards its desired state (§5.2).
+// reconcile drives one service towards its desired state.
 func (m *Manager) reconcile(ctx context.Context, serviceID string) {
 	sv, err := m.st.ServiceByID(ctx, serviceID)
 	if errors.Is(err, store.ErrNotFound) {
@@ -355,7 +355,7 @@ func (m *Manager) reconcile(ctx context.Context, serviceID string) {
 			failed(t)
 			changed = true
 		case t.State == store.TaskRunning && t.Health == "unhealthy":
-			// Failed its health check (§5.6): replace it.
+			// Failed its health check: replace it.
 			m.log.Info("replacing unhealthy task", "task", t.ID, "service", sv.Name)
 			m.setDesired(ctx, t, "", now)
 			m.sendStop(t)
@@ -396,7 +396,7 @@ func (m *Manager) reconcile(ctx context.Context, serviceID string) {
 		desired, status = 0, "waiting for the first build"
 	}
 	if sv.Held {
-		// The first deployment waits on its pre-deploy jobs (§5.11).
+		// The first deployment waits on its pre-deploy jobs.
 		desired, status = 0, "waiting for the first pre-deploy jobs to pass"
 		if ds, err := m.st.ListDeployments(ctx, sv.ID, 1, ""); err == nil && len(ds) > 0 && ds[0].Status != store.DeployWaitingHook {
 			status = "the first pre-deploy jobs did not pass: fix them, then redeploy"
@@ -411,7 +411,7 @@ func (m *Manager) reconcile(ctx context.Context, serviceID string) {
 		changed = true
 	}
 
-	// Start missing tasks, up to 200% of desired while old tasks drain (§5.4).
+	// Start missing tasks, up to 200% of desired while old tasks drain.
 	missing := desired - len(current)
 	if missing <= 0 {
 		m.trackUnplaced(sv.ID, spec, 0, "", now)
@@ -494,7 +494,7 @@ func (m *Manager) reconcile(ctx context.Context, serviceID string) {
 		m.DeploymentEvent(ctx, dep.ID, "drained", fmt.Sprintf("stopped %d old %s", retired, plural(retired, "task")))
 	}
 
-	// Deployment outcome (§5.4): done when every desired task of the new
+	// Deployment outcome: done when every desired task of the new
 	// revision serves and the old ones are gone; the circuit breaker trips
 	// when too many new tasks fail.
 	if hasDep {
@@ -624,8 +624,7 @@ func (m *Manager) poolAllows(nodeID string, pools []string) bool {
 	return false
 }
 
-// Unplaced is demand the cluster cannot place: tasks a service is missing
-// because no node has room (the cluster autoscaler's signal, §6.5).
+// Unplaced is demand no node has room for, the autoscaler's signal.
 type Unplaced struct {
 	ServiceID string
 	Count     int
@@ -713,11 +712,8 @@ func (m *Manager) backoff(serviceID string, now time.Time) time.Duration {
 	return max(recent[len(recent)-1].Add(delay).Sub(now), 0)
 }
 
-// place picks a node for a new task of serviceID's revision rev, from live
-// node state, reservations and real usage. Old revisions of the service do
-// not count against it: a rollout retires them, and waiting for room they
-// are about to free would stall the deploy. Spreading likewise counts only
-// tasks of that revision.
+// place ignores the service's old revisions when fitting and spreading: waiting
+// for room they are about to free would stall the deploy.
 func (m *Manager) place(ctx context.Context, spec Spec, serviceID string, rev int, platform bool) (string, string) {
 	cands, err := m.candidates(ctx, spec, serviceID, rev, platform)
 	if err != nil {
@@ -787,7 +783,7 @@ func (m *Manager) candidates(ctx context.Context, spec Spec, serviceID string, r
 		u.cpu += s.Resources.ReservedCPU()
 		u.mem += s.Resources.ReservedMemory()
 	}
-	if m.ExtraUsage != nil { // database members (Phase 12); their CPU is shared
+	if m.ExtraUsage != nil { // database members; their CPU is shared
 		for nodeID, x := range m.ExtraUsage(ctx) {
 			u := at(nodeID)
 			u.mem += x.Reserved
@@ -893,10 +889,8 @@ func (m *Manager) setDesired(ctx context.Context, t store.Task, state string, no
 	m.publishTask(ctx, t)
 }
 
-// stop retires a task. One that was serving leaves the routes and VIPs at
-// once and keeps running for its drain time (§5.4): otherwise Traefik, which
-// polls its configuration every 2s, can still send a request to a container
-// that is gone, and it hangs instead of failing over.
+// A serving task leaves routes at once but drains: Traefik polls every 2s and
+// could still send requests to it.
 func (m *Manager) stop(ctx context.Context, t store.Task, now time.Time) {
 	serving := t.State == store.TaskRunning && t.Desired == "running"
 	m.setDesired(ctx, t, "", now)
@@ -1026,10 +1020,7 @@ func (m *Manager) PlaceSpec(ctx context.Context, spec Spec) (string, string) {
 	return m.place(ctx, spec, "", 0, false)
 }
 
-// PlaceBuild picks a node for a platform build: like PlaceSpec, but the
-// controller node is a candidate even when it takes no user tasks, as
-// BuildKit runs there by default (§5.0) and small clusters may have no
-// worker with room for a build.
+// PlaceBuild also considers the controller, so small clusters can build.
 func (m *Manager) PlaceBuild(ctx context.Context, spec Spec) (string, string) {
 	return m.place(ctx, spec, "", 0, true)
 }
@@ -1086,10 +1077,7 @@ func (m *Manager) serviceSpec(sv store.Service, spec Spec, t store.Task) *agentv
 	return ts
 }
 
-// reservedWeight is how much more CPU weight a reserved core has than a
-// shared one. Under contention reserved tasks keep their cores while the
-// shared tasks' cpu adds up to less than reservedWeight × the unreserved
-// cores.
+// reservedWeight is how much more CPU weight a reserved core has than a shared one.
 const reservedWeight = 8
 
 // CPUShares is the Docker CPU weight of a task: its cpu in units of 1024 per
@@ -1171,7 +1159,7 @@ func stateOf(s agentv1.TaskState) string {
 	return store.TaskPending
 }
 
-// recordAddress keeps the IP history (§8.2).
+// recordAddress keeps the IP history.
 func (m *Manager) recordAddress(ctx context.Context, t store.Task, prevIP, nodeID string, now time.Time) {
 	switch {
 	case t.IP != "" && t.IP != prevIP:

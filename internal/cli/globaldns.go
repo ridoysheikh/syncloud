@@ -34,7 +34,7 @@ type globalDNSView struct {
 	Credit   string `json:"credit"`
 }
 
-// globalDNSCmd manages the delegated subdomain (Phase 30e).
+// globalDNSCmd manages the delegated subdomain.
 func (a *app) globalDNSCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "global-dns", Short: "A delegated subdomain that sends visitors to the nearest region that is up"}
 	show := func(v globalDNSView) error {

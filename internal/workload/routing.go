@@ -14,7 +14,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Ports and domains (Phase 15c): how each port of a service is reached.
+// Ports and domains: how each port of a service is reached.
 // Routing lives outside the revisions, so changing it does not redeploy.
 
 // PortRoute is one port of a service with how it is reached.
@@ -33,7 +33,7 @@ type PortRoute struct {
 	Address    string   `json:"address,omitempty"` // what clients connect to
 	Allow      []string `json:"allow"`
 	// PortMode is how the public port was picked: auto (from the range) or
-	// chosen (Phase 26).
+	// chosen.
 	PortMode string `json:"portMode,omitempty"`
 	// TCP only: PROXY protocol to the app, TLS at the load balancer.
 	ProxyProtocol bool   `json:"proxyProtocol,omitempty"`
@@ -91,7 +91,7 @@ func portRouting(rs map[string]store.PortRouting, port string) store.PortRouting
 
 // ProjectBase returns the base domain of a project's generated addresses
 // and public ports (nil: the cluster's). A project with its own ingress
-// nodes gets the first one's sslip.io name (Phase 23).
+// nodes gets the first one's sslip.io name.
 var ProjectBase func(project, base string) string
 
 func projectBase(project, base string) string {
@@ -195,11 +195,8 @@ func (m *Manager) Routing(ctx context.Context, serviceID, base string) ([]PortRo
 	return out, nil
 }
 
-// SetRouting changes how a service's ports are reached. Making a TCP or UDP
-// port public assigns it a free port from PublicPorts, or the one asked for;
-// the ports are claimed in the port table on every node of the project's
-// load balancer, in the same transaction. OnPublicPorts runs when the set
-// of public ports changed (Traefik needs new entrypoints).
+// SetRouting claims public ports on every load-balancer node in one transaction,
+// then calls OnPublicPorts if they changed.
 func (m *Manager) SetRouting(ctx context.Context, serviceID string, in map[string]RoutingInput, base string) ([]PortRoute, error) {
 	sv, err := m.st.ServiceByID(ctx, serviceID)
 	if err != nil {
@@ -633,7 +630,7 @@ type PublicRoute struct {
 	Allow     []string
 	ServiceID string
 	Project   string
-	// TCP only (Phase 26): PROXY protocol to the app, TLS at the load
+	// TCP only: PROXY protocol to the app, TLS at the load
 	// balancer.
 	ProxyProtocol bool
 	TLS           string

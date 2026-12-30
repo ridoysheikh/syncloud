@@ -1,6 +1,6 @@
 package api
 
-// Standby controllers (Phase 30d): which servers may take over when the
+// Standby controllers: which servers may take over when the
 // leading one dies, and how ready they are.
 
 import (

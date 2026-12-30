@@ -22,10 +22,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// WAL-G backups and point-in-time recovery (Phase 13c). Members archive
-// every WAL segment to S3 as it fills (or after 60 s); one-shot tasks take
-// base backups on a schedule; a restore bootstraps a new cluster from a
-// base backup and replays the archive up to a moment.
+// Members archive every WAL segment to S3; one-shot tasks take base backups, and
+// a restore replays from one up to a moment.
 
 // BackupPrefix is the task ID prefix of base backup runs.
 const BackupPrefix = "dbk_"
@@ -222,11 +220,8 @@ func archiveConfig(cfg map[string]any, spec Spec, st State) {
 	if spec.Postgres != nil && spec.Postgres.Backup != nil {
 		params["archive_command"] = "wal-g wal-push %p"
 		params["archive_timeout"] = "60s"
-		// Bounded: with the archive unreachable, a member still starts
-		// from its own WAL and streaming instead of waiting on S3 forever.
-		// A replica that cannot stream calls this over and over, and S3
-		// bills each request: no fetching ahead (WAL-G would ask for ten
-		// segments that are not there yet).
+		// Bounded, so a member still starts with the archive unreachable. No fetching
+		// ahead: a stuck replica retries often and S3 bills each request.
 		pgc["recovery_conf"] = map[string]string{"restore_command": "WALG_DOWNLOAD_CONCURRENCY=1 timeout 30 wal-g wal-fetch %f %p"}
 		pgc["create_replica_methods"] = []string{"walg", "basebackup"}
 		pgc["walg"] = map[string]any{"command": "/usr/local/bin/walg-replica", "no_leader": false, "keep_data": false}

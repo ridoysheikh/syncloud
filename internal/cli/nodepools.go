@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Node pools, cloud providers and edge nodes (§6.5, §8.5).
+// Node pools, cloud providers and edge nodes.
 
 type poolNodeView struct {
 	Name      string  `json:"name"`
@@ -322,7 +322,7 @@ func (a *app) nodeID(cmd *cobra.Command, ref string) (string, error) {
 	return "", fmt.Errorf("no node %q", ref)
 }
 
-// floatingCommands link floating IPs to load balancers (Phase 30c).
+// floatingCommands link floating IPs to load balancers.
 func floatingCommands(a *app) *cobra.Command {
 	cmd := &cobra.Command{Use: "floating-ips", Aliases: []string{"fip"}, Short: "Floating IPs kept on a healthy load balancer"}
 	var project string
@@ -396,7 +396,7 @@ func joinAny(v any) string {
 	return orDash(strings.Join(out, " "))
 }
 
-// balancerCommands link a provider's own load balancers (Phase 30c).
+// balancerCommands link a provider's own load balancers.
 func balancerCommands(a *app) *cobra.Command {
 	cmd := &cobra.Command{Use: "load-balancers", Aliases: []string{"lb"}, Short: "Provider load balancers whose targets SynCloud keeps"}
 	var project string

@@ -1,6 +1,6 @@
 package cloud
 
-// Floating IPs (Phase 30c): addresses a provider can move from one server to
+// Floating IPs: addresses a provider can move from one server to
 // another. SynCloud moves only the ones a person linked to a load balancer.
 
 import (
@@ -317,10 +317,8 @@ func (p *digitalOcean) Move(ctx context.Context, id, serverID string) error {
 // ── webhook ─────────────────────────────────────────────────────────────────
 
 // The floating IP calls of a webhook:
-//
-//	POST {"action":"addresses"}                       -> [MovableAddress]
-//	POST {"action":"servers"}                         -> [CloudServer]
-//	POST {"action":"move", "id":"…", "serverId":"…"}  -> 2xx
+// POST {"action": "addresses" | "servers"} -> [MovableAddress] | [CloudServer]
+// POST {"action": "move", "id": "…", "serverId": "…"} -> 2xx
 
 func (p *webhook) Addresses(ctx context.Context) ([]MovableAddress, error) {
 	var out []MovableAddress

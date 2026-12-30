@@ -1,5 +1,4 @@
-// Package api is the controller's public HTTP API (§5.1). The dashboard,
-// synctl and CI all use these same endpoints; there are no UI-only routes.
+// Package api is the public HTTP API; there are no UI-only routes.
 package api
 
 import (
@@ -143,7 +142,7 @@ type Server struct {
 	watchdogSeen          atomic.Int64 // unix time a watchdog last asked
 
 	iamCache   stmtCache
-	requireMFA atomic.Bool // every human must use MFA (§14)
+	requireMFA atomic.Bool // every human must use MFA
 
 	loginLimiter *attemptLimiter
 	setupLimiter *attemptLimiter
@@ -174,56 +173,56 @@ type Options struct {
 	// Internal handlers are mounted as-is outside the public API (e.g. the
 	// Traefik config endpoint) and carry their own authentication.
 	Internal map[string]http.Handler
-	// Domains, Detector and Certs back the domain settings (§5.0.2); may be nil.
+	// Domains, Detector and Certs back the domain settings; may be nil.
 	Domains  *domain.Service
 	Detector *domain.Detector
 	Certs    *certs.Manager
 	ACME     ACMEInfo
 	// OnSetup runs after the root account is created.
 	OnSetup func()
-	// Backups manages S3 backups (§13); may be nil.
+	// Backups manages S3 backups; may be nil.
 	Backups *backup.Manager
 	// DR reports what is backed up and what is at risk; may be nil.
 	DR *dr.Manager
 	// Recovery shows a recovery of this cluster; may be nil.
 	Recovery Recovery
-	// Mesh reports the private network (§8); may be nil.
+	// Mesh reports the private network; may be nil.
 	Mesh *mesh.Manager
 	// DownloadsDir holds agent/CLI binaries served at /downloads/ ("" disables).
 	DownloadsDir string
-	// Workloads runs services (§5.2); may be nil.
+	// Workloads runs services; may be nil.
 	Workloads *workload.Manager
-	// Databases runs managed Valkey (Phase 12); may be nil.
+	// Databases runs managed Valkey; may be nil.
 	Databases *dbs.Manager
-	// Logs serves container logs (§9.2); may be nil.
+	// Logs serves container logs; may be nil.
 	Logs *logs.Store
 	// Exec relays interactive commands to tasks; may be nil.
 	Exec *execrelay.Relay
 	// NodeDocker measures and cleans Docker on nodes; may be nil.
 	NodeDocker *nodedocker.Relay
-	// Jobs runs one-off, scheduled and hook jobs (§5.11); may be nil.
+	// Jobs runs one-off, scheduled and hook jobs; may be nil.
 	Jobs *jobs.Manager
-	// Health is the central health monitor (§5.6); may be nil.
+	// Health is the central health monitor; may be nil.
 	Health *health.Monitor
-	// RegistryBrowser reads repositories and images (§5.10); may be nil.
+	// RegistryBrowser reads repositories and images; may be nil.
 	RegistryBrowser *registry.Browser
-	// Builds builds Git commits into images (§5.8); may be nil.
+	// Builds builds Git commits into images; may be nil.
 	Builds *builds.Manager
-	// Metrics reads task resource usage (§9.1); may be nil.
+	// Metrics reads task resource usage; may be nil.
 	Metrics *metrics.Store
-	// RegistryMaint applies lifecycle policies and runs GC (§5.10); may be nil.
+	// RegistryMaint applies lifecycle policies and runs GC; may be nil.
 	RegistryMaint *regmaint.Manager
-	// RegistryStorage switches the registry between disk and S3 (Phase 19); may be nil.
+	// RegistryStorage switches the registry between disk and S3; may be nil.
 	RegistryStorage *regstorage.Manager
-	// Upstreams stores third-party registry credentials (§5.9); may be nil.
+	// Upstreams stores third-party registry credentials; may be nil.
 	Upstreams *upstream.Manager
 	// RegistryHosts are the names images use for the private registry.
 	RegistryHosts func() []string
-	// Autoscaler runs target tracking policies (§5.5).
+	// Autoscaler runs target tracking policies.
 	Autoscaler *autoscale.Manager
-	// Alerts evaluates alert rules and notifies channels (§9).
+	// Alerts evaluates alert rules and notifies channels.
 	Alerts *alerts.Manager
-	// SecurityGroups is on when containers are isolated (§8.3);
+	// SecurityGroups is on when containers are isolated;
 	// OnSecurityChange republishes the compiled policy.
 	SecurityGroups   bool
 	OnSecurityChange func()
@@ -236,9 +235,9 @@ type Options struct {
 	Ingress          *ingress.Manager
 	HostFirewall     *hostfw.Manager
 	Ports            *ports.Ledger
-	// Move hands the cluster over to a new server (Phase 29d); may be nil.
+	// Move hands the cluster over to a new server; may be nil.
 	Move Mover
-	// DNS manages domains, DNS providers and records (Phase 28); may be nil.
+	// DNS manages domains, DNS providers and records; may be nil.
 	DNS            *dns.Service
 	Protection     *lbprotect.Manager
 	Upgrades       *upgrade.Service
@@ -252,7 +251,7 @@ type Options struct {
 	// OnTraefikSettings re-renders the Traefik replicas after the static
 	// settings changed.
 	OnTraefikSettings func()
-	// ControllerSchedulable lets ctl-0 run services from the moment it joins (D3).
+	// ControllerSchedulable lets ctl-0 run services from the moment it joins.
 	ControllerSchedulable bool
 	// ControllerNode is the leading controller's server ("": ctl-0).
 	ControllerNode string
@@ -272,7 +271,7 @@ type Options struct {
 	Bus       *events.Bus
 	Log       *slog.Logger
 	Web       fs.FS
-	// Branding is the workspace name, title and logo (Phase 21); may be nil.
+	// Branding is the workspace name, title and logo; may be nil.
 	Branding *branding.Manager
 	// Now is overridable for tests.
 	Now func() time.Time

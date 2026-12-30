@@ -9,7 +9,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Controller and agent upgrades (§5.0.1).
+// Controller and agent upgrades.
 
 type upgradeView struct {
 	Current     string `json:"current"`

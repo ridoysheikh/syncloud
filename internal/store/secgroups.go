@@ -15,7 +15,7 @@ func randHex(n int) string {
 	return hex.EncodeToString(b)
 }
 
-// Rules of a project's default security group (§8.3), as JSON. The same
+// Rules of a project's default security group, as JSON. The same
 // text is used by the migration for existing projects.
 const (
 	DefaultGroupName        = "default"

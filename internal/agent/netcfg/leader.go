@@ -1,9 +1,7 @@
 package netcfg
 
-// While the controller is away (Phase 30a) nobody else moves a database's
-// address after a failover, so the node asks the members which one is the
-// primary and points the address there itself. With no answer, or two members
-// claiming it, the address stays as it is.
+// While the controller is away, each node asks the members for the primary after a
+// failover. If unsure, the address stays as it is.
 
 import (
 	"bufio"

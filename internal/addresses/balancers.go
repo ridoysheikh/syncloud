@@ -1,6 +1,6 @@
 package addresses
 
-// Provider load balancers follow health too (Phase 30c): their server
+// Provider load balancers follow health too: their server
 // targets are the healthy nodes of the load balancers they were linked to.
 
 import (

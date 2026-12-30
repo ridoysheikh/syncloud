@@ -1,5 +1,4 @@
-// Package logs collects container output from agents into VictoriaLogs and
-// serves queries and live tails (§9.2).
+// Package logs ships container output to VictoriaLogs and serves queries.
 package logs
 
 import (
@@ -42,10 +41,10 @@ type Line struct {
 	Fields map[string]string `json:"fields,omitempty"`
 }
 
-// StreamAccess holds Traefik's access log, one line per request (§5.7).
+// StreamAccess holds Traefik's access log, one line per request.
 const StreamAccess = "access"
 
-// StreamFirewall holds dropped connection attempts (§8.3).
+// StreamFirewall holds dropped connection attempts.
 const StreamFirewall = "firewall"
 
 // FirewallFields are the fields of a drop line.
@@ -69,10 +68,8 @@ type Filter struct {
 	Project, Environment, Service, TaskID, Node string
 	// Text is a plain substring search (never interpreted as a query).
 	Text string
-	// Stream "access" selects request lines and "firewall" drop lines; ""
-	// means application logs (both are left out). Request lines of the
-	// platform itself (the dashboard and its API, the registry) are left out
-	// unless Project is PlatformProject.
+	// Stream is "access", "firewall" or "" for application logs. The platform's own
+	// requests show only for PlatformProject.
 	Stream string
 	// Status is a status class of request lines: "2", "3", "4" or "5".
 	Status string
@@ -81,7 +78,7 @@ type Filter struct {
 	// NoProject selects only lines outside any project (standalone
 	// databases); Project must be "".
 	NoProject bool
-	// Before pages back (§14): the window then ends just before it
+	// Before pages back: the window then ends just before it
 	// instead of now.
 	Before time.Time
 }
@@ -143,7 +140,7 @@ func New(st *store.Store, vlURL string, log *slog.Logger) *Store {
 }
 
 // Copy is how lines reach the store; give it a second one to keep a copy
-// there (Phase 30g).
+// there.
 func (s *Store) Copy() *fanout.Writer { return s.copy }
 
 // OnLogs handles a batch from an agent: label, fan out to tails, queue for storage.
@@ -185,7 +182,7 @@ func (s *Store) OnLogs(node store.Node, b *agentv1.LogBatch) {
 }
 
 func (s *Store) labelsFor(taskID string) labels {
-	if c, ok := strings.CutPrefix(taskID, "sys-"); ok { // platform components (§5.0)
+	if c, ok := strings.CutPrefix(taskID, "sys-"); ok { // platform components
 		return labels{project: PlatformProject, environment: "system", service: c}
 	}
 	s.mu.Lock()
@@ -196,7 +193,7 @@ func (s *Store) labelsFor(taskID string) labels {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if strings.HasPrefix(taskID, "dbm_") || strings.HasPrefix(taskID, "dbs_") { // database members (Phase 12): service "db-<name>"
+	if strings.HasPrefix(taskID, "dbm_") || strings.HasPrefix(taskID, "dbs_") { // database members: service "db-<name>"
 		var project, env, name string
 		var ord int
 		var kind string
@@ -217,10 +214,10 @@ func (s *Store) labelsFor(taskID string) labels {
 		s.mu.Unlock()
 		return lb
 	}
-	if strings.HasPrefix(taskID, "dbe_") { // the platform etcd (Phase 13): a platform component
+	if strings.HasPrefix(taskID, "dbe_") { // the platform etcd: a platform component
 		return labels{project: PlatformProject, environment: "system", service: "etcd"}
 	}
-	if rest, ok := strings.CutPrefix(taskID, "dbk_"); ok { // base backups (Phase 13c): the database's, revision "backup"
+	if rest, ok := strings.CutPrefix(taskID, "dbk_"); ok { // base backups: the database's, revision "backup"
 		if i := strings.LastIndexByte(rest, '_'); i > 0 {
 			var project, env, name string
 			err := s.st.R.QueryRowContext(ctx, `SELECT coalesce(p.name, ''), coalesce(e.name, ''), d.name FROM databases d
@@ -236,7 +233,7 @@ func (s *Store) labelsFor(taskID string) labels {
 		}
 		return labels{service: "unknown"}
 	}
-	if strings.HasPrefix(taskID, "run_") { // job runs (§5.11): service "job-<name>" or "run-<service>"
+	if strings.HasPrefix(taskID, "run_") { // job runs: service "job-<name>" or "run-<service>"
 		var project, env, job, svc string
 		err := s.st.R.QueryRowContext(ctx, `SELECT p.name, e.name, coalesce(j.name, ''), coalesce(sv.name, '') FROM job_runs r
 			JOIN environments e ON e.id = r.environment_id JOIN projects p ON p.id = e.project_id

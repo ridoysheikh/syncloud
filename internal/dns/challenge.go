@@ -14,21 +14,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// The _acme-challenge name (Phase 28): where the TXT record of a DNS-01
-// challenge goes, how a domain without a provider can still renew by
-// itself, and what the person has to do once.
-//
-//	direct     the domain has a provider: the TXT is written at the name.
-//	delegated  _acme-challenge.<name> is a CNAME to a name in another domain
-//	           whose provider SynCloud can write: the TXT is written there,
-//	           the certificate authority follows the CNAME. One CNAME, set
-//	           once, covers the name and its wildcard for ever.
-//	builtin    SynCloud's own challenge server answers: the name is a CNAME
-//	           to a name in its challenge zone (_acme-challenge.<ip>.sslip.io,
-//	           which sslip.io delegates to the controller), and the TXT is
-//	           stored there. No provider is needed, and it is how a domain
-//	           without one renews.
-//	manual     nothing can be written: the person adds each TXT record.
+// How the DNS-01 TXT record is written: direct (provider), delegated (CNAME to a
+// writable zone), builtin (our challenge server) or manual.
 
 // AcmePrefix is the label every DNS-01 challenge lives under.
 const AcmePrefix = "_acme-challenge."
@@ -261,10 +248,8 @@ func (s *Service) cnameVisible(ctx context.Context, name, target string) (bool, 
 	return asked > 0 && ok == asked, seen
 }
 
-// EnsureDelegation creates the CNAME of a delegated name when the domain has
-// a provider (a manual domain's CNAME is made by hand). It keeps the CNAME:
-// it is set once. Somebody else's records on the name are left alone unless
-// replace is true.
+// EnsureDelegation creates a delegated name's CNAME once. Records of others are
+// left alone unless replace is true.
 func (s *Service) EnsureDelegation(ctx context.Context, host string, replace bool) (ChallengeRoute, error) {
 	r := s.Route(ctx, host)
 	if !cnameBased(r.Mode) {

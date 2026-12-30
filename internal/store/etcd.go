@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// EtcdMember is one member of the platform etcd (Phase 13).
+// EtcdMember is one member of the platform etcd.
 type EtcdMember struct {
 	ID         string
 	Ordinal    int

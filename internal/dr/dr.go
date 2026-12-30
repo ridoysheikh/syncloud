@@ -1,6 +1,4 @@
-// Package dr keeps every kind of data backed up to the recovery storage
-// (Phase 29b): it turns protection on where it is missing, one change at a
-// time, and reports what is protected and what is at risk.
+// Package dr keeps everything backed up and reports what is at risk.
 package dr
 
 import (
@@ -73,7 +71,7 @@ const (
 )
 
 type Manager struct {
-	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// Hold reports whether a kind of work waits for a recovery;
 	// may be nil.
 	Hold func(kind string) bool
 	// NodeAddresses lists the nodes' public addresses (storage on them is

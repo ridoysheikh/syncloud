@@ -11,10 +11,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Databases with no copy left (Phase 30f): by default they wait for their
-// server. Asked to, one is restored on another from its backups after a
-// while. The restore writes a new archive folder, and the old server's data
-// is left alone; its member is stopped when it returns.
+// A database with no copy left waits for its server; if asked, it is restored
+// elsewhere into a new archive folder, leaving the old data alone.
 
 const (
 	// elsewhereLeast is the shortest wait that may be chosen.

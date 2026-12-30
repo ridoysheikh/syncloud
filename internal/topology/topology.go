@@ -1,7 +1,5 @@
-// Package topology says where servers are: a region, and a zone inside it
-// (Phase 30b). Copies of a service are spread over zones, and callers use the
-// nearest healthy copy. A server without labels is in the unnamed place, so a
-// cluster without any behaves as before.
+// Package topology places servers in regions and zones; unlabelled ones behave
+// as before.
 package topology
 
 import "regexp"

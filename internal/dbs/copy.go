@@ -11,10 +11,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// A short-downtime move (Phase 29e). The new server builds a copy of each
-// database that has to move, from the recovery storage and while the old
-// cluster still runs, in the volume the database will use. A copy that
-// reached the last write is then taken over instead of restored.
+// A short-downtime move builds a copy of each database while the old cluster runs.
+// A copy that reached the last write is taken over instead of restored.
 
 // Position is how far the writes of a PostgreSQL primary got. It writes
 // nothing.

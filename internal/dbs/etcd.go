@@ -22,12 +22,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
-// The platform etcd (Phase 13) is Patroni's coordination store for every
-// PostgreSQL cluster. It runs on the nodes, so leader elections and
-// failovers keep working while the controller is down. Three members on
-// distinct nodes (one while the cluster has fewer nodes); members join as
-// learners and get their vote once caught up, and a member whose node is
-// lost for good is removed and replaced, one change at a time.
+// etcd coordinates Patroni and runs on the nodes, so failovers work without the
+// controller. Three members, one while nodes are fewer; learners join first.
 
 const (
 	EtcdPrefix = "dbe_"
@@ -92,10 +88,8 @@ func etcdTaskSpec(image string, mb store.EtcdMember, beat time.Duration, dns, se
 	}
 }
 
-// EtcdHosts are the client addresses Patroni starts from: every name a
-// member can have, so members are not restarted as etcd grows or a member
-// moves. Patroni skips the names that do not answer and learns the
-// cluster's members from the first that does.
+// EtcdHosts lists every name a member can have, so members are not restarted as
+// etcd changes. Patroni skips those that do not answer.
 func EtcdHosts() []string {
 	var out []string
 	for i := range etcdSize {
@@ -114,10 +108,8 @@ func (m *Manager) needsEtcd(ctx context.Context) bool {
 	return false
 }
 
-// reconcileEtcd keeps the platform etcd at its size. It starts with one
-// member and grows one learner at a time: a learner has no vote, so a member
-// that is slow to pull its image, or never starts, cannot cost the cluster
-// its quorum. It gets its vote once it has caught up with the leader.
+// reconcileEtcd grows etcd one learner at a time: having no vote, a member that
+// never starts cannot cost the quorum.
 func (m *Manager) reconcileEtcd(ctx context.Context) {
 	members, err := m.st.EtcdMembers(ctx)
 	if err != nil {
@@ -329,10 +321,8 @@ func (m *Manager) etcdRemove(ctx context.Context, decID string) error {
 	return m.etcdCall(ctx, "cluster/member/remove", map[string]string{"ID": decID}, nil)
 }
 
-// etcdTidy removes what cannot become a working member: members etcd lists
-// that SynCloud does not run (left over from an interrupted change), members
-// SynCloud runs that etcd no longer lists, and learners that never caught
-// up. It reports whether it changed anything.
+// etcdTidy removes members that cannot work: unknown to us or to etcd, and
+// learners that never caught up. It reports whether it changed anything.
 func (m *Manager) etcdTidy(ctx context.Context, members []store.EtcdMember, list []etcdListed, now time.Time) bool {
 	ours := func(x etcdListed) (store.EtcdMember, bool) {
 		for _, mb := range members {
@@ -396,10 +386,8 @@ func (m *Manager) etcdPromote(ctx context.Context, members []store.EtcdMember, l
 	}
 }
 
-// etcdDrop forgets a member and removes its container and data, which are
-// of no use once etcd no longer lists it: a member started on them again
-// would be refused as removed. A node that cannot be told now removes them
-// when it reports in (the orphan record).
+// etcdDrop removes a member with its data, which etcd would refuse on restart. An
+// unreachable node removes them when it next reports.
 func (m *Manager) etcdDrop(ctx context.Context, mb store.EtcdMember) {
 	vol := etcdVolume(mb.Ordinal)
 	if err := m.st.AddDatabaseOrphan(ctx, store.DatabaseOrphan{TaskID: mb.ID, NodeID: mb.NodeID, Volume: vol, CreatedAt: m.now().UTC()}); err != nil {

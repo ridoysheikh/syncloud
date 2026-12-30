@@ -165,7 +165,7 @@ func (m *Manager) read(ctx context.Context, d store.Database, h heard) {
 		}
 		if d.Engine == EngineValkey && len(members) > 1 {
 			// The user nodes ask "who is primary" with while the controller is
-			// away (Phase 30a). Set at run time, so nothing restarts.
+			// away. Set at run time, so nothing restarts.
 			if err := cl.Do(ctx, "ACL", "SETUSER", leaderUser, "reset", "on", ">"+leaderPassword(sec), "+role", "+ping").Err(); err != nil {
 				m.log.Debug("add the role user", "database", d.Name, "member", memberName(mb), "err", err)
 			}
@@ -301,7 +301,7 @@ func labelsFor(d store.Database, memberID string, ms []store.DatabaseMember) str
 	return fmt.Sprintf(`database_id=%q,project=%q,environment=%q,database=%q,member=%q`, d.ID, d.Project, d.Environment, d.Name, name)
 }
 
-// writeSamples turns a member's INFO into metrics (§9.1).
+// writeSamples turns a member's INFO into metrics.
 func writeSamples(b *strings.Builder, d store.Database, mb store.DatabaseMember, l *Live) {
 	lb := fmt.Sprintf(`database_id=%q,project=%q,environment=%q,database=%q,member=%q`, d.ID, d.Project, d.Environment, d.Name, memberName(mb))
 	i := l.Info

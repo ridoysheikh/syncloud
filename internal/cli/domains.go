@@ -10,7 +10,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Domains, DNS providers and records (Phase 28).
+// Domains, DNS providers and records.
 
 type domainRow struct {
 	Name             string   `json:"name"`

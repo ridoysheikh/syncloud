@@ -1,6 +1,4 @@
-// Package secrets encrypts values at rest with the controller's master key
-// (AES-256-GCM, §14). The key file is protected by permissions; a copy wrapped
-// by the recovery key goes into backups (§5.0.1).
+// Package secrets encrypts values at rest with the master key (AES-256-GCM).
 package secrets
 
 import (
@@ -33,10 +31,8 @@ func (b *Box) unchanged(fi os.FileInfo) bool {
 	return b.seen != nil && os.SameFile(b.seen, fi) && b.seen.ModTime().Equal(fi.ModTime()) && b.seen.Size() == fi.Size()
 }
 
-// Wrapped returns the master key wrapped by the recovery key (safe to back
-// up). The recovery key is rotated on the host by another process
-// (syncloud-controller recovery-key rotate), so the stored copy is read
-// again whenever it changed: every backup carries the current one.
+// Wrapped returns the master key wrapped by the recovery key, rereading it since
+// another process rotates it on the host.
 func (b *Box) Wrapped() []byte {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -66,9 +62,7 @@ func (b *Box) Verify(recoveryKey string) error {
 	return nil
 }
 
-// Rewrap wraps the master key with recoveryKey and makes it the copy that
-// is stored and put into backups (recovery key rotation, Phase 19b). The
-// master key, and so everything sealed with it, is unchanged.
+// Rewrap wraps the unchanged master key with a new recovery key.
 func (b *Box) Rewrap(recoveryKey string) error {
 	if b.dataDir == "" {
 		return errors.New("the master key was not loaded from a data directory")
@@ -111,10 +105,8 @@ func writeAtomic(path string, data []byte) error {
 	return os.Rename(tmp, path)
 }
 
-// LoadOrCreate reads <dataDir>/master.key, creating it (0600) on first start,
-// and makes sure a wrapped copy exists. When it creates a new recovery key
-// (first start, or an install from before recovery keys), it returns it so the
-// caller can show it once; otherwise recoveryKey is "".
+// LoadOrCreate reads or creates the master key. recoveryKey is set only when a new
+// one was made, to be shown once.
 func LoadOrCreate(dataDir string) (box *Box, recoveryKey string, err error) {
 	box, err = loadOrCreateKey(dataDir)
 	if err != nil {

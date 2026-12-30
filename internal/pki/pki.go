@@ -1,6 +1,4 @@
-// Package pki is the controller's internal certificate authority (§6.1, §14).
-// It issues the agent gateway's server certificate and signs agents' client
-// certificates from CSRs, so node private keys never leave the node.
+// Package pki is the internal CA; node private keys never leave the node.
 package pki
 
 import (
@@ -29,10 +27,8 @@ const (
 	caValidity = 10 * 365 * 24 * time.Hour
 	// NodeCertValidity bounds how long a stolen node key is useful; agents renew before expiry.
 	NodeCertValidity = 90 * 24 * time.Hour
-	// GatewayName is in every gateway certificate. Agents that reach the
-	// gateway through Traefik send another name (agent.<domain>, for
-	// routing) and check the certificate for this one, so the domain can
-	// change without new certificates.
+	// Agents through Traefik send agent.<domain> and check for this name instead, so
+	// the domain can change without new certificates.
 	GatewayName = "syncloud-gateway"
 )
 

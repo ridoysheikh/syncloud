@@ -1,6 +1,6 @@
 package netcfg
 
-// The location table (Phase 30e) is megabytes, so it comes in pieces and is
+// The location table is megabytes, so it comes in pieces and is
 // kept on disk as "<month>\n<table>".
 
 import (

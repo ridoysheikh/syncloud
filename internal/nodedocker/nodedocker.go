@@ -1,5 +1,4 @@
-// Package nodedocker asks agents to measure and clean the Docker host of
-// their node (node management), over the agent stream.
+// Package nodedocker asks agents to measure and clean their Docker host.
 package nodedocker
 
 import (

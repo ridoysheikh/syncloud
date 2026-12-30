@@ -13,7 +13,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Authorization (§7): every authenticated route is an IAM action, named
+// Authorization: every authenticated route is an IAM action, named
 // after its API operation ("service:ScaleService"), on a resource derived
 // from its path ("srn:syncloud:project/shop/env/production/service/web").
 
@@ -102,10 +102,8 @@ var listOps = map[string]bool{
 	"readiness:AcceptRisk": true, "readiness:UnacceptRisk": true,
 }
 
-// scopedOps act on one record or certificate whose name is in the request:
-// the first check only needs some policy to allow the action (conditions on
-// the record type are left out); the handler then decides on the exact
-// resource, so a key limited to TXT records under _acme-challenge works.
+// For scopedOps the first check only needs some policy to allow the action; the
+// handler then decides on the exact resource.
 var scopedOps = map[string]bool{
 	"domain:ListDomainRecords": true, "domain:CreateDomainRecord": true, "domain:UpdateDomainRecord": true, "domain:DeleteDomainRecord": true,
 	"domain:PointDomain": true, "certificate:RequestCertificate": true, "certificate:ImportCertificate": true,

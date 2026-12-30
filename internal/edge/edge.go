@@ -1,7 +1,5 @@
-// Package edge runs Traefik replicas on edge nodes (§8.5): nodes of edge
-// pools serve public traffic with the routes and certificates the controller
-// serves them over the private network, and keep serving with the last
-// configuration when the controller is down.
+// Package edge runs Traefik on edge nodes, which keep serving without the
+// controller.
 package edge
 
 import (
@@ -38,19 +36,17 @@ type Config struct {
 	TokenHeader  string
 	// ControllerURL is the controller's API on the private network.
 	ControllerURL func() string
-	// Edges lists the nodes that run a replica: those of edge pools and the
-	// projects' own load balancers (D22).
+	// Edges lists edge pool nodes and projects' own load balancers.
 	Edges func() []nodes.View
 	// EdgePool reports nodes of edge pools (nil: all of Edges).
 	EdgePool func(nodeID string) bool
 	// Projects lists the projects a node is the load balancer of.
 	Projects func(nodeName string) []string
-	// Settings returns the global Traefik settings (§5.7).
+	// Settings returns the global Traefik settings.
 	Settings func() traefik.Settings
 	// DatabaseEntrypoints are the public database entrypoints (name -> address).
 	DatabaseEntrypoints map[string]string
-	// ServiceEntrypoints returns the public service ports' entrypoints
-	// (Phase 15c; may be nil).
+	// ServiceEntrypoints returns public service ports' entrypoints; may be nil.
 	ServiceEntrypoints func() map[string]string
 }
 

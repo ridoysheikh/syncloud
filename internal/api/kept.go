@@ -2,7 +2,7 @@ package api
 
 import "net/http"
 
-// The backups of deleted databases (Phase 29b).
+// The backups of deleted databases.
 
 func (s *Server) handleListKeptBackups(w http.ResponseWriter, r *http.Request) {
 	if s.databases == nil {

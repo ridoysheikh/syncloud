@@ -1,6 +1,6 @@
 package api
 
-// Floating IPs (Phase 30c): an address at a cloud provider, linked to a load
+// Floating IPs: an address at a cloud provider, linked to a load
 // balancer and moved to a healthy server of it.
 
 import (

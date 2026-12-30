@@ -1,6 +1,6 @@
 package api
 
-// Where servers are (Phase 30b): the labels set by hand, and suggestions from
+// Where servers are: the labels set by hand, and suggestions from
 // the round trips the nodes measure between each other.
 
 import (

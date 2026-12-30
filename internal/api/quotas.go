@@ -13,7 +13,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Quotas and usage (§7.2).
+// Quotas and usage.
 
 type quotaView struct {
 	Project     string       `json:"project"`

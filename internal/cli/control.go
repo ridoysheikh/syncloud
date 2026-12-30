@@ -24,7 +24,7 @@ type controllerList struct {
 	Notes     []string `json:"notes"`
 }
 
-// controllersCmd manages standby controllers (Phase 30d).
+// controllersCmd manages standby controllers.
 func (a *app) controllersCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "controllers", Aliases: []string{"controller"}, Short: "Standby controllers that take over when the leader dies"}
 	var witness bool

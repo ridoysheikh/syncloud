@@ -1,4 +1,4 @@
-// Package sysinfo reads node facts and metrics for heartbeats (§6.2).
+// Package sysinfo reads node facts and metrics for heartbeats.
 package sysinfo
 
 import (

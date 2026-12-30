@@ -7,7 +7,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/alerts"
 )
 
-// handleGetSMTP shows the platform SMTP settings (no password, Phase 20a).
+// handleGetSMTP shows the platform SMTP settings without the password.
 func (s *Server) handleGetSMTP(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAlerts(w) {
 		return

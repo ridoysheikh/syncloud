@@ -8,13 +8,11 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// SetupTokenTTL is how long the one-time setup token printed at install stays valid (§5.0).
+// SetupTokenTTL is how long the one-time setup token printed at install stays valid.
 const SetupTokenTTL = time.Hour
 
-// EnsureSetupToken issues a fresh setup token if no account exists yet.
-// It returns the plain token (to print once) or "" when setup is already done.
-// A new token is issued on every controller start until setup completes, so a
-// lost or expired token is recovered by restarting the controller.
+// EnsureSetupToken returns a fresh setup token, or "" once setup is done. Each
+// start issues one, so a lost token is recovered by restarting.
 func EnsureSetupToken(ctx context.Context, st *store.Store, now time.Time) (string, error) {
 	n, err := st.CountUsers(ctx)
 	if err != nil || n > 0 {

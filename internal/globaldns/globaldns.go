@@ -1,7 +1,4 @@
-// Package globaldns is the controller's side of the delegated subdomain
-// (Phase 30e): which servers answer for it, what they answer with, and the
-// records that hand it to them. The answering itself is internal/geodns, on
-// each name server.
+// Package globaldns hands the delegated subdomain to the name servers.
 package globaldns
 
 import (
@@ -92,7 +89,7 @@ type Manager struct {
 	version  string // the table parsed below
 	table    *geodns.Table
 
-	// Measured times (Phase 30e), worked out now and then.
+	// Measured times, worked out now and then.
 	recorder *geodns.Recorder
 	times    *agentv1.MeasuredTimes // nil: nothing measured
 	timesAt  time.Time

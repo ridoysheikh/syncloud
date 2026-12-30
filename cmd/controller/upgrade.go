@@ -34,7 +34,7 @@ func snapshotDB(dbPath string) func(ctx context.Context, path string) error {
 	}
 }
 
-// upgradeCmd upgrades the running controller on this host (§5.0.1).
+// upgradeCmd upgrades the running controller on this host.
 func upgradeCmd(args []string) error {
 	fs := flag.NewFlagSet("syncloud-controller upgrade", flag.ContinueOnError)
 	dataDir := fs.String("data-dir", envOr("SYNCLOUD_DATA_DIR", "/var/lib/syncloud"), "controller data directory")
@@ -114,7 +114,7 @@ func upgradeGuard(args []string) error {
 	return upgrade.Guard(context.Background(), *dataDir)
 }
 
-// uninstallCmd removes SynCloud from this host (§5.0.1).
+// uninstallCmd removes SynCloud from this host.
 func uninstallCmd(args []string) error {
 	fs := flag.NewFlagSet("syncloud-controller uninstall", flag.ContinueOnError)
 	dataDir := fs.String("data-dir", envOr("SYNCLOUD_DATA_DIR", "/var/lib/syncloud"), "controller data directory")

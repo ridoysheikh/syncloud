@@ -12,7 +12,7 @@ import (
 	"sort"
 )
 
-// CopyProgress describes a copy between two registries (Phase 19).
+// CopyProgress describes a copy between two registries.
 type CopyProgress struct {
 	Repositories     int    `json:"repositories"`
 	RepositoriesDone int    `json:"repositoriesDone"`
@@ -31,11 +31,8 @@ type copyManifest struct {
 	Manifests []Descriptor `json:"manifests"`
 }
 
-// Copy copies every tagged image of src into dst: manifests byte for byte
-// (digests stay the same), index children before their index, blobs
-// streamed. Blobs dst has are skipped and blobs already copied to another
-// repository are cross-mounted, so a failed copy resumes when retried.
-// Untagged manifests are not copied. progress is called after each image.
+// Copy copies tagged images with the same digests; a retry resumes. Untagged
+// manifests are skipped.
 func Copy(ctx context.Context, src, dst *Browser, progress func(CopyProgress)) (CopyProgress, error) {
 	var p CopyProgress
 	repos, err := src.Repositories(ctx)
@@ -78,9 +75,7 @@ func Copy(ctx context.Context, src, dst *Browser, progress func(CopyProgress)) (
 	return p, nil
 }
 
-// VerifyCopy checks that dst lists every repository of src with at least
-// as many tags. dst's catalog is read the way the registry walks its
-// storage, so an S3 provider that lists objects wrongly is caught here,
+// VerifyCopy checks dst's catalog, catching a provider that lists objects wrongly
 // before the registry switches to it.
 func VerifyCopy(ctx context.Context, src, dst *Browser) error {
 	want, err := src.Repositories(ctx)

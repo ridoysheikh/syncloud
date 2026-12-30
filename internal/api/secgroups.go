@@ -528,7 +528,7 @@ func (s *Server) endpointOf(ctx context.Context, ref string) (secgroup.Endpoint,
 	return secgroup.Endpoint{ServiceID: sv.ID}, ref, nil
 }
 
-// handleReachability answers "can A reach B on proto/port?" (§8.3), like
+// handleReachability answers "can A reach B on proto/port?", like
 // AWS's Reachability Analyzer.
 func (s *Server) handleReachability(w http.ResponseWriter, r *http.Request) {
 	if !s.requireSecurityGroups(w) {
@@ -608,7 +608,7 @@ func (s *Server) handleServiceSecurity(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"groups": groups, "lines": m.EffectiveLines(sv.ID)})
 }
 
-// handleFirewallDrops is the drop log (§8.3): connection attempts a default
+// handleFirewallDrops is the drop log: connection attempts a default
 // deny dropped, newest first.
 func (s *Server) handleFirewallDrops(w http.ResponseWriter, r *http.Request) {
 	if s.fwStats == nil {

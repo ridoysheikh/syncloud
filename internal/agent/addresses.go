@@ -1,6 +1,6 @@
 package agent
 
-// After a reboot without the controller (Phase 30a) containers must come back
+// After a reboot without the controller containers must come back
 // as they were: the other nodes' routes, DNS names and service addresses point
 // at the address each task had, and Docker hands addresses out in start order.
 

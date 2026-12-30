@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Changes (Phase 30f): without a standby the storage is the only other copy,
+// Changes: without a standby the storage is the only other copy,
 // so what the audit log says changed is backed up within five minutes, on top
 // of the backups taken on schedule. An idle cluster adds none.
 

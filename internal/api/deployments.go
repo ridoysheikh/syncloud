@@ -12,7 +12,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
-// Deployment history and actions (Phase 15a).
+// Deployment history and actions.
 
 // deploymentView is a deployment as the API shows it.
 type deploymentView struct {

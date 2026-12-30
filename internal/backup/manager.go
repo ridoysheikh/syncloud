@@ -33,10 +33,8 @@ const (
 	TopicUpdated = "backup.updated"
 )
 
-// Config is where and how often backups go. With EndpointID the
-// credentials are a registered S3 connection's, read live at every run, so
-// rotating its key there applies here too; otherwise they are the ones
-// entered with the settings, and the secret is stored sealed.
+// Config is where and how often backups go. With EndpointID the connection's
+// credentials are read at every run, so rotating its key applies here too.
 type Config struct {
 	// EndpointID is a registered S3 connection (ID; name accepted on input).
 	EndpointID string `json:"endpointId,omitempty"`
@@ -116,7 +114,7 @@ type Manager struct {
 	status Status
 	// standby is why this controller may not write outside ("" when it may);
 	// Retired reports whether this controller handed the cluster to a new
-	// server (Phase 29d); may be nil.
+	// server; may be nil.
 	Retired func() bool
 	// ownerChecked when the marker was last read.
 	standby string
@@ -175,7 +173,7 @@ func (m *Manager) Load(ctx context.Context) error {
 	}
 	// Entered keys that are a registered connection's: use the connection,
 	// so a key rotated there applies to backups too. Otherwise register
-	// them, so the rest of the data can be backed up there (Phase 29b).
+	// them, so the rest of the data can be backed up there.
 	if cr, ok := m.matchConnection(ctx, false); ok {
 		if err := m.useConnection(ctx, cr); err != nil {
 			m.log.Warn("backups: use the matching S3 connection", "connection", cr.Name, "err", err)
@@ -195,10 +193,8 @@ func sameURL(a, b string) bool {
 	return norm(a) == norm(b)
 }
 
-// matchConnection finds the registered connection backups set up with
-// entered keys should use: the one with the same address and access key
-// ID or, once the entered key is refused (rejected), the only one with the
-// same address (the key was rotated there).
+// matchConnection finds the registered connection for entered keys: same address
+// and key ID or, once the key is rejected, the only one with that address.
 func (m *Manager) matchConnection(ctx context.Context, rejected bool) (Creds, bool) {
 	m.mu.Lock()
 	cfg := m.cfg
@@ -665,10 +661,8 @@ func (m *Manager) prune(ctx context.Context, cl *minio.Client, cfg Config) error
 	return nil
 }
 
-// keepBackups picks the backups to keep from objs (newest first): the newest
-// retain, and the newest of each of the last days UTC days (today included).
-// Those made for changes are counted apart, so that a busy hour leaves the
-// history as long as it was.
+// keepBackups keeps the newest retain and the newest of each of the last days.
+// Change-triggered ones count apart, so a busy hour keeps the history as long.
 func keepBackups(objs []Object, retain, days int, now time.Time) map[string]bool {
 	keep := map[string]bool{}
 	today := now.UTC().Truncate(24 * time.Hour)
@@ -790,7 +784,7 @@ type RekeyResult struct {
 }
 
 // RekeyAll re-keys every stored backup in place so it opens with the
-// current recovery key (Phase 19b). Backups are not run meanwhile.
+// current recovery key. Backups are not run meanwhile.
 func (m *Manager) RekeyAll(ctx context.Context) (RekeyResult, error) {
 	if _, err := m.CheckOwner(ctx); err != nil {
 		m.log.Warn("check who owns the recovery storage", "err", err)

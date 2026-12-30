@@ -1,8 +1,5 @@
-// Package move hands a cluster over to a new server (Phase 29d). On the old
-// controller it stops only the writes that live on this server, records where
-// each of them stopped, backs the controller up and waits for the new server
-// to verify its copy. Until the new server commits, a cancel gives everything
-// back; from then on this controller is retired.
+// Package move hands a cluster to a new server; a cancel before the commit gives
+// everything back.
 package move
 
 import (

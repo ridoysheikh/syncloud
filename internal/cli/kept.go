@@ -8,7 +8,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// keptCommands are the backups of deleted databases (Phase 29b).
+// keptCommands are the backups of deleted databases.
 func keptCommands(a *app, s *scope) *cobra.Command {
 	type kept struct {
 		ID, Name, Engine, Version, Project, Environment, Endpoint, Bucket, Prefix, Database string
@@ -86,7 +86,7 @@ func keptCommands(a *app, s *scope) *cobra.Command {
 	return kc
 }
 
-// snapshotCommands are Valkey snapshots (Phase 29b).
+// snapshotCommands are Valkey snapshots.
 func snapshotCommands(a *app) []*cobra.Command {
 	type snap struct {
 		Name      string

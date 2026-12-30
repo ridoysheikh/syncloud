@@ -16,7 +16,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/client"
 )
 
-// IAM administration, STS, the audit log, device login, quotas and usage (§7).
+// IAM administration, STS, the audit log, device login, quotas and usage.
 
 type iamUser struct {
 	ID         string     `json:"id"`

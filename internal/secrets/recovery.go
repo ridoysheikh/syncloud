@@ -12,8 +12,8 @@ import (
 	"strings"
 )
 
-// The master key is also kept wrapped (encrypted) by the recovery key
-// (§5.0.1). Backups carry only the wrapped copy, so restoring one needs the
+// The master key is also kept wrapped (encrypted) by the recovery key.
+// Backups carry only the wrapped copy, so restoring one needs the
 // recovery key, which is shown once at install and never stored.
 
 const (

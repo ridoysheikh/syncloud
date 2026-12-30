@@ -25,19 +25,8 @@ import (
 // releases.
 const DefaultReleaseURL = version.Repository
 
-// Release layout (the same as install.sh downloads):
-//
-//	<base>/channels/<channel>       a version, e.g. "1.4.2"
-//	<base>/<version>/SHA256SUMS
-//	<base>/<version>/syncloud-controller-linux-<arch>
-//	<base>/<version>/syncloud-agent-linux-<arch>
-//	<base>/<version>/synctl-linux-<arch>
-//
-// base is https://…, http://… or file:///dir (mirrors, air-gapped installs
-// and tests). A GitHub repository base (https://github.com/<owner>/<repo>)
-// uses GitHub's release layout instead: files are release assets of the tag
-// v<version>, "stable" is the latest release and "beta" the newest one
-// including prereleases.
+// Layout: <base>/channels/<channel> and <base>/<version>/<file>, over http or file.
+// A GitHub repository base uses release assets ("beta" includes prereleases).
 type Source struct {
 	Base string
 	HTTP *http.Client

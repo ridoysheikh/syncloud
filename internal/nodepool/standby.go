@@ -7,7 +7,7 @@ import (
 )
 
 // standbyCloud lists servers and creates or removes none: this controller
-// does not own the cluster (Phase 29c).
+// does not own the cluster.
 type standbyCloud struct {
 	cloud.Provider
 	err error

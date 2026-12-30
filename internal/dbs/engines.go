@@ -2,10 +2,8 @@ package dbs
 
 import "sort"
 
-// EngineInfo describes a database engine for the API and the wizard. The
-// operator core (members, placement, network, public endpoints, events) is
-// shared; each engine brings its task specs, probe, autoscaling signals and
-// tools.
+// EngineInfo describes a database engine. The operator core is shared; each engine
+// brings its task specs, probe, autoscaling signals and tools.
 type EngineInfo struct {
 	Name           string   `json:"name"`
 	Title          string   `json:"title"`
@@ -22,8 +20,7 @@ type EngineInfo struct {
 	// Features the dashboard and CLI offer: explorer, console, failover,
 	// memoryAutoscaling, replicaAutoscaling.
 	Features []string `json:"features"`
-	// PostgreSQL: the optional add-ons and the parameters users may set
-	// (§13c2), for the wizard.
+	// PostgreSQL: optional add-ons and settable parameters, for the wizard.
 	Addons     []PgAddon `json:"addons,omitempty"`
 	Parameters []PgParam `json:"parameters,omitempty"`
 }

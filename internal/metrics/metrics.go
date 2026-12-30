@@ -1,5 +1,4 @@
-// Package metrics stores task resource samples from the agents in
-// VictoriaMetrics and reads them back for the dashboard (§9.1).
+// Package metrics stores task samples in VictoriaMetrics.
 package metrics
 
 import (
@@ -147,7 +146,7 @@ func New(baseURL string, log *slog.Logger) *Store {
 }
 
 // Copy is how writes reach the store; give it a second one to keep a copy
-// there (Phase 30g).
+// there.
 func (s *Store) Copy() *fanout.Writer { return s.copy }
 
 // post writes to path of the local store, and of its copy.
@@ -170,7 +169,7 @@ func (s *Store) Add(node string, ms []*agentv1.TaskMetrics) {
 }
 
 // AddNode queues a node's own counters from its heartbeat: network traffic
-// on all interfaces and over the mesh (§8.4).
+// on all interfaces and over the mesh.
 func (s *Store) AddNode(node string, hb *agentv1.Heartbeat) {
 	if s.url == "" || hb.GetMetrics() == nil {
 		return
@@ -180,7 +179,7 @@ func (s *Store) AddNode(node string, hb *agentv1.Heartbeat) {
 	m := hb.GetMetrics()
 	fmt.Fprintf(&b, "syncloud_node_net_rx_bytes_total{node=%q} %d %d\n", node, m.GetNetRxBytes(), ts)
 	fmt.Fprintf(&b, "syncloud_node_net_tx_bytes_total{node=%q} %d %d\n", node, m.GetNetTxBytes(), ts)
-	// Gauges for the Overview's history (§10.2).
+	// Gauges for the Overview's history.
 	fmt.Fprintf(&b, "syncloud_node_cpu_percent{node=%q} %s %d\n", node, strconv.FormatFloat(m.GetCpuPercent(), 'f', 2, 64), ts)
 	fmt.Fprintf(&b, "syncloud_node_load1{node=%q} %s %d\n", node, strconv.FormatFloat(m.GetLoad1(), 'f', 2, 64), ts)
 	fmt.Fprintf(&b, "syncloud_node_memory_used_bytes{node=%q} %d %d\n", node, m.GetMemoryUsedBytes(), ts)

@@ -16,7 +16,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
-// Node pools and cloud providers (§6.5).
+// Node pools and cloud providers.
 
 func (s *Server) requirePools(w http.ResponseWriter) bool {
 	if s.pools == nil {
@@ -434,8 +434,8 @@ func (s *Server) handleSetNodePool(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, v)
 }
 
-// handleListEdges shows the edge nodes' Traefik replicas and their health
-// (§8.5), with the addresses public DNS should point at.
+// handleListEdges shows the edge nodes' Traefik replicas and their health,
+// with the addresses public DNS should point at.
 func (s *Server) handleListEdges(w http.ResponseWriter, r *http.Request) {
 	if s.edges == nil {
 		writeJSON(w, http.StatusOK, map[string]any{"items": []any{}})

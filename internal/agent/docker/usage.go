@@ -17,11 +17,8 @@ import (
 
 var anonymousVolume = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// Usage measures what Docker holds: images, containers (with their log
-// files), volumes and build cache, and the disk they live on. It answers
-// from endpoints that return at once; the sizes of volumes and of container
-// layers, which take a directory walk, are measured in the background and
-// show up as they finish (Usage.Pending counts the ones still running).
+// Usage measures what Docker holds. Directory sizes are measured in the
+// background; Usage.Pending counts those still running.
 func (c *Client) Usage(ctx context.Context) (dockerusage.Usage, error) {
 	var info struct {
 		DockerRootDir string `json:"DockerRootDir"`

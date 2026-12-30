@@ -104,7 +104,7 @@ func (m *Manager) apply(ctx context.Context, cfg *agentv1.NetworkConfig) (string
 		return mode, fmt.Errorf("enable IP forwarding: %w", err)
 	}
 	if m.firewallFor(cfg) != nil {
-		// SYN cookies keep the node answering under a SYN flood (Phase 24).
+		// SYN cookies keep the node answering under a SYN flood.
 		if err := os.WriteFile("/proc/sys/net/ipv4/tcp_syncookies", []byte("1"), 0o644); err != nil {
 			m.log.Warn("enable SYN cookies", "err", err)
 		}
@@ -120,7 +120,7 @@ func (m *Manager) apply(ctx context.Context, cfg *agentv1.NetworkConfig) (string
 	if err != nil {
 		return mode, fmt.Errorf("docker network %s: %w", Network, err)
 	}
-	// Tasks resolve through the agent's DNS on the bridge gateway (§8.1).
+	// Tasks resolve through the agent's DNS on the bridge gateway.
 	if err := m.dns.Listen(gateway.String()); err != nil {
 		return mode, fmt.Errorf("DNS server on %s: %w", gateway, err)
 	}
@@ -165,7 +165,7 @@ func (m *Manager) apply(ctx context.Context, cfg *agentv1.NetworkConfig) (string
 }
 
 // localContainers lists this node's task containers on the private network
-// with their labels, so they join their security sets at once (§8.3).
+// with their labels, so they join their security sets at once.
 func (m *Manager) localContainers(ctx context.Context) ([]firewall.LocalContainer, error) {
 	list, err := m.docker.List(ctx, "syncloud.managed=true")
 	if err != nil {
@@ -183,10 +183,8 @@ func (m *Manager) localContainers(ctx context.Context) ([]firewall.LocalContaine
 	return out, nil
 }
 
-// isolatePorts makes containers on the bridge unable to reach each other
-// directly: the host answers ARP for the subnet (proxy_arp_pvlan) and routes
-// between them, so same-node traffic passes the forward chain like traffic
-// between nodes. This needs no extra kernel modules (br_netfilter).
+// isolatePorts makes the host route between containers (proxy_arp_pvlan), so
+// same-node traffic is filtered too, without br_netfilter.
 func (m *Manager) isolatePorts(on bool) error {
 	if !on && !m.sys.isolated {
 		return nil
@@ -311,10 +309,8 @@ func (m *Manager) ensureLink() (string, netlink.Link, error) {
 	return "userspace", link, err
 }
 
-// configureWireGuard brings the device's peers in line with cfg in place:
-// peers that left are removed, new ones added, and existing ones keep their
-// sessions. (Replacing every peer would tear down each tunnel on every apply,
-// which runs every 30 seconds and whenever a container starts.)
+// configureWireGuard updates peers in place: replacing them all would drop every
+// tunnel on each apply.
 func (m *Manager) configureWireGuard(cfg *agentv1.NetworkConfig) error {
 	c, err := wgctrl.New()
 	if err != nil {

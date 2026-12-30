@@ -6,10 +6,7 @@ import (
 	"time"
 )
 
-// Database charts a managed database over the last d (Phase 12): operations,
-// memory against maxmemory, clients, keys, hit rate, evictions and
-// expirations, replication lag, CPU and network, a series per member where
-// it helps.
+// Database charts a managed database over d, per member where it helps.
 func (s *Store) Database(ctx context.Context, databaseID string, d time.Duration, now time.Time) (Result, error) {
 	if s.url == "" {
 		return Result{}, ErrDisabled

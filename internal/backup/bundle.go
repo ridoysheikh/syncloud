@@ -1,8 +1,5 @@
-// Package backup makes encrypted backups of the controller (§13) and ships
-// them to S3. A bundle holds a consistent SQLite snapshot (VACUUM INTO) and
-// the key material in the data directory (CA, registry token key, …), sealed
-// with the master key. The header carries the master key wrapped by the
-// recovery key, so restoring needs the bundle plus the recovery key only.
+// Package backup makes encrypted controller backups. The master key travels
+// wrapped by the recovery key, so a restore needs the bundle and that key.
 package backup
 
 import (
@@ -37,14 +34,8 @@ const (
 	Ext = ".synbak"
 )
 
-// skipped are data-dir paths never put in a bundle: the live database (a
-// snapshot is added instead), the unwrapped master key, one-time secrets,
-// and transient files. images/ is the work folder system images are
-// downloaded and unpacked in (hundreds of MB, fetched again when needed);
-// upgrade/ holds downloaded releases, the previous binary and database
-// snapshots for rolling back this server's last upgrades;
-// dot-files and *.tmp are files being written (atomic replaces, unpacked
-// layouts, downloads) that can vanish while the bundle is made.
+// skipped paths are never bundled: the live database (a snapshot is added), the
+// unwrapped master key, one-time secrets, work folders and files being written.
 func skipped(rel string) bool {
 	rel = filepath.ToSlash(rel)
 	// host/ and meta.json are written by every bundle (a restore leaves
@@ -212,10 +203,8 @@ var ErrOtherMasterKey = errors.New("the backup was made with another master key"
 // ErrCurrent means a bundle already carries the current wrapped master key.
 var ErrCurrent = errors.New("the backup already opens with the current recovery key")
 
-// Rekey gives a bundle the box's current wrapped master key, so it opens
-// with the current recovery key (Phase 19b). The body is checked to be
-// sealed with the box's master key and is kept byte for byte. A bundle that
-// already has the current key returns ErrCurrent and needs no upload.
+// Rekey gives a bundle the current wrapped master key, keeping the sealed body
+// byte for byte. ErrCurrent: it already has it.
 func Rekey(bundle []byte, box *secrets.Box) ([]byte, error) {
 	have, sealed, err := split(bundle)
 	if err != nil {

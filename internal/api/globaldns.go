@@ -1,6 +1,6 @@
 package api
 
-// The delegated subdomain (Phase 30e): load balancer servers answer for it,
+// The delegated subdomain: load balancer servers answer for it,
 // sending each visitor to the nearest region that is up.
 
 import (

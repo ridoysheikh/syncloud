@@ -23,7 +23,7 @@ const (
 	HealthUnhealthy = "unhealthy"
 )
 
-// prober runs one task's health check (§5.6).
+// prober runs one task's health check.
 type prober struct {
 	cancel context.CancelFunc
 	hash   string // spec the probe belongs to

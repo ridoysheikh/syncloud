@@ -16,7 +16,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Credential types a request can authenticate with (§7.1).
+// Credential types a request can authenticate with.
 const (
 	CredSession   = "session"
 	CredToken     = "token"

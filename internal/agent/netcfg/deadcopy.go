@@ -1,9 +1,7 @@
 package netcfg
 
-// While the controller is away nobody takes a dead server's copies out of a
-// service's address, so the node tries each copy itself and leaves out those
-// that accept no connection. Database addresses have their own check
-// (leader.go), and UDP cannot be tried this way.
+// While the controller is away, each node drops service copies that accept no
+// connection. UDP cannot be tried this way.
 
 import (
 	"context"

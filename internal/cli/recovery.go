@@ -8,7 +8,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// The recovery of a cluster on a new server (Phase 29c).
+// The recovery of a cluster on a new server.
 
 type recoveryItem struct {
 	Kind, ID, Name, State, Detail string

@@ -1,7 +1,7 @@
 package netcfg
 
 // The node keeps its network on disk so that a reboot while the controller is
-// away leaves it working (Phase 30a): the peers, the service addresses and DNS
+// away leaves it working: the peers, the service addresses and DNS
 // names, the confirmed firewall, and which address each task had.
 
 import (

@@ -1,8 +1,5 @@
-// Package upgrade replaces the controller and agent binaries in place with
-// automatic rollback (§5.0.1). The process that is replaced cannot watch its
-// own replacement, so a detached guard (a copy of the old binary) stops it,
-// swaps the binary, starts the new one, checks it and restores the old binary
-// (and, for the controller, the database snapshot) when it is not healthy.
+// Package upgrade swaps binaries with rollback: a detached copy of the old one
+// watches the new, since a process cannot watch its own replacement.
 package upgrade
 
 import (

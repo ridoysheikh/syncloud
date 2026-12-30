@@ -1,7 +1,4 @@
-// Package cloud talks to cloud providers' APIs: it creates and deletes servers
-// for provider-backed node pools (§6.5), where each implements Provider and
-// servers carry a pool label so they can be listed back, and it moves floating
-// IPs between servers (Phase 30c, AddressProvider).
+// Package cloud creates servers for node pools and moves floating IPs.
 package cloud
 
 import (
@@ -283,12 +280,8 @@ func (p *digitalOcean) ListServers(ctx context.Context, k, v string) ([]Server, 
 
 // ── generic webhook ─────────────────────────────────────────────────────────
 
-// webhook calls one URL for every operation, for providers without a
-// built-in plugin (or a script of your own):
-//
-//	POST {"action":"create", "server": ServerSpec}  -> Server
-//	POST {"action":"delete", "id": "…"}             -> 2xx
-//	POST {"action":"list", "label": {"key":…, "value":…}} -> [Server]
+// webhook calls one URL: POST {"action": "create" | "delete" | "list", …}, for
+// providers without a built-in plugin.
 type webhook struct{ api }
 
 func (p *webhook) CreateServer(ctx context.Context, s ServerSpec) (Server, error) {

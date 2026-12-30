@@ -1,6 +1,6 @@
 package discovery
 
-// Each node gets the directory of its own zone (Phase 30b): a service's
+// Each node gets the directory of its own zone: a service's
 // address leads to the nearest copies. DNS names, security groups and
 // database addresses are the same everywhere.
 

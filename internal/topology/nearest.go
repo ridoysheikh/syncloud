@@ -1,6 +1,6 @@
 package topology
 
-// Nearest copy first (Phase 30b): the zone's, else the region's, else any.
+// Nearest copy first: the zone's, else the region's, else any.
 
 // Backend is one copy of a service and where it runs.
 type Backend struct {

@@ -1,6 +1,4 @@
-// Package acmesim is a small ACME server (RFC 8555) for tests and labs:
-// HTTP-01 and DNS-01, wildcards, external account binding and revocation. It
-// does not check signatures; DNS-01 validation asks DNSHas.
+// Package acmesim is a small ACME server for tests; it checks no signatures.
 package acmesim
 
 import (

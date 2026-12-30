@@ -11,13 +11,9 @@ import (
 	"io"
 )
 
-// Encrypted streams for snapshots too large to hold in memory (Phase 29b):
-// the data is cut into chunks, each sealed with AES-256-GCM. Each chunk's
-// nonce is the stream's random 8-byte prefix plus its number, and its
-// additional data is its number and whether it is the last, so a chunk
-// that was changed, moved, dropped or cut off is detected.
-//
-//	"SYNST1\n" | prefix (8) | { length (4, big endian) | sealed chunk }…
+// Chunked AES-256-GCM for large snapshots. Nonce and additional data carry the
+// chunk number and a last flag, so changes, moves and cuts are detected.
+// "SYNST1\n" | prefix (8) | { length (4, big endian) | sealed chunk }…
 
 const (
 	streamMagic = "SYNST1\n"

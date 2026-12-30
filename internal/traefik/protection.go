@@ -9,7 +9,7 @@ import (
 // (Traefik 3.7 has no ipDenyList).
 const MiddlewareDeny = "syncloud-deny"
 
-// Protection is a project's traffic protection on its routes (Phase 25).
+// Protection is a project's traffic protection on its routes.
 type Protection struct {
 	// Limits are skipped by requests that bypass them (rate limit,
 	// concurrent requests); Always run for every request (body limit).

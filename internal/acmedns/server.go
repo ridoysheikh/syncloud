@@ -1,14 +1,5 @@
-// Package acmedns is SynCloud's own ACME challenge server (acme-dns style):
-// a small authoritative DNS server that answers the TXT records of DNS-01
-// challenges for one zone, so a domain at any registrar can renew wildcard
-// certificates with a single CNAME and no DNS provider.
-//
-// The zone is _acme-challenge.<a-b-c-d>.sslip.io (ForIP): sslip.io already
-// delegates every name under it to the IP a-b-c-d, so turning the server on
-// needs no NS or A record anywhere, only port 53 open on that IP.
-//
-// It is not a general name server. It answers TXT, plus the zone's SOA and
-// NS, for names under its challenge zone, and refuses everything else.
+// Package acmedns answers DNS-01 challenges for one zone under sslip.io, so any
+// domain can renew wildcard certificates with a single CNAME.
 package acmedns
 
 import (
@@ -86,7 +77,7 @@ type Server struct {
 	// Listen is the address for UDP and TCP; empty means DefaultListen.
 	Listen string
 
-	// deleg is the zone under a delegated subdomain (Phase 30e).
+	// deleg is the zone under a delegated subdomain.
 	deleg   Delegation
 	private []*mdns.Server
 	privAt  string
@@ -238,10 +229,7 @@ func (s *Server) apply(c Config) {
 	listen := s.listen()
 	err := s.bindLocked(listen)
 	if err != nil && errors.Is(err, syscall.EADDRINUSE) {
-		// Every address (":53") cannot be had while something holds the
-		// port on one of them: systemd-resolved does on 127.0.0.53 and
-		// 127.0.0.54. The internet reaches the addresses that are not
-		// loopback, so listen on each of those instead.
+		// systemd-resolved may hold the port on loopback, so listen on each other address.
 		if host, port, perr := net.SplitHostPort(listen); perr == nil && (host == "" || host == "0.0.0.0" || host == "::") {
 			err = s.bindEachLocked(port)
 		}

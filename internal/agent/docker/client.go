@@ -1,6 +1,4 @@
-// Package docker is a minimal Docker Engine API client over the local unix
-// socket: only what the agent needs. Using the API directly keeps the agent a
-// small static binary without the Docker SDK's dependency tree.
+// Package docker is a minimal Engine API client, to keep the agent small.
 package docker
 
 import (

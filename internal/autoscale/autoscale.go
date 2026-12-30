@@ -1,7 +1,4 @@
-// Package autoscale is target tracking for services (§5.5): every 15s it
-// reads each policy's metric from VictoriaMetrics and moves the desired task
-// count towards the number that brings the metric back to its target,
-// quickly out and conservatively in.
+// Package autoscale does target tracking: quickly out, cautiously in.
 package autoscale
 
 import (
@@ -93,7 +90,7 @@ type state struct {
 }
 
 type Manager struct {
-	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// Hold reports whether a kind of work waits for a recovery;
 	// may be nil.
 	Hold func(kind string) bool
 	st   *store.Store

@@ -17,12 +17,8 @@ import (
 	"github.com/minio/minio-go/v7"
 )
 
-// Restoring from a WAL-G archive another PostgreSQL server wrote (outside
-// SynCloud). The data has none of SynCloud's roles, so the bootstrap
-// recovers and promotes it itself, then signs the superuser, replication
-// and app users in with this cluster's own passwords (walg-bootstrap,
-// walg-adopt). From then on it is an ordinary SynCloud cluster: its own
-// passwords, its own archive, and the app user owns its app database.
+// Restoring an outside WAL-G archive: the data has none of SynCloud's roles, so the
+// bootstrap promotes it and sets this cluster's own passwords.
 
 // PgArchive is a WAL-G archive written by a server outside SynCloud.
 type PgArchive struct {
@@ -286,10 +282,8 @@ func adoptSQL(sec Secrets) string {
 		role(pgAppUser, "NOSUPERUSER LOGIN", sec.Password)
 }
 
-// adoptDatabase hands the app database of a cluster restored from an
-// outside archive to the app user: the database, its schemas, tables,
-// views, sequences, routines and types (not those of extensions). An object
-// that cannot be changed is left as it is, with a warning in the log.
+// adoptDatabase hands the restored app database to the app user. What cannot be
+// changed is left, with a warning.
 func adoptDatabase(ctx context.Context, ip string, sec Secrets, db string) error {
 	c, err := pgConnect(ctx, ip, sec, db)
 	if err != nil {

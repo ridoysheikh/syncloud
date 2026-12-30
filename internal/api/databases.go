@@ -12,7 +12,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// ── managed databases (Phase 12) ────────────────────────────────────────────
+// ── managed databases ────────────────────────────────────────────
 
 func (s *Server) requireDatabases(w http.ResponseWriter) bool {
 	if s.databases == nil {
@@ -117,10 +117,8 @@ func (s *Server) handleListDatabases(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
-// mayReadKept reports whether the caller may restore a deleted database's
-// backup: it holds the database's data, so it takes the right to read that
-// database's credentials, as restoring a living one does. It answers the
-// request when not.
+// mayReadKept: restoring a backup needs the right to read the database's
+// credentials, as it holds its data. It answers the request when not.
 func (s *Server) mayReadKept(w http.ResponseWriter, r *http.Request, id string) bool {
 	k, err := s.store.KeptArchive(r.Context(), id)
 	if errors.Is(err, store.ErrNotFound) {

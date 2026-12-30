@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Deployment status while a pre-deploy hook runs (§5.11).
+// Deployment status while a pre-deploy hook runs.
 const DeployWaitingHook = "waiting_hook"
 
 // Job run statuses.

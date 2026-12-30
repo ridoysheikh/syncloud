@@ -9,10 +9,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Repoint moves the address records the platform made from one address to
-// another, as when the controller was recovered on a new server (Phase 29c).
-// Records anyone else made are left alone. manual says what a person has to
-// change at DNS hosts without a connected provider.
+// Repoint moves the platform's address records to a new IP, leaving others alone.
+// manual lists changes needed at hosts without a provider.
 func (s *Service) Repoint(ctx context.Context, from, to string) (changed, manual []string, err error) {
 	zones, err := s.st.ListZones(ctx)
 	if err != nil {

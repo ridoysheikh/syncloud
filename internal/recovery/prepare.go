@@ -39,8 +39,7 @@ type Options struct {
 	Version string
 	// Rejoin writes the token the local agent joins again with.
 	Rejoin func(dataDir string) error
-	// Move: the backup comes from a controller that is being left (Phase
-	// 29d). The recovery starts as a drill, until it is verified.
+	// Move: the backup is from a controller being left, so start as a drill.
 	Move *MoveSource
 }
 
@@ -48,7 +47,7 @@ type Options struct {
 type MoveSource struct {
 	From, Pin, Token, Receiver string
 	AllowHTTP                  bool
-	// Copied are the finished copies on this server (Phase 29e).
+	// Copied are the finished copies on this server.
 	Copied map[string]string
 }
 
@@ -418,12 +417,8 @@ func newer(a, b string) bool {
 	return false
 }
 
-// Sanitize makes a restored controller forget what is no longer safe to act
-// on, since the backup is older than the cluster was: a move of the
-// controller it was made on (it would think itself left), removals of database
-// volumes (the volume may hold newer data by now; the containers are still
-// stopped) and cloud servers it was waiting for (they may have joined since,
-// and would be deleted).
+// Sanitize drops pending moves, volume removals and server creations from a
+// restored backup: acting on them late could delete newer data or servers.
 func Sanitize(ctx context.Context, st *store.Store) error {
 	if err := st.DeleteSetting(ctx, move.SettingState); err != nil {
 		return fmt.Errorf("forget the move: %w", err)

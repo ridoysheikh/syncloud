@@ -1,6 +1,4 @@
-// Package gitremote reads a remote repository's refs over HTTPS (§5.8
-// polling): the equivalent of `git ls-remote`, without a git binary or a
-// clone. It speaks the smart HTTP protocol and falls back to dumb HTTP.
+// Package gitremote is `git ls-remote` over HTTPS, without a git binary.
 package gitremote
 
 import (

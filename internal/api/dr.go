@@ -6,7 +6,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/dr"
 )
 
-// What is protected and what is at risk (Phase 29b).
+// What is protected and what is at risk.
 
 type dataProtectionView struct {
 	Items []dr.Item `json:"items"`

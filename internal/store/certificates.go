@@ -9,7 +9,7 @@ import (
 
 // Certificate is one stored certificate. Host is its key: the hostname of an
 // automatic certificate, or a generated id ("cert_…") for one a person asked
-// for (Phase 28), whose names are in Names.
+// for, whose names are in Names.
 type Certificate struct {
 	Host          string
 	Issuer        string // acme | self-signed (as before)
@@ -22,7 +22,7 @@ type Certificate struct {
 	NextAttemptAt time.Time
 	UpdatedAt     time.Time
 
-	// Phase 28.
+	// JSON list; "" means [Host].
 	Names       string // JSON list; "" means [Host]
 	Method      string // http-01 | dns-01 | dns-01-manual | import | origin-ca | self-signed
 	Zone        string

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// AddressRecord is one assignment of a container address (§8.2).
+// AddressRecord is one assignment of a container address.
 type AddressRecord struct {
 	IP         string     `json:"ip"`
 	OwnerID    string     `json:"ownerId"`

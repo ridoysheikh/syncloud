@@ -10,13 +10,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-/*
- * Auto-deploy for services that run a ready-made image. A new push of the
- * image's tag (a new digest) becomes a new revision pinned to it. Pushes are
- * recorded as they happen (the built-in registry's notifications, in
- * registry_tags), found by polling other registries every pollSeconds, or
- * reported by CI through the service's deploy webhook.
- */
+/* Image watch polling bounds (seconds). */
 
 // Image watch polling bounds (seconds).
 const (
@@ -71,10 +65,8 @@ func (m *Manager) Watchable(ctx context.Context, sv store.Service) error {
 	return nil
 }
 
-// DeployNewImage asks the registry what the service's tag points to and
-// deploys that when it differs from the running revision's. actor names who
-// asked ("check now", the webhook). The environment's policy applies: a locked
-// environment, or one that deploys by hand, is not deployed to.
+// DeployNewImage deploys the tag's new digest if it differs, unless the
+// environment is locked or manual.
 func (m *Manager) DeployNewImage(ctx context.Context, serviceID, actor string) (ImageUpdate, error) {
 	sv, spec, err := m.watched(ctx, serviceID)
 	if err != nil {

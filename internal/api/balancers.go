@@ -1,6 +1,6 @@
 package api
 
-// A provider's load balancers (Phase 30c): a person links one that exists,
+// A provider's load balancers: a person links one that exists,
 // and its server targets are kept equal to the healthy load balancers.
 
 import (

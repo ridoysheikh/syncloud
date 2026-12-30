@@ -107,7 +107,7 @@ func latest(a, b *time.Time) *time.Time {
 	return a
 }
 
-// handleRegistryEvents lists recent pushes, pulls and deletes (§5.9).
+// handleRegistryEvents lists recent pushes, pulls and deletes.
 func (s *Server) handleRegistryEvents(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	repo := q.Get("repository")

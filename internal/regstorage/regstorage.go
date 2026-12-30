@@ -1,8 +1,4 @@
-// Package regstorage chooses where the private registry keeps its images
-// (Phase 19): the controller's disk (the syncloud-registry volume, the
-// default) or an S3 bucket. Switching copies every image to the new
-// storage through a temporary registry, switches the registry over and only
-// then frees the controller's disk.
+// Package regstorage moves the registry between local disk and S3.
 package regstorage
 
 import (
@@ -336,8 +332,7 @@ func (m *Manager) run(to Target, res *system.RegistryS3) {
 	}
 }
 
-// switchTo performs the steps of Phase 19. Until the setting is saved,
-// any failure leaves the registry on its old storage, writable again.
+// Until the setting is saved, a failure leaves the old storage, writable again.
 func (m *Manager) switchTo(ctx context.Context, to Target, res *system.RegistryS3) (from Target, kept string, freed int64, err error) {
 	m.mu.Lock()
 	from = m.cur

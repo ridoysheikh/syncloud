@@ -12,22 +12,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Rebalancing (§5.3): placement only decides where new tasks go, so a
-// cluster drifts out of balance as nodes join, services scale and load
-// changes. The rebalancer watches what nodes really use and moves one
-// service task at a time:
-//
-//   - off a node that stays busy (busyCPU or busyMemory) to one with room;
-//   - back into the regions its service wants, or into a ticked region that
-//     has none of them;
-//   - from the node with the most tasks to the one with the fewest, while
-//     they differ by two or more.
-//
-// A move starts the replacement first and retires the old task once the
-// replacement serves, like a rollout, so it costs no downtime. A move never
-// puts more of a service's tasks on one node than before, and never makes
-// the target busy. Database members count as load but are not moved: their
-// data lives on their node.
+// Rebalancing moves one task at a time, replacement first; see
+// docs/reference/architecture.md.
 const (
 	rebalanceEvery   = 20 * time.Second
 	rebalanceSustain = 3                // checks in a row a node must stay busy

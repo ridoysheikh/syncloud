@@ -1,5 +1,4 @@
-// Package notify sends a message through a channel: a webhook, chat or email.
-// The controller's alerts and the watchdog use it, so it needs no database.
+// Package notify sends webhook, chat or email messages, without a database.
 package notify
 
 import (

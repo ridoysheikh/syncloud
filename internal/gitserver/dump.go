@@ -16,19 +16,14 @@ import (
 	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
 )
 
-// Daily dumps, and one within minutes of a push (Phase 30f), of the built-in Git server to the recovery storage (Phase
-// 29b): Forgejo's own dump (repositories and database) is written in its
-// volume, streamed out over the exec relay, encrypted with the server's own
-// key and uploaded. Restoring one is part of rebuilding a cluster (29c).
+// Forgejo dumps go encrypted to the recovery storage daily and soon after a push.
 
 const (
 	dumpEvery = 24 * time.Hour
 	dumpKeep  = 7
 	dumpRetry = time.Hour
-	// pushDumpEvery is the least time between dumps, so that one of a push
-	// finishes within five minutes of it; the newest pushDumpKeep stay. A
-	// dump holds the whole server: one that takes longer than dumpSlow waits
-	// ten times its length for the next.
+	// pushDumpEvery keeps a pushed change dumped within five minutes. A dump taking
+	// over dumpSlow waits ten times its length for the next.
 	pushDumpEvery = 4 * time.Minute
 	dumpSlow      = time.Minute
 	pushDumpKeep  = 6

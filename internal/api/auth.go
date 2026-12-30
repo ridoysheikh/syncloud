@@ -65,12 +65,12 @@ type setupRequest struct {
 	Password   string `json:"password"`
 	// RecoveryKeySuffix is the last 6 characters of the recovery key.
 	RecoveryKeySuffix string `json:"recoveryKeySuffix"`
-	// Workspace branding (Phase 21); empty values keep the defaults.
+	// Workspace branding; empty values keep the defaults.
 	WorkspaceName string `json:"workspaceName"`
 	Title         string `json:"title"`
 	Logo          string `json:"logo"` // data URL or base64
 	// Recovery is where the controller backs up, and with it every other
-	// kind of data (Phase 29b); nil sets it up later.
+	// kind of data; nil sets it up later.
 	Recovery *setupRecovery `json:"recovery"`
 }
 
@@ -89,7 +89,7 @@ func (r *setupRecovery) config() backup.Config {
 		PathStyle: r.PathStyle, Bucket: r.Bucket, Prefix: r.Prefix}
 }
 
-// handleSetup exchanges the one-time setup token for the root account (§5.0, §7.1)
+// handleSetup exchanges the one-time setup token for the root account
 // and signs the new account in.
 func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	now := s.now()

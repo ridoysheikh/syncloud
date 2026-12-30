@@ -14,11 +14,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/dbs"
 )
 
-// The runner brings a cluster back in order: it takes ownership of the
-// storage, tells the workers the new address, waits for the platform and then
-// recovers each item, releasing it from the gate when its turn comes. An item
-// counts only once it is backed up again. Progress is saved at every step, so
-// a restart carries on.
+// The runner recovers each item in order; one counts once backed up again.
+// Progress is saved, so a restart carries on.
 
 // Phases. Databases, files, images and services overlap: the phase shown is
 // the first of them still open.

@@ -1,6 +1,4 @@
-// Package firewall validates host firewall rules and renders the agent's
-// nftables table (§8.3). The controller uses the same rendering to show the
-// effective rules of any node.
+// Package firewall validates host firewall rules and renders nftables tables.
 package firewall
 
 import (
@@ -79,20 +77,18 @@ func parseSource(s string) (netip.Prefix, error) {
 }
 
 // hairpinMark marks connections a task makes to itself through a VIP; they
-// are masqueraded so replies come back through the host (§8.6).
+// are masqueraded so replies come back through the host.
 const hairpinMark = "0x4000"
 
 var chainIDRE = regexp.MustCompile(`^[a-z0-9]{1,40}$`)
 
-// Render returns the complete "inet syncloud" table for cfg. It replaces the
-// table atomically when fed to `nft -f`. fw may differ from cfg.Firewall
-// (after a rollback the agent renders the last confirmed firewall). svcs are
-// the service VIPs to load-balance (§8.6).
+// Render returns the whole table, replaced atomically by `nft -f`. After a
+// rollback fw is the last confirmed firewall, not cfg.Firewall.
 func Render(cfg *agentv1.NetworkConfig, fw *agentv1.Firewall, svcs []*agentv1.VirtualService) (string, error) {
 	return RenderWith(cfg, fw, svcs, nil)
 }
 
-// RenderWith also enforces security groups when sec is set (§8.3).
+// RenderWith also enforces security groups when sec is set.
 func RenderWith(cfg *agentv1.NetworkConfig, fw *agentv1.Firewall, svcs []*agentv1.VirtualService, sec *Security) (string, error) {
 	var b strings.Builder
 	internal := strings.Join([]string{cfg.GetMeshCidr(), cfg.GetContainerCidr(), cfg.GetServiceCidr()}, ", ")
@@ -212,11 +208,8 @@ func RenderWith(cfg *agentv1.NetworkConfig, fw *agentv1.Firewall, svcs []*agentv
 // nodeRulePrefix marks the rules of ports services open on a node's IP.
 const nodeRulePrefix = "builtin:node-"
 
-// renderPublished writes the forward rules of the ports tasks publish on
-// their node's own IP. Docker DNATs those to the container, so the input
-// chain never sees them: each is accepted here, from its allowed clients and
-// from outside only (VIPs are not such a destination). A published port
-// without a rule falls to the drops below.
+// Docker DNATs published ports, so the input chain never sees them: accept each in
+// forward, from outside and its allowed clients only.
 func renderPublished(cfg *agentv1.NetworkConfig, rules []*agentv1.FirewallRule) (string, error) {
 	var b strings.Builder
 	for _, r := range rules {

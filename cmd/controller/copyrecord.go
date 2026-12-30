@@ -1,5 +1,4 @@
-// What this controller's data directory holds, kept across restarts: an
-// election must not pick data that fell behind (Phase 30d).
+// What the data directory holds, kept so that an election never picks stale data.
 
 package main
 

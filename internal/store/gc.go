@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Retention of history the controller keeps (§Phase 9 GC). Zero keeps forever.
+// Retention of history; zero keeps forever.
 type Retention struct {
 	Audit       time.Duration // audit log
 	Incidents   time.Duration // closed incidents

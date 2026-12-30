@@ -12,10 +12,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Protections for a PostgreSQL cluster whose data can be lost (Phase 29a).
-// A restored controller sends members to servers that no longer hold their
-// volumes: such a member must neither start empty nor write over the archive
-// that can bring the data back.
+// A member sent to a server without its volume must neither start empty nor write
+// over the archive that can bring the data back.
 
 // refuseBootstrap replaces Patroni's bootstrap on a cluster that already had
 // data: it fails, so Patroni never runs initdb or an old restore again.
@@ -26,10 +24,8 @@ const refuseBootstrap = `sh -c 'echo "SynCloud: this database has lost its data 
 // data directory means lost data.
 func (s State) HasData() bool { return s.Bootstrapped || s.Initialized }
 
-// observeLeader records that the cluster has data once a primary runs, and,
-// once the database is established, which database system it is (a first
-// bootstrap that fails late may initialise again). It reports whether the
-// state changed.
+// observeLeader records that the cluster has data and, once established, its
+// system ID: a late failed bootstrap may initialise again.
 func observeLeader(st *State, leader int, systemID string) bool {
 	if leader < 0 {
 		return false
@@ -50,10 +46,8 @@ func foreignCluster(st State, systemID string) bool {
 	return st.SystemID != "" && systemID != "" && systemID != st.SystemID
 }
 
-// protectPgSpec adds the protections to a Patroni member's spec; other specs
-// are left alone. It runs after the spec hash is taken, so running members
-// are not restarted for it: a member gets it whenever it is (re)sent, which
-// is always the case after its data is gone.
+// protectPgSpec runs after the spec hash is taken, so running members are not
+// restarted for it; a member gets it whenever it is resent.
 func protectPgSpec(ts *agentv1.TaskSpec, hasData bool) error {
 	enc := ts.Env["PATRONI_CONFIG_B64"]
 	if enc == "" {
@@ -100,10 +94,8 @@ const healthDataMissing = "data-missing"
 // are empty, that member can fail just before a survivor takes over.
 const dataMissingAfter = 30 * time.Second
 
-// onTaskEvent marks a cluster data-missing when a member of it, which had
-// data, keeps failing to bootstrap while no other member leads. The mark is
-// kept in memory: after a controller restart the member reports again within
-// minutes.
+// onTaskEvent marks a cluster data-missing when a member that had data keeps
+// failing while no other leads. Kept in memory: members report again soon.
 func (m *Manager) onTaskEvent(_ store.Node, e *agentv1.TaskEvent) {
 	if !strings.HasPrefix(e.GetTaskId(), MemberPrefix) || e.GetKind() != "exited" || !strings.Contains(e.GetMessage(), patroniBootstrapFailed) {
 		return

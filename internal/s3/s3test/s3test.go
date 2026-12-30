@@ -1,5 +1,4 @@
-// Package s3test is a small in-memory S3 server for tests: buckets, objects,
-// listing and multipart uploads, addressed by path. It checks no signatures.
+// Package s3test is an in-memory S3 server for tests; it checks no signatures.
 package s3test
 
 import (

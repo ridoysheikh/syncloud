@@ -1,7 +1,4 @@
-// Package netcfg applies the controller's mesh configuration on a node (§8):
-// the WireGuard interface and peers, routes for container subnets, the Docker
-// network "syncloud" with the node's subnet, and the nftables rules that keep
-// container traffic un-NATed inside the mesh and masqueraded to the internet.
+// Package netcfg applies the mesh on a node: WireGuard, routes and nftables.
 package netcfg
 
 import (
@@ -58,7 +55,7 @@ type Manager struct {
 	kick    chan struct{}
 	drift   uint64
 
-	// Commit-confirm (§8.3): a firewall change must be confirmed by the
+	// Commit-confirm: a firewall change must be confirmed by the
 	// controller, or it is rolled back to the last confirmed firewall.
 	confirmedFW *agentv1.Firewall
 	pendingFW   *agentv1.Firewall
@@ -83,7 +80,7 @@ type Manager struct {
 	table    atomic.Pointer[geoTable]
 	geoPort  int
 
-	// Firewall counters (§8.3). The table is replaced on every change, which
+	// Firewall counters. The table is replaced on every change, which
 	// resets nftables counters, so totals are carried over here.
 	countMu  sync.Mutex
 	ruleBase map[string]firewall.Counts
@@ -162,7 +159,7 @@ func (m *Manager) PublicKey() string {
 	return m.key.PublicKey().String()
 }
 
-// DNSZone is the internal zone served to tasks (§8.1).
+// DNSZone is the internal zone served to tasks.
 const DNSZone = "syncloud.internal"
 
 // SubmitDiscovery installs a new service directory: DNS answers change at
@@ -296,7 +293,7 @@ func (m *Manager) applyLatest(ctx context.Context) {
 }
 
 // noteApplied records that cfg is in force and, for a changed firewall, starts
-// the wait for the controller to confirm it (§8.3).
+// the wait for the controller to confirm it.
 func (m *Manager) noteApplied(cfg *agentv1.NetworkConfig) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -412,7 +409,7 @@ func (m *Manager) Status() *agentv1.NetworkStatus {
 	m.mu.Unlock()
 	st.Counters, st.Drops, st.SecurityError = m.takeCounters()
 	if time.Since(m.listenersAt) >= time.Minute {
-		// Listening sockets, for the node's firewall view (Phase 24).
+		// Listening sockets, for the node's firewall view.
 		if ls, err := Listeners("/proc"); err == nil {
 			st.Listeners, st.ListenersSent = ls, true
 			m.listenersAt = time.Now()

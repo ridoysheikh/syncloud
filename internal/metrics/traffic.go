@@ -12,10 +12,8 @@ import (
 	"time"
 )
 
-// TrafficScope selects the routes to chart: one service, a project
-// environment, or every service (all fields empty). The platform's own
-// routes (the dashboard and its API, the registry) are never included: the
-// dashboard's polling is not traffic.
+// TrafficScope selects routes (empty = all). Platform routes are never included:
+// the dashboard's polling is not traffic.
 type TrafficScope struct {
 	ServiceID   string
 	Project     string
@@ -34,7 +32,7 @@ func (sc TrafficScope) selector() string {
 
 // Traffic charts requests per second by status class, latency percentiles
 // (ms), bandwidth (bytes/s) and, beyond one service, requests per service,
-// from Traefik's metrics (§5.7).
+// from Traefik's metrics.
 func (s *Store) Traffic(ctx context.Context, sc TrafficScope, d time.Duration, now time.Time) (Result, error) {
 	if s.url == "" {
 		return Result{}, ErrDisabled

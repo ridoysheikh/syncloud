@@ -11,10 +11,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Recovering a PostgreSQL database in place (Phase 29c): the same record,
-// name, hosts and passwords. Where a member still has its data, that member
-// leads again; where none does, the database is rebuilt from the newest
-// generation of its archive into a new one.
+// Recovering in place keeps the record, hosts and passwords. A member with data
+// leads again; otherwise the database is rebuilt from its archive.
 
 // RebuildState is a rebuild from the archive.
 type RebuildState struct {
@@ -250,10 +248,8 @@ func (m *Manager) startOver(ctx context.Context, d store.Database, st State) ([]
 	return remaining, m.st.SetDatabaseState(ctx, d.ID, encode(st))
 }
 
-// RebuildValkey loads a Valkey database that lost its data with its own
-// newest snapshot, for the recovery begun at since. A cache has nothing to
-// load. Asked again, it tries the same snapshot again; once loaded, it is
-// never loaded over what the database holds by then.
+// RebuildValkey loads the newest snapshot into a database that lost its data.
+// Once loaded, it is never loaded over what the database holds by then.
 func (m *Manager) RebuildValkey(ctx context.Context, id string, since time.Time) error {
 	d, err := m.st.DatabaseByID(ctx, id)
 	if err != nil {
@@ -377,11 +373,8 @@ func (m *Manager) rebuildSource(ctx context.Context, d store.Database, b *PgBack
 	return RestoreState{}, 0, fmt.Errorf("%w: there is no base backup in its archive", backup.ErrNothingToRestore)
 }
 
-// StartRebuild sets a database that lost its data to be rebuilt from its
-// archive, up to target (nil: the latest), for the recovery begun at since.
-// Calling it again for the same target carries on with the same rebuild, or
-// leaves a finished one be. A rebuild an earlier recovery left behind is
-// abandoned: its generation may already hold another server's history.
+// StartRebuild rebuilds from the archive up to target (nil: latest). Repeating it
+// carries on; a rebuild from an earlier recovery is abandoned.
 func (m *Manager) StartRebuild(ctx context.Context, id string, since time.Time, target *time.Time) error {
 	d, err := m.st.DatabaseByID(ctx, id)
 	if err != nil {
@@ -532,11 +525,8 @@ func (m *Manager) rebuiltValkey(ctx context.Context, d store.Database, since tim
 	return healthy, backedUp, recoveredTo, nil
 }
 
-// ResetLostEtcd starts the platform etcd anew when, after a loss, the quorum
-// of its members cannot come back: etcd holds only what is made again (the
-// databases' leader records and users), and no PostgreSQL database can be
-// recovered without it. Members made since the recovery began are left to
-// start. It reports whether it removed the members.
+// ResetLostEtcd restarts etcd when its quorum cannot come back: it holds only what
+// is made again, and PostgreSQL cannot be recovered without it.
 func (m *Manager) ResetLostEtcd(ctx context.Context, nodes NodeReport, since time.Time) (bool, error) {
 	if m.etcdHealthy() || len(nodes.Connected) == 0 {
 		return false, nil

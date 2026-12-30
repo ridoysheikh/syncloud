@@ -17,10 +17,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/version"
 )
 
-// One controller owns a cluster's recovery storage (Phase 29c). A marker
-// object says which. A controller recovered on another server takes the
-// marker over; the one it replaced, should it come back, then writes nothing
-// to the storage, to DNS or to anything else outside.
+// One controller owns a cluster's recovery storage, named by a marker object. A
+// replaced controller that comes back writes nothing outside.
 
 // OwnerState is what the marker says about this controller.
 type OwnerState string
@@ -226,10 +224,8 @@ func ControllerID(dataDir string) (string, error) {
 // on if it saw the marker this recently.
 const unseenLimit = time.Hour
 
-// CheckOwner reads the marker, takes it or refreshes it when this controller
-// may, and updates Standby. With the storage unreachable the last verdict
-// stands, unless the storage refuses the key or this controller has been
-// away too long to rely on it.
+// CheckOwner takes or refreshes the marker when allowed. With storage unreachable
+// the last verdict stands, unless the key is refused or we were away too long.
 func (m *Manager) CheckOwner(ctx context.Context) (OwnerState, error) {
 	m.ownMu.Lock()
 	defer m.ownMu.Unlock()

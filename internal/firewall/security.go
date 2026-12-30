@@ -15,7 +15,7 @@ import (
 // contents change with traffic, so drift detection ignores them.
 const (
 	SetHostDrops = "host_drops"
-	// Phase 24: IPv6 host drops, sources over a guard's limit, blocks.
+	// IPv6 host drops, sources over a guard's limit, blocks.
 	SetHostDrops6   = "host_drops6"
 	SetLimitDrops   = "limit_drops"
 	SetLimitDrops6  = "limit_drops6"
@@ -74,12 +74,8 @@ func writeDropSet(b *strings.Builder, name, typ string) {
 	fmt.Fprintf(b, "\tset %s {\n\t\ttype %s\n\t\tsize 4096\n\t\tflags dynamic,timeout\n\t\ttimeout 10m\n\t\tcounter\n\t}\n", name, typ)
 }
 
-// renderSecurity writes the member sets and the sg_in / sg_out chains, and
-// returns the rules for the forward chain that send container traffic there.
-//
-// Same-node traffic is routed too (bridge ports are isolated, §8.3), so it
-// passes sg_out on the way out and sg_in on the way in. sg_out therefore
-// "returns" on allow instead of accepting, which would skip sg_in.
+// Same-node traffic is routed too, so it passes sg_out and then sg_in. sg_out
+// "returns" on allow, since accepting would skip sg_in.
 func renderSecurity(b *strings.Builder, cfg *agentv1.NetworkConfig, sec *Security) (string, error) {
 	pol := sec.Policy // platform IPs: every node's mesh address
 	subnet, err := netip.ParsePrefix(cfg.GetContainerSubnet())

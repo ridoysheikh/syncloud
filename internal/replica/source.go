@@ -1,9 +1,5 @@
-// Package replica keeps a standby controller's copy of the SQLite database
-// byte for byte the same as the leader's.
-//
-// The leader opens the database with automatic checkpoints off and sends the
-// standbys every committed transaction in the write-ahead log. Only once they
-// have them does it fold the log into the database, and they do the same.
+// Package replica keeps a standby's SQLite copy identical: the leader ships each
+// committed WAL transaction before checkpointing it.
 package replica
 
 import (

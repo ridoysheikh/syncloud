@@ -20,11 +20,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Certificate authorities (Phase 28). Let's Encrypt is built in and the
-// default, and uses the controller's ACME settings (--acme-directory,
-// --acme-email) and the account key it has always used. Others are added by
-// the user: any ACME directory (most providers want external account
-// binding), or Cloudflare's origin CA.
+// Certificate authorities: Let's Encrypt is built in and the default; users may
+// add any ACME directory or Cloudflare's origin CA.
 
 const (
 	AuthorityLetsEncrypt = "letsencrypt"

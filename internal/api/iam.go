@@ -20,7 +20,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// IAM administration (§7): users and service accounts, groups, policies and
+// IAM administration: users and service accounts, groups, policies and
 // their attachments, roles, MFA, STS, the policy simulator and the audit log.
 
 var iamNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_+=,.@-]{0,63}$`)
@@ -697,8 +697,7 @@ func (s *Server) issueTemp(ctx context.Context, kind, userID, roleID string, mfa
 	return tempCredentials{AccessKeyID: id, SecretAccessKey: secret, SessionToken: token, Expiration: c.ExpiresAt}, nil
 }
 
-// handleAssumeRole issues role session credentials (§7.1, sts:AssumeRole).
-// The caller must be trusted by the role, with MFA when the role asks.
+// handleAssumeRole issues role session credentials to trusted callers.
 func (s *Server) handleAssumeRole(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Role            string `json:"role"` // name or ID
@@ -920,7 +919,7 @@ func (s *Server) handlePutIAMSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, req)
 }
 
-// handleSimulate answers "can principal X do action Y on resource Z?" (§7).
+// handleSimulate answers "can principal X do action Y on resource Z?".
 func (s *Server) handleSimulate(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Principal string `json:"principal"` // user ID or email, or role:<name|id>

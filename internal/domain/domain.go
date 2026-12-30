@@ -1,5 +1,4 @@
-// Package domain handles the platform's base domain (§5.0.2): public IP
-// detection, sslip.io/nip.io names and the hostnames derived from the base.
+// Package domain handles the base domain and public IP detection.
 package domain
 
 import (
@@ -40,7 +39,7 @@ func WildcardService(base string) (string, bool) {
 // RegistryHost is the registry's hostname for a base domain.
 func RegistryHost(base string) string { return "registry." + base }
 
-// GitHost is the built-in Git server's hostname (§5.8).
+// GitHost is the built-in Git server's hostname.
 func GitHost(base string) string { return "git." + base }
 
 var labelRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
@@ -67,10 +66,8 @@ func Normalize(d string) (string, error) {
 	return d, nil
 }
 
-// NormalizeHost is Normalize for the host of a service's domain, which may
-// be a wildcard: one leading "*." label and a name below it, so *.example.com
-// and *.sub.example.com. A wildcard covers exactly one label (as its
-// certificate does): *.example.com is not example.com or a.b.example.com.
+// NormalizeHost also allows one leading "*." label. A wildcard covers exactly one
+// label: *.example.com is not example.com or a.b.example.com.
 func NormalizeHost(d string) (host string, wildcard bool, err error) {
 	d = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(d)), ".")
 	rest, wild := strings.CutPrefix(d, "*.")

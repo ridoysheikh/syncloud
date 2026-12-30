@@ -1,5 +1,4 @@
-// Package spechash identifies a task spec's content. The agent recreates a
-// container when it changes; the controller compares it with what a node runs.
+// Package spechash identifies a task spec's content.
 package spechash
 
 import (

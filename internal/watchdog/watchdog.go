@@ -1,6 +1,4 @@
-// Package watchdog asks SynCloud clusters and other web addresses whether
-// they answer, from a machine outside them, and says so through alert
-// channels when one stays silent.
+// Package watchdog checks clusters and addresses from outside and alerts.
 package watchdog
 
 import (

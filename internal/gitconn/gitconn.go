@@ -1,8 +1,4 @@
-// Package gitconn keeps the cluster's Git provider connections (§5.8):
-// GitHub Apps created from a manifest in one click, and access tokens for
-// GitHub, GitLab and Gitea/Forgejo. Services then pick a repository from a
-// list; SynCloud mints clone tokens, creates the push webhook and reports
-// commit statuses.
+// Package gitconn keeps the cluster's Git provider connections.
 package gitconn
 
 import (

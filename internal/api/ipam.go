@@ -48,7 +48,7 @@ type ipamReleased struct {
 	ReusableAt time.Time `json:"reusableAt"`
 }
 
-// handleIPAM shows the address plan (§8.2): each node's mesh address and
+// handleIPAM shows the address plan: each node's mesh address and
 // container subnet with the addresses in use, service VIPs, and addresses
 // in their cool-down.
 func (s *Server) handleIPAM(w http.ResponseWriter, r *http.Request) {
@@ -195,7 +195,7 @@ func dnsKind(name string) string {
 	return "service"
 }
 
-// handleDNSRecords lists the internal zone as served on every node (§8.1).
+// handleDNSRecords lists the internal zone as served on every node.
 func (s *Server) handleDNSRecords(w http.ResponseWriter, r *http.Request) {
 	items := []dnsRecordView{}
 	if s.discovery != nil {

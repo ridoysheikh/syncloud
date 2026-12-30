@@ -1,7 +1,7 @@
 package dbs
 
-// What agents need to find a database's primary while the controller is away
-// (Phase 30a): the members to ask, and for Valkey a user that can only run
+// What agents need to find a database's primary while the controller is away:
+// the members to ask, and for Valkey a user that can only run
 // ROLE and PING.
 
 import (

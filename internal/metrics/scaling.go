@@ -18,7 +18,7 @@ func (s *Store) Import(ctx context.Context, text string) error {
 }
 
 // Scaling charts an autoscaled service: desired and running tasks, and the
-// policy's metric against its target (§5.5).
+// policy's metric against its target.
 func (s *Store) Scaling(ctx context.Context, serviceID string, d time.Duration, now time.Time) (Result, error) {
 	if s.url == "" {
 		return Result{}, ErrDisabled

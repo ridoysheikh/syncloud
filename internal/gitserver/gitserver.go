@@ -1,8 +1,4 @@
-// Package gitserver runs the optional built-in Git server (§5.8): Forgejo as
-// a system task on the controller node, served at git.<base-domain>. When it
-// is turned on, the controller creates its administrator, mints an API token
-// and registers it as the Git connection "git", so services can build from
-// its repositories with webhooks and commit statuses like any other host.
+// Package gitserver runs the optional built-in Forgejo, at git.<base-domain>.
 package gitserver
 
 import (
@@ -68,16 +64,16 @@ type Status struct {
 }
 
 type Manager struct {
-	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// Hold reports whether a kind of work waits for a recovery;
 	// may be nil.
 	Hold func(kind string) bool
 	// DumpHeld holds back dumps until a recovery has loaded the server.
 	DumpHeld func() bool
 	// Frozen reports whether a move is copying the server: it then takes
-	// nothing from outside (Phase 29d); may be nil.
+	// nothing from outside; may be nil.
 	Frozen func() bool
 	// Standby holds back every write outside the cluster while this
-	// controller does not own it (Phase 29c); may be nil.
+	// controller does not own it; may be nil.
 	Standby func() (string, bool)
 	st      *store.Store
 	box     *secrets.Box
@@ -98,7 +94,7 @@ type Manager struct {
 	CADir    string
 	TrustPEM func() string
 	// Storage is the recovery storage the dumps go to; S3 reaches an S3
-	// connection; OnKey runs when the dump key is made (Phase 29b).
+	// connection; OnKey runs when the dump key is made.
 	Storage func() (backup.Storage, bool)
 	S3      func(ctx context.Context, endpointID string) (*minio.Client, error)
 	OnKey   func()

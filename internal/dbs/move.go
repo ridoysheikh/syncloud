@@ -16,10 +16,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// A planned move to a new server (Phase 29d). A database whose primary is on
-// the server being left either switches to a replica elsewhere, or stops
-// taking writes, puts everything it has in the recovery storage and notes
-// where it stopped, so that the new server can show it has all of it.
+// A planned move switches each primary to a replica elsewhere, or stops writes and
+// archives everything, so the new server can show it has it all.
 
 const (
 	switchLimit      = 3 * time.Minute

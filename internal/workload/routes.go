@@ -11,7 +11,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Route is one public HTTP route to a service port (§5.7).
+// Route is one public HTTP route to a service port.
 type Route struct {
 	Name      string   // stable Traefik router/service name
 	Host      string   // public hostname

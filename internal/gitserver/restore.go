@@ -24,10 +24,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/system"
 )
 
-// Loading a dump into a new, empty server (Phase 29c). A dump is Forgejo's
-// own: the repositories, the data folder and the database as SQL. It is laid
-// out as the server's volume here, copied in, and unpacked while the server
-// is stopped; the server then starts again with it.
+// A dump is laid out as the server's volume, copied in and unpacked while the
+// server is stopped.
 
 const (
 	volumeDir     = "/var/lib/gitea"

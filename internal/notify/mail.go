@@ -34,8 +34,7 @@ type SMTP struct {
 // ErrNoSMTP means email can't be sent until SMTP is set up.
 var ErrNoSMTP = errors.New("email is not set up: add an SMTP server under Settings → Email")
 
-// ChannelSMTP is a channel's own server: implicit TLS on 465, otherwise
-// STARTTLS when the server offers it (as before Phase 20).
+// ChannelSMTP: implicit TLS on 465, otherwise STARTTLS when offered.
 func ChannelSMTP(cfg ChannelConfig) SMTP {
 	sec := "auto"
 	if cfg.SMTPPort == 465 {

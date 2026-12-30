@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// KeptArchive is the backup of a deleted database (Phase 29b).
+// KeptArchive is the backup of a deleted database.
 type KeptArchive struct {
 	ID, DatabaseID, Name, Engine, Version, Project, Environment string
 	EndpointID, Bucket, Prefix, AppDB                           string

@@ -1,6 +1,4 @@
-// Package addresses is what SynCloud knows of each node's public addresses
-// (Phase 30c): those on its interfaces and the one the controller sees it
-// from.
+// Package addresses tracks each node's public addresses.
 package addresses
 
 import (

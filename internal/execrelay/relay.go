@@ -1,5 +1,4 @@
-// Package execrelay connects interactive exec clients (dashboard terminal,
-// synctl exec) to sessions on agents, multiplexed on the agent stream.
+// Package execrelay connects exec clients to agent sessions over the agent stream.
 package execrelay
 
 import (

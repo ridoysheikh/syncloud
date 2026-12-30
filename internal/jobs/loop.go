@@ -257,10 +257,8 @@ func (m *Manager) orderedHookJobs(ctx context.Context, sv store.Service, kind st
 	return jobs
 }
 
-// advanceHooks moves a deployment's hooks along: it starts the first job
-// without a run, waits on a running one, and finishes the pre-deploy phase
-// when all succeeded or one failed. It reads everything from the store, so
-// it picks up where it left off after a controller restart.
+// advanceHooks starts or waits on the next hook. All state is in the store, so it
+// resumes after a restart.
 func (m *Manager) advanceHooks(ctx context.Context, depID string) {
 	dep, err := m.st.DeploymentByID(ctx, depID)
 	if err != nil {

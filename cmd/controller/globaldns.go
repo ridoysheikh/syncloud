@@ -81,10 +81,8 @@ func newGlobalDNS(st *store.Store, log *slog.Logger, gw *agentgw.Gateway, regist
 	return m
 }
 
-// delegateChallenges keeps the challenge server in step with the subdomain.
-// Where the leader's own server is a name server, its agent owns port 53: the
-// challenge server answers privately, and the sslip.io zone reaches it the
-// same way.
+// delegateChallenges keeps the challenge server in step with the subdomain. On a
+// name server, port 53 is the agent's, so sslip.io reaches it privately.
 func delegateChallenges(acme *acmedns.Server, leaderNode string, leaderAddr netip.Addr, isNameServer func(string) bool, firewall func()) func(globaldns.Config) {
 	var last globaldns.Config
 	return func(c globaldns.Config) {

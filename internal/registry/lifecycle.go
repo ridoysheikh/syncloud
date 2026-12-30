@@ -10,12 +10,8 @@ import (
 	"time"
 )
 
-// Rule is one lifecycle rule (§5.10). Rules are applied in priority order
-// (lowest first); an image belongs to the first rule whose tag prefix
-// matches one of its names (any of its tags, or the branch it was built
-// from), so a lower-priority rule never expires an image that a
-// higher-priority rule kept. Untagged manifests are always removed by
-// garbage collection.
+// Rules apply lowest priority first; an image belongs to the first that matches.
+// Untagged manifests are always collected.
 type Rule struct {
 	Priority    int    `json:"priority"`
 	Description string `json:"description,omitempty"`
@@ -154,11 +150,8 @@ func groupImages(images []Image, lineage func(string) []string) []*imageGroup {
 	return groups
 }
 
-// Evaluate applies rules (validated) to a repository's images. Rules see
-// whole images: an image is selected by the first rule whose prefix matches
-// any of its names, counts once towards keepLast however many tags it has,
-// and goes with all of them. Newest first; images without a time count as
-// oldest for keepLast but are never expired by age.
+// Evaluate selects whole images, counted once for keepLast. Images without a time
+// are oldest for keepLast but never expire by age.
 func Evaluate(images []Image, rules []Rule, opt Options, now time.Time) []Decision {
 	groups := groupImages(images, opt.Lineage)
 	out := make([]Decision, len(groups))

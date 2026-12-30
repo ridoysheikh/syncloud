@@ -1,7 +1,5 @@
-// Package ctladdr is the signed file in the recovery storage that says where
-// the controller is (Phase 29c). A controller recovered on another server
-// writes it; agents that cannot reach their controller read it through a
-// temporary link and move only for a newer one signed by their cluster's CA.
+// Package ctladdr is the signed file that tells agents where the controller is.
+// Agents move only for a newer one signed by their cluster's CA.
 package ctladdr
 
 import (

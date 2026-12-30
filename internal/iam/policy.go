@@ -1,7 +1,4 @@
-// Package iam evaluates AWS-style JSON policies (§7): statements allow or
-// deny actions ("service:ScaleService") on resources
-// ("srn:syncloud:project/shop/env/production/service/web"), with optional
-// conditions. An explicit Deny beats an Allow, which beats the implicit deny.
+// Package iam evaluates AWS-style policies: Deny beats Allow beats implicit deny.
 package iam
 
 import (
@@ -48,7 +45,7 @@ func (l *StringList) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// Condition keys (§7.1).
+// Condition keys.
 const (
 	KeyMFAPresent     = "syn:MFAPresent"     // "true" | "false"
 	KeySourceIP       = "syn:SourceIp"       // the caller's address

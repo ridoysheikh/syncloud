@@ -17,7 +17,7 @@ const (
 )
 
 // TaskStats samples the resource usage of every running task container and
-// queues the samples for the next heartbeat (§9.1).
+// queues the samples for the next heartbeat.
 type TaskStats struct {
 	d   *docker.Client
 	log *slog.Logger

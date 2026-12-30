@@ -1,7 +1,7 @@
 package netcfg
 
-// A node named as name server for a delegated subdomain answers for it
-// (Phase 30e). The zones are kept with the saved network, so it goes on
+// A node named as name server for a delegated subdomain answers for it.
+// The zones are kept with the saved network, so it goes on
 // answering after a reboot with the controller away.
 
 import (

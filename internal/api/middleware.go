@@ -21,7 +21,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 }
 
 // confirmed holds back the answer to a change until a standby controller has
-// it (Phase 30d): what was reported as done must not vanish with this server.
+// it: what was reported as done must not vanish with this server.
 func (s *Server) confirmed(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.confirm == nil || r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
@@ -112,9 +112,8 @@ func checkOrigin(next http.Handler) http.Handler {
 	})
 }
 
-// clientIP returns the caller's address. X-Forwarded-For is only trusted when
-// the direct peer is loopback, i.e. Traefik on the controller host (D20);
-// Traefik appends the real client address as the last entry.
+// clientIP trusts X-Forwarded-For only from loopback (Traefik), which appends the
+// real address last.
 func clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -145,7 +144,7 @@ func isHTTPS(r *http.Request) bool {
 }
 
 // audit records an action. The credential used (session, token or access key)
-// is added automatically for authenticated requests (§7.1).
+// is added automatically for authenticated requests.
 func (s *Server) audit(r *http.Request, actorID, action, resource string, detail map[string]any) {
 	if p, ok := principal(r.Context()); ok {
 		if detail == nil {

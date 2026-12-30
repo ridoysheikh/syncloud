@@ -1,5 +1,4 @@
-// syncloud-watchdog runs on a machine outside a cluster and tells you when
-// the cluster (or any web address) stops answering.
+// syncloud-watchdog alerts from outside when a cluster stops answering.
 package main
 
 import (

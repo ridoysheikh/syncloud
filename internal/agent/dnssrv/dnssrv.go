@@ -1,6 +1,4 @@
-// Package dnssrv is the agent's DNS server for tasks (§8.1). It answers the
-// internal zone from the last service directory the controller sent (so it
-// keeps working during a controller outage) and forwards other names.
+// Package dnssrv resolves internal names, also while the controller is away.
 package dnssrv
 
 import (

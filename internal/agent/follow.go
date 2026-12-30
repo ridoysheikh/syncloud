@@ -17,10 +17,8 @@ import (
 	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
 )
 
-// A controller recovered on another server has a new address. While healthy,
-// the controller gives each agent a temporary read-only link to a small file
-// in the recovery storage; an agent that cannot reach it reads the file and
-// moves, if the file is newer and signed by its cluster.
+// A recovered controller has a new address: an agent that cannot reach it reads
+// the signed address file from the recovery storage.
 
 const (
 	// followRounds is how many times every gateway address is tried first.

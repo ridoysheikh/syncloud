@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Autoscaling timings (Phase 12).
+// Autoscaling timings.
 const (
 	memoryUpAfter     = 30 * time.Second
 	memoryDownAfter   = 30 * time.Minute

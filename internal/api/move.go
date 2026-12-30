@@ -12,7 +12,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/version"
 )
 
-// A planned move to a new server (Phase 29d). A person starts it here; the
+// A planned move to a new server. A person starts it here; the
 // new server then talks to the handover routes with the move token.
 
 // Mover hands the cluster over to a new server.

@@ -1,7 +1,4 @@
-// Package dockerusage describes what Docker holds on a node's disk and how
-// to clean it: the agent measures and cleans, the controller adds which app
-// each container and volume belongs to. Both sides speak these types as
-// JSON inside DockerRequest/DockerReply.
+// Package dockerusage is the disk usage and cleanup types agents and API share.
 package dockerusage
 
 // Operations of a DockerRequest.

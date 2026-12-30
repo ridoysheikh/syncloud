@@ -14,7 +14,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Node names are DNS labels, so they can appear in internal DNS names (§8.1).
+// Node names are DNS labels, so they can appear in internal DNS names.
 var nodeNameRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
 type joinRequest struct {
@@ -39,7 +39,7 @@ type GatewayEndpoint struct {
 	ServerName string `json:"serverName,omitempty"`
 }
 
-// handleJoin registers a node (§6.1). It is authenticated by the join token in
+// handleJoin registers a node. It is authenticated by the join token in
 // the body. The node's key stays on the node: we only sign its CSR.
 func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
@@ -234,10 +234,10 @@ func (s *Server) handleDeleteJoinToken(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// controllerNode is the controller's own node (§6.4).
+// controllerNode is the controller's own node.
 const controllerNode = "ctl-0"
 
-// handleSetSchedulable is cordon/uncordon (§6.4, Phase 3 adds draining).
+// handleSetSchedulable is cordon and uncordon.
 func (s *Server) handleSetSchedulable(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	var req struct {
@@ -265,7 +265,7 @@ func (s *Server) handleSetSchedulable(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleDrainNode moves a node's tasks elsewhere: replacements start first,
-// then the node's tasks stop (§5.4). Undo with PUT …/schedulable true.
+// then the node's tasks stop. Undo with PUT …/schedulable true.
 func (s *Server) handleDrainNode(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if err := s.store.DrainNode(r.Context(), id); errors.Is(err, store.ErrNotFound) {
@@ -325,7 +325,7 @@ func (s *Server) joinCommand(r *http.Request, args string) string {
 }
 
 // handleNodeMetrics charts one node for its page: resources, network, tasks
-// and its tasks' usage by service (§9.1).
+// and its tasks' usage by service.
 func (s *Server) handleNodeMetrics(w http.ResponseWriter, r *http.Request) {
 	if s.metrics == nil {
 		writeError(w, http.StatusNotFound, CodeNotFound, "metrics are not enabled")
@@ -348,11 +348,8 @@ func (s *Server) handleNodeMetrics(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, res)
 }
 
-// handleNodeShell opens an interactive shell on a node itself, as the user
-// the agent runs as (root on installed nodes). Same WebSocket protocol as
-// task exec.
-//
-//	GET /api/v1/nodes/{id}/shell?cols=120&rows=30[&command=htop]
+// handleNodeShell opens a shell on a node as the agent's user, with the same
+// WebSocket protocol as task exec.
 func (s *Server) handleNodeShell(w http.ResponseWriter, r *http.Request) {
 	if s.exec == nil {
 		writeError(w, http.StatusNotFound, CodeNotFound, "exec is not enabled")

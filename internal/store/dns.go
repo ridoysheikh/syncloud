@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Domains, DNS providers and who may use which names (Phase 28).
+// Domains, DNS providers and who may use which names.
 
 // DNSProvider is a connection to a DNS API. Config is the sealed JSON.
 type DNSProvider struct {

@@ -13,10 +13,10 @@ import (
 )
 
 // TraefikTaskID is the edge proxy's system task; its JSON access log becomes
-// request lines of the services it routes to (§5.7).
+// request lines of the services it routes to.
 const TraefikTaskID = "sys-traefik"
 
-// EdgeTraefikTaskID is the Traefik replica on edge nodes (§8.5); its access
+// EdgeTraefikTaskID is the Traefik replica on edge nodes; its access
 // lines carry the edge node.
 const EdgeTraefikTaskID = "sys-edge-traefik"
 

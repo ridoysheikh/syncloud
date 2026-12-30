@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Measured times (Phase 30e): load balancers read the round-trip times of
+// Measured times: load balancers read the round-trip times of
 // their visitors' connections, grouped by area. No single visitor's address
 // is kept. With enough of them for an area, they replace the distance.
 

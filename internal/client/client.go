@@ -1,6 +1,4 @@
-// Package client is the Go client for the SynCloud API, used by synctl
-// (and published as the Go SDK later, §7.1). It signs requests with an access
-// key, or sends a personal access token as a Bearer credential.
+// Package client is the Go client for the API, used by synctl and the SDK.
 package client
 
 import (

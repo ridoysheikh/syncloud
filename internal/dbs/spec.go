@@ -1,8 +1,4 @@
-// Package dbs runs managed databases (Phase 12): dedicated data members
-// pinned to nodes with node-local volumes, internal and public endpoints, an
-// access list per database, and metrics. Valkey is the first engine:
-// Sentinel failover, online memory and read-replica autoscaling, and the
-// explorer.
+// Package dbs runs managed databases with node-local volumes.
 package dbs
 
 import (
@@ -212,7 +208,7 @@ type State struct {
 	Home string `json:"home,omitempty"`
 	// Bootstrapped: the PostgreSQL app user and database exist.
 	Bootstrapped bool `json:"bootstrapped,omitempty"`
-	// Initialized: a PostgreSQL primary has run at least once (Phase 29a).
+	// Initialized: a PostgreSQL primary has run at least once.
 	Initialized bool `json:"initialized,omitempty"`
 	// SystemID is the cluster's PostgreSQL system identifier, recorded when
 	// first seen: a primary with another one is not this database's data.
@@ -222,8 +218,7 @@ type State struct {
 	// Database overrides the app database's name (a restored cluster
 	// keeps its source's).
 	Database string `json:"database,omitempty"`
-	// BootstrapDCS is PostgreSQL's first dynamic configuration, frozen at
-	// creation; DCSHash is the last one applied through Patroni (§13c2).
+	// BootstrapDCS is frozen at creation; DCSHash is the last one applied.
 	BootstrapDCS string `json:"bootstrapDcs,omitempty"`
 	DCSHash      string `json:"dcsHash,omitempty"`
 }

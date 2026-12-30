@@ -14,7 +14,7 @@ var DockerCertsDir = "/etc/docker/certs.d"
 
 // trustRegistry makes Docker trust caPEM for the registry of image: the
 // platform registry has a self-signed certificate on private networks,
-// where ACME cannot issue one (§5.9).
+// where ACME cannot issue one.
 func trustRegistry(log *slog.Logger, image, caPEM string) {
 	if caPEM == "" {
 		return

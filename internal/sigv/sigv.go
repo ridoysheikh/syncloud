@@ -1,17 +1,5 @@
-// Package sigv implements SynCloud access-key request signing (§7.1), shared
-// by the controller (verify) and synctl/SDKs (sign). Modeled on AWS SigV4,
-// simplified: the secret never travels on the wire, the body is covered by a
-// hash, and requests older than MaxSkew are rejected.
-//
-// Signed requests carry:
-//
-//	X-Syn-Date:           20261006T101500Z
-//	X-Syn-Content-Sha256: <hex sha256 of body>
-//	Authorization:        SYN1-HMAC-SHA256 Credential=<key id>, Signature=<hex>
-//
-// Signature = hex(HMAC-SHA256(secret, StringToSign)), where StringToSign is
-// the algorithm, date, method, escaped path, canonical query, host and body
-// hash, each on its own line.
+// Package sigv signs and verifies access-key requests; the format is described in
+// docs/reference/api.md.
 package sigv
 
 import (

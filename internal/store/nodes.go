@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Node statuses (§5.6).
+// Node statuses.
 const (
 	NodePending  = "pending" // joined, never connected
 	NodeReady    = "ready"

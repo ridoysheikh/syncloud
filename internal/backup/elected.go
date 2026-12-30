@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// elected marks a claim the controllers' vote made (Phase 30d): the vote
+// elected marks a claim the controllers' vote made: the vote
 // already proves who leads, so nothing waits for the storage.
 const elected = "elected"
 

@@ -11,10 +11,8 @@ import (
 	"strings"
 )
 
-// Recovery storage (Phase 29b) is where the controller's backups go: a
-// registered S3 connection, a bucket and a prefix. Every other kind of data
-// is backed up under the same prefix, so the S3 access and the recovery key
-// are all a person needs to rebuild the cluster.
+// Everything is backed up under one S3 prefix, so S3 access and the recovery key
+// are enough to rebuild the cluster.
 
 // Storage is the recovery storage.
 type Storage struct {

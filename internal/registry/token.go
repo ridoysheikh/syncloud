@@ -1,6 +1,4 @@
-// Package registry issues tokens for the private Docker registry (§5.9) using
-// the Docker registry token protocol: clients get a short-lived ES256 JWT from
-// the controller, and the registry verifies it against the issuer certificate.
+// Package registry issues Docker registry tokens (short-lived ES256 JWTs).
 package registry
 
 import (

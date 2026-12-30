@@ -25,8 +25,7 @@ const (
 	LabelSystem   = "syncloud.system"
 )
 
-// Runner applies task specs to the local Docker Engine (§6.2 Executor) and
-// reports state changes. Operations on the same task are serialized.
+// Runner applies task specs to Docker, one operation per task at a time.
 type Runner struct {
 	docker *docker.Client
 	log    *slog.Logger
@@ -36,8 +35,7 @@ type Runner struct {
 	events chan *agentv1.TaskEvent
 	// NetworkReady reports whether tasks may join TaskNetwork yet (nil: always).
 	NetworkReady func() error
-	// OnStart is called when a managed container starts (it may need to
-	// join security group sets, §8.3).
+	// OnStart is called when a managed container starts, to update security groups.
 	OnStart func()
 	// prePulls holds images being pulled ahead of deployments.
 	prePulls sync.Map
@@ -51,7 +49,7 @@ type Runner struct {
 	ctx    context.Context    // for probes started from Run
 }
 
-// TaskNetwork is the Docker network service tasks join (§8).
+// TaskNetwork is the Docker network service tasks join.
 const TaskNetwork = "syncloud"
 
 func NewRunner(d *docker.Client, log *slog.Logger) *Runner {
@@ -376,7 +374,7 @@ func (r *Runner) inspect(ctx context.Context, containerID, taskID string) *agent
 		s.Health = c.State.Health.Status
 	}
 	if h, herr := r.probeHealth(taskID); h != "" && c.State.Running {
-		s.Health = h // the agent's own probe (§5.6) wins over a Docker HEALTHCHECK
+		s.Health = h // the agent's own probe wins over a Docker HEALTHCHECK
 		s.HealthError = herr
 	}
 	if t, err := time.Parse(time.RFC3339Nano, c.State.StartedAt); err == nil && !t.IsZero() {
@@ -480,7 +478,7 @@ func createRequest(spec *agentv1.TaskSpec, hash string) docker.CreateRequest {
 			DNS:               spec.DnsServers,
 			Privileged:        spec.Privileged,
 			DNSSearch:         spec.DnsSearch,
-			// Bounded local logs until centralized logging ships (§9.2).
+			// Bounded local logs until centralized logging ships.
 			LogConfig: docker.LogConfig{Type: "json-file", Config: map[string]string{"max-size": "10m", "max-file": "3"}},
 		},
 	}

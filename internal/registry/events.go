@@ -16,7 +16,7 @@ import (
 // EventsRetention is how long individual registry events are kept.
 const EventsRetention = 30 * 24 * time.Hour
 
-// Events receives the registry's notification webhooks (§5.9) and records
+// Events receives the registry's notification webhooks and records
 // manifest pushes, pulls and deletes, which distribution does not track
 // itself: they give last-pulled times, pull counts and an activity feed.
 type Events struct {

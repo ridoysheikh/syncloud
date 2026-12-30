@@ -1,7 +1,4 @@
-// Package rollout upgrades agents node by node (§5.0.1 step 6, §6.2): each
-// node gets the agent binary from the controller's downloads over its agent
-// stream, restarts into it, and must reconnect with the new version before
-// the next node starts. A failure stops the rollout.
+// Package rollout upgrades agents one node at a time, stopping on failure.
 package rollout
 
 import (

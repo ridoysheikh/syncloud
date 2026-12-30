@@ -1,7 +1,4 @@
-// Package certs keeps a TLS certificate for every public hostname (§5.0.2).
-// The controller is the ACME client (HTTP-01 through Traefik) and hands the
-// certificates to Traefik in its dynamic config. Until a real certificate is
-// issued, or when ACME fails, a self-signed placeholder keeps HTTPS working.
+// Package certs keeps a certificate, or a placeholder, for every public hostname.
 package certs
 
 import (
@@ -34,7 +31,7 @@ const (
 	StatusValid       = "valid"        // issued by ACME
 	StatusPending     = "pending"      // self-signed placeholder, ACME attempt due
 	StatusFailed      = "failed"       // ACME failed, retrying with backoff
-	StatusRateLimited = "rate_limited" // the CA rate-limited us (§5.0.2)
+	StatusRateLimited = "rate_limited" // the CA rate-limited us
 	StatusSelfSigned  = "self_signed"  // ACME disabled
 	StatusAwaitingDNS = "awaiting_dns" // an order waits for TXT records
 	StatusVerifying   = "verifying"    // the CA is checking the challenge
@@ -60,7 +57,7 @@ type Config struct {
 }
 
 // View is a certificate as shown in the API (never the key). The first
-// fields are as they always were; the rest (Phase 28) are additive.
+// fields are as they always were; the rest are additive.
 type View struct {
 	Host          string     `json:"host"`
 	Issuer        string     `json:"issuer"`
@@ -111,7 +108,7 @@ type issueFunc func(ctx context.Context, host string) (certPEM, keyPEM []byte, n
 
 type Manager struct {
 	// Standby holds back every write outside the cluster while this
-	// controller does not own it (Phase 29c); may be nil.
+	// controller does not own it; may be nil.
 	Standby func() (string, bool)
 	st      *store.Store
 	box     *secrets.Box
@@ -383,10 +380,8 @@ func selfSigned(host string, now time.Time) (certPEM, keyPEM []byte, notAfter ti
 		pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kder}), notAfter, nil
 }
 
-// Pin returns the public-key pin ("sha256//<base64>", as curl's
-// --pinnedpubkey takes it) of host's certificate while it is self-signed,
-// and "" once a CA issued it. Join commands carry the pin so new nodes can
-// verify the controller on a private network where ACME cannot issue.
+// Pin returns host's public-key pin while it is self-signed. Join commands carry
+// it so new nodes can verify the controller where ACME cannot issue.
 func (m *Manager) Pin(host string) string {
 	m.mu.Lock()
 	e, ok := m.cache[host]
@@ -398,8 +393,8 @@ func (m *Manager) Pin(host string) string {
 	return pin
 }
 
-// SelfSignedPEM returns host's certificate while it is self-signed, for
-// clients that must be told to trust it (Docker on nodes, §5.9), else "".
+// SelfSignedPEM returns host's certificate while self-signed, else "", for
+// clients that must be told to trust it.
 func (m *Manager) SelfSignedPEM(host string) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()

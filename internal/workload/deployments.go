@@ -13,7 +13,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Cause says what started a deployment (Phase 15a).
+// Cause says what started a deployment.
 type Cause struct {
 	Trigger string // store.Trigger*
 	BuildID string
@@ -28,10 +28,8 @@ func WithCause(ctx context.Context, c Cause) context.Context {
 
 type holdKey struct{}
 
-// WithHeldFirstDeploy makes a service created under ctx wait for its
-// pre-deploy jobs before its first tasks start: the caller adds the jobs,
-// then starts them with DeployHooks.RunPreDeploy for the service's
-// deployment.
+// WithHeldFirstDeploy holds a new service's first tasks until the caller has added
+// pre-deploy jobs and started them with RunPreDeploy.
 func WithHeldFirstDeploy(ctx context.Context) context.Context {
 	return context.WithValue(ctx, holdKey{}, true)
 }

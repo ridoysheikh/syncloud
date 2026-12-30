@@ -1,7 +1,4 @@
-// Package store owns the controller's SQLite database (D5).
-//
-// Writes go through a single connection so they are serialized; reads use a
-// separate pool. Both run in WAL mode.
+// Package store owns SQLite: one writer connection, a separate read pool, WAL mode.
 package store
 
 import (

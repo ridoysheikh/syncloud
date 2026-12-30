@@ -13,7 +13,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
-// Ports and domains (Phase 15c).
+// Ports and domains.
 
 func (s *Server) base() string {
 	if s.domains == nil {

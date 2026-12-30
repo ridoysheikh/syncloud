@@ -11,7 +11,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
-// Project settings (Phase 15d): cloning environments, deploy policy and
+// Project settings: cloning environments, deploy policy and
 // deleting projects with everything in them.
 
 // cloneEnvironment creates environment name as a copy of from: shared

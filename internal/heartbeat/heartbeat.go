@@ -1,6 +1,4 @@
-// Package heartbeat calls an address you choose while the controller is
-// healthy. Whoever watches that address (a ping service, the watchdog) tells
-// you when the calls stop, which the cluster cannot do once it is dead.
+// Package heartbeat calls a chosen address while healthy, so silence is noticed.
 package heartbeat
 
 import (

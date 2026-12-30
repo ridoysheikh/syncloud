@@ -1,4 +1,4 @@
-// Package probe tests a load balancer from this node (Phase 30c).
+// Package probe tests a load balancer from this node.
 package probe
 
 import (

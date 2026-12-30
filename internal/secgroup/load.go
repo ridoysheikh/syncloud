@@ -55,7 +55,7 @@ func Load(ctx context.Context, st *store.Store) (*Model, error) {
 	for _, sv := range svcs {
 		m.Services = append(m.Services, Service{ID: sv.ID, Project: sv.Project, Env: sv.Environment, Name: sv.Name, IPs: ips[sv.ID]})
 	}
-	// Managed databases (Phase 12) use their own access list instead of
+	// Managed databases use their own access list instead of
 	// their project's groups: a synthesized group attached only to them
 	// lets their members talk to each other and lets the listed peers in.
 	dbs, err := st.ListDatabases(ctx)
@@ -79,7 +79,7 @@ func Load(ctx context.Context, st *store.Store) (*Model, error) {
 			pgIPs = append(pgIPs, ips[d.ID]...)
 		}
 	}
-	// The platform etcd (Phase 13): its members talk to each other, and
+	// The platform etcd: its members talk to each other, and
 	// PostgreSQL members (Patroni) reach its client port.
 	ems, err := st.EtcdMembers(ctx)
 	if err != nil {

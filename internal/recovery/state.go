@@ -1,5 +1,4 @@
-// Package recovery rebuilds a cluster on a new server from its recovery
-// storage (Phase 29c).
+// Package recovery rebuilds a cluster from its recovery storage.
 package recovery
 
 import (
@@ -55,8 +54,8 @@ type State struct {
 	DNSChanged []string   `json:"dnsChanged,omitempty"`
 	Manual     []string   `json:"manual,omitempty"`
 	Items      []Item     `json:"items,omitempty"`
-	// Move: this server is taking over from a controller that is still there
-	// (Phase 29d). It is a drill until what moved is verified.
+	// Move: this server is taking over from a controller that is still there.
+	// It is a drill until what moved is verified.
 	Move *Move `json:"move,omitempty"`
 }
 

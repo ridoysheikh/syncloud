@@ -8,7 +8,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// PostgreSQL is backed up to the recovery storage by default (Phase 29b):
+// PostgreSQL is backed up to the recovery storage by default:
 // new databases from creation, existing ones one at a time.
 
 // recoveryBackup is the default backup of a database in the recovery
@@ -113,11 +113,8 @@ func (m *Manager) protect(ctx context.Context, id string) error {
 	return nil
 }
 
-// Rolling reports whether any database is changing: a member is not running
-// Rolling reports whether a database is changing: a member starting on a
-// connected node, or a rollout under way. A member that is stuck (failed, or
-// waiting for a node that is gone) does not count, nor does its database's
-// rollout: it would hold back every other database for good.
+// Rolling reports whether a database is changing. A stuck member does not count:
+// it would hold back every other database for good.
 func (m *Manager) Rolling(ctx context.Context) bool {
 	members, err := m.st.AllDatabaseMembers(ctx)
 	if err != nil {

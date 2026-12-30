@@ -1,5 +1,4 @@
-// Package readiness lists what would fail badly: the weak points of a cluster,
-// before one of them fails.
+// Package readiness lists a cluster's weak points before one fails.
 package readiness
 
 import (

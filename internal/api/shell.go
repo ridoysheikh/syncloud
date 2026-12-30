@@ -10,7 +10,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Cloud Shell (§7.1): a terminal in the dashboard with synctl signed in as
+// Cloud Shell: a terminal in the dashboard with synctl signed in as
 // the user, through temporary credentials (1 hour) that carry the user's
 // own permissions.
 

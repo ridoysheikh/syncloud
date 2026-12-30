@@ -287,7 +287,7 @@ type Certificate struct {
 	Failures      int        `json:"failures"`
 	NextAttemptAt *time.Time `json:"nextAttemptAt"`
 	UpdatedAt     time.Time  `json:"updatedAt"`
-	// Phase 28 (additive): the key, what it covers and whether somebody asked for it.
+	// Additive: the key, what it covers and whether somebody asked for it.
 	ID      string   `json:"id"`
 	Names   []string `json:"names"`
 	Managed bool     `json:"managed"`
@@ -356,7 +356,7 @@ func (c *Client) RunBackup(ctx context.Context) (BackupObject, error) {
 	return out, c.Do(ctx, "POST", "/api/v1/backups", nil, &out)
 }
 
-// SMTP is the platform mail server (Phase 20a).
+// SMTP is the platform mail server.
 type SMTP struct {
 	Configured  bool   `json:"configured,omitempty"`
 	Host        string `json:"host"`
@@ -394,7 +394,7 @@ func (c *Client) TestSMTP(ctx context.Context, to string) (sendErr string, err e
 	return out.Error, err
 }
 
-// Branding is the workspace name, title and logo (Phase 21).
+// Branding is the workspace name, title and logo.
 type Branding struct {
 	Name    string `json:"name"`
 	Title   string `json:"title"`
@@ -1020,7 +1020,7 @@ func (c *Client) ListServiceDomains(ctx context.Context, project, env, name stri
 }
 
 // DomainOptions are a custom domain's path prefix, prefix stripping and
-// redirect (Phase 15c).
+// redirect.
 type DomainOptions struct {
 	Path        string `json:"path,omitempty"`
 	StripPrefix bool   `json:"stripPrefix,omitempty"`
@@ -1048,7 +1048,7 @@ type PortRoute struct {
 	Address    string   `json:"address"`
 	Allow      []string `json:"allow"`
 	// PortMode is auto (from the range) or chosen; ProxyProtocol and TLS
-	// are a tcp port's options (Phase 26).
+	// are a tcp port's options.
 	PortMode      string `json:"portMode"`
 	ProxyProtocol bool   `json:"proxyProtocol"`
 	TLS           string `json:"tls"`
@@ -1529,8 +1529,8 @@ type Metrics struct {
 	Charts map[string][]MetricSeries `json:"charts"`
 }
 
-// Metrics charts a service (a series per task) or, with service "", a whole
-// environment (a series per service). rng is 15m, 1h, 6h, 24h or 7d.
+// Metrics charts a service, or an environment when service is "".
+// rng is 15m, 1h, 6h, 24h or 7d.
 func (c *Client) Metrics(ctx context.Context, project, env, service, rng string) (Metrics, error) {
 	var out Metrics
 	path := "/api/v1/projects/" + url.PathEscape(project) + "/environments/" + url.PathEscape(env)
@@ -1598,7 +1598,7 @@ func (c *Client) TrafficMap(ctx context.Context) ([]TrafficMapRoute, error) {
 	return out.Routes, c.Do(ctx, "GET", "/api/v1/traffic/map", nil, &out)
 }
 
-// ScalingPolicy is a target tracking policy (§5.5).
+// ScalingPolicy is a target tracking policy.
 type ScalingPolicy struct {
 	Enabled          bool      `json:"enabled"`
 	Min              int       `json:"min"`
@@ -1829,7 +1829,7 @@ func (c *Client) StartRegistryCleanup(ctx context.Context) (GCRun, error) {
 	return out, c.Do(ctx, "POST", "/api/v1/registry/gc", nil, &out)
 }
 
-// RegistryStorageTarget is where the registry keeps images (Phase 19).
+// RegistryStorageTarget is where the registry keeps images.
 type RegistryStorageTarget struct {
 	Driver   string `json:"driver"` // disk | s3
 	Endpoint string `json:"endpoint,omitempty"`
@@ -1949,7 +1949,7 @@ func (c *Client) CheckImage(ctx context.Context, project, env, service string) (
 	return out, c.Do(ctx, "POST", svcPath(project, env, service)+"/auto-deploy/check", nil, &out)
 }
 
-// FirewallSSH is the built-in SSH access of every node (Phase 24).
+// FirewallSSH is the built-in SSH access of every node.
 type FirewallSSH struct {
 	Ports      []int    `json:"ports"`
 	Sources    []string `json:"sources"`
@@ -2039,7 +2039,7 @@ func (c *Client) GetNodeFirewall(ctx context.Context, nodeID string) (NodeFirewa
 	return out, c.Do(ctx, "GET", "/api/v1/nodes/"+url.PathEscape(nodeID)+"/firewall", nil, &out)
 }
 
-// ProtectionSpec is a project's traffic protection (Phase 25).
+// ProtectionSpec is a project's traffic protection.
 type ProtectionSpec struct {
 	Enabled   bool `json:"enabled"`
 	RateLimit struct {

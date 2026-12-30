@@ -16,7 +16,7 @@ type Talker struct {
 	TxBps float64 `json:"txBps"`
 }
 
-// NetworkResult is the Network › Traffic data (§8.4): per-node throughput on
+// NetworkResult is the Network › Traffic data: per-node throughput on
 // all interfaces and over the mesh, and the busiest services and tasks.
 type NetworkResult struct {
 	Result

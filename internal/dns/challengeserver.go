@@ -42,11 +42,8 @@ func (s *Service) ChallengeServer(ctx context.Context) (ServerView, error) {
 	return v, nil
 }
 
-// ConfigureChallengeServer turns the server on for the controller's public
-// address (the zone sslip.io delegates to it: _acme-challenge.<ip>.sslip.io)
-// or off. Nothing has to be created at any DNS host.
-//
-// pinned: the address was given by hand, so FollowChallengeServerIP keeps it.
+// ConfigureChallengeServer turns the server on for _acme-challenge.<ip>.sslip.io
+// or off. pinned keeps a hand-given address.
 func (s *Service) ConfigureChallengeServer(ctx context.Context, enabled bool, ip string, pinned bool) (ServerView, error) {
 	if s.Builtin == nil {
 		return ServerView{}, invalid("the challenge server is not available in this build")

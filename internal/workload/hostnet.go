@@ -8,10 +8,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// NetworkHost runs a service's tasks on their node's own network: nothing
-// translates or proxies the traffic, so the app is reached at the node's IP
-// on whatever ports it opens. The service's ports say which of them the
-// node's firewall lets in. Only one task per node can hold a port.
+// NetworkHost runs tasks on the node's own network, one task per node per port.
 const NetworkHost = "host"
 
 // MaxRange is the most ports one range may open on the host network.

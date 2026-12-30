@@ -1,6 +1,6 @@
 package sysinfo
 
-// Where the server is, from its provider's metadata service (Phase 30b). Read
+// Where the server is, from its provider's metadata service. Read
 // once when the agent starts; no answer means unknown.
 
 import (

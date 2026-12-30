@@ -12,7 +12,7 @@ import (
 //go:embed assets/join.sh
 var joinScript string
 
-// handleJoinScript serves the worker installer (§6.1) with this controller's
+// handleJoinScript serves the worker installer with this controller's
 // public URL filled in.
 func (s *Server) handleJoinScript(w http.ResponseWriter, r *http.Request) {
 	scheme := "http"

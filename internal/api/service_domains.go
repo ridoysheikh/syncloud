@@ -18,8 +18,7 @@ import (
 type domainCheck struct {
 	Host     string `json:"host"`
 	Expected string `json:"expected"` // the first public IP an A record must point to
-	// Targets are every IP the host must resolve to: the project's load
-	// balancers, or the controller (D22); Missing are those it does not.
+	// Targets are the IPs the host must resolve to; Missing are those it does not.
 	Targets   []string `json:"targets"`
 	Missing   []string `json:"missing"`
 	Addresses []string `json:"addresses"` // what the host resolves to now

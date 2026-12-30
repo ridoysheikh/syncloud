@@ -8,7 +8,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/recovery"
 )
 
-// A cluster being recovered on a new server (Phase 29c).
+// A cluster being recovered on a new server.
 
 // Recovery shows a recovery's progress and tries failed items again.
 type Recovery interface {

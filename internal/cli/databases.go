@@ -33,7 +33,7 @@ type dbView struct {
 			Enabled    bool     `json:"enabled"`
 			Allow      []string `json:"allow"`
 			RequireTLS bool     `json:"requireTls"`
-			// Sent back unchanged they keep the ports (Phase 26).
+			// Sent back unchanged they keep the ports.
 			Port         int    `json:"port,omitempty"`
 			ReadPort     int    `json:"readPort,omitempty"`
 			PortMode     string `json:"portMode,omitempty"`

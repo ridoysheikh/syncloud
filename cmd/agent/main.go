@@ -1,7 +1,4 @@
-// Command syncloud-agent runs on every node (§6).
-//
-//	syncloud-agent join --controller URL --token SYN-JOIN-… [--name NAME]
-//	syncloud-agent run
+// Command syncloud-agent runs on every node.
 package main
 
 import (
@@ -127,7 +124,7 @@ func run(args []string) error {
 		return nil
 
 	case "upgrade-guard":
-		// Started by the agent itself before it replaces its binary (§5.0.1).
+		// Started by the agent itself before it replaces its binary.
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
 		}

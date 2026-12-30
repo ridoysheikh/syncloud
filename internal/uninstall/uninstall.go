@@ -1,6 +1,4 @@
-// Package uninstall removes SynCloud from a host (§5.0.1): services, managed
-// containers, the WireGuard interface, the nftables tables and the ufw rules. Data stays
-// unless purge is set.
+// Package uninstall removes SynCloud from a host; data stays unless purged.
 package uninstall
 
 import (

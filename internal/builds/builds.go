@@ -1,7 +1,4 @@
-// Package builds turns Git commits into images and deployments (§5.8): it
-// polls Git sources (and reacts to webhooks), builds each new commit once
-// with BuildKit as a privileged job run, pushes the image to the private
-// registry and, with auto-deploy, rolls it out as a new revision.
+// Package builds turns Git commits into images and deployments.
 package builds
 
 import (
@@ -32,7 +29,7 @@ import (
 )
 
 const (
-	// BuildKitImage is pinned per release (§5.0 release manifest).
+	// BuildKitImage is pinned per release.
 	BuildKitImage = "moby/buildkit:v0.25.1"
 	// StaticImage serves static sites (index.html, no Dockerfile).
 	StaticImage = "nginx:1.29-alpine"
@@ -77,13 +74,13 @@ type Config struct {
 	SelfSignedCA func(host string) string
 }
 
-// Connections resolves Git provider connections (§5.8).
+// Connections resolves Git provider connections.
 type Connections interface {
 	Provider(ctx context.Context, idOrName string) (store.GitConnection, gitprovider.Provider, error)
 }
 
 type Manager struct {
-	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// Hold reports whether a kind of work waits for a recovery;
 	// may be nil.
 	Hold func(kind string) bool
 	// Connections lets sources name a repository of a connected provider
@@ -523,10 +520,8 @@ func (m *Manager) poll(ctx context.Context) {
 // with ("" = build in any case).
 type candidate struct{ ref, sha, base string }
 
-// decide compares the matching refs with the last seen commits: a changed
-// ref is built against its previous commit (path filters), a new branch or
-// tag is built in full. The first check only builds the branch, and only
-// when it is not a pattern.
+// decide builds a changed ref against its previous commit, a new one in full.
+// The first check only builds the branch, unless it is a pattern.
 func decide(g store.GitSource, matched map[string]string, forced bool) []candidate {
 	branchRef := "refs/heads/" + g.Branch
 	literal := !gitremote.IsPattern(g.Branch)
@@ -639,10 +634,8 @@ func (m *Manager) enqueue(ctx context.Context, g store.GitSource, ref, sha, base
 	return b, nil
 }
 
-// BuildNow queues a commit: the head of ref (a branch or tag name, or a
-// full refs/heads/… or refs/tags/… ref; "" means the source's branch) or
-// the given sha. Path filters do not apply, and a commit built before is
-// built again (a rebuild picks up changed build settings and variables).
+// BuildNow queues the head of ref ("" = the source's branch) or sha, ignoring path
+// filters. A rebuild picks up changed build settings and variables.
 func (m *Manager) BuildNow(ctx context.Context, sv store.Service, ref, sha string) (store.Build, error) {
 	g, err := m.st.GitSourceByService(ctx, sv.ID)
 	if err != nil {
@@ -711,7 +704,7 @@ func (m *Manager) startQueued(ctx context.Context) {
 			break
 		}
 		if m.BuildSlots != nil {
-			// A project at its concurrent-builds quota waits in the queue (§7.2).
+			// A project at its concurrent-builds quota waits in the queue.
 			if p, limit := m.BuildSlots(ctx, b.ServiceID); limit > 0 {
 				if perProject[p] >= limit {
 					continue
@@ -982,7 +975,7 @@ func (m *Manager) kickQueue() {
 func (m *Manager) built(ctx context.Context, b store.Build) {
 	state, desc := gitprovider.StateSuccess, "Built; deploy it from the dashboard"
 	g, err := m.st.GitSourceByService(ctx, b.ServiceID)
-	// The environment's policy (Phase 15d): auto-deploy off, or locked.
+	// The environment's policy: auto-deploy off, or locked.
 	if err == nil && g.AutoDeploy {
 		if sv, serr := m.st.ServiceByID(ctx, b.ServiceID); serr == nil {
 			if e, eerr := m.st.EnvironmentByID(ctx, sv.EnvironmentID); eerr == nil {

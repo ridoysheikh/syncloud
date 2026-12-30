@@ -1,5 +1,4 @@
-// Package quota enforces per-project quotas at admission and meters usage
-// (§7.2).
+// Package quota enforces and meters per-project quotas.
 package quota
 
 import (

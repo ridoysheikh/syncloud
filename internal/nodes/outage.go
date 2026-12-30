@@ -102,9 +102,7 @@ func (r *Registry) holdSilent(now time.Time) {
 	}
 }
 
-// judge decides what to do with the held nodes: keep them all while the
-// controller itself is cut off, keep those that answer on the private network,
-// and release the others a minute after they are confirmed gone. It calls
+// judge keeps held nodes while we are cut off or they answer privately. It calls
 // Online and Answers without holding r.mu.
 func (r *Registry) judge(ctx context.Context) {
 	now := r.now()

@@ -1,6 +1,4 @@
-// What a standby serves on its own loopback (Phase 30g): its registry and
-// load balancer reach the leader through it, and images can still be pulled
-// while no leader answers.
+// A standby's loopback keeps images pullable while no leader answers.
 
 package main
 
@@ -29,10 +27,8 @@ import (
 
 const registryTokenPath = "/api/v1/registry/token"
 
-// standbyAPI passes token requests and registry notifications to the leader
-// (leader is its private address, "" when none is known). When it does not
-// answer, local gives out pull tokens; a notification is kept by the
-// registry and sent again.
+// standbyAPI passes token requests and registry notifications to the leader, and
+// hands out pull tokens itself when the leader does not answer.
 func standbyAPI(leader func() string, local http.Handler, log *slog.Logger) http.Handler {
 	transport := &http.Transport{DialContext: (&net.Dialer{Timeout: 2 * time.Second}).DialContext,
 		ResponseHeaderTimeout: 5 * time.Second, IdleConnTimeout: 30 * time.Second}

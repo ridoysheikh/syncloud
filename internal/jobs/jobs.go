@@ -1,6 +1,4 @@
-// Package jobs runs tasks to completion (§5.11): one-off runs, scheduled
-// (cron) jobs and pre-/post-deploy hooks. Runs reuse the scheduler, agents and
-// logs of services; a run is a task whose ID starts with "run_".
+// Package jobs runs one-off, cron and deploy hook tasks; run IDs start "run_".
 package jobs
 
 import (
@@ -132,7 +130,7 @@ type RunView struct {
 }
 
 type Manager struct {
-	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// Hold reports whether a kind of work waits for a recovery;
 	// may be nil.
 	Hold func(kind string) bool
 	// ServiceHeld reports whether a recovery holds a service, and why.
@@ -145,7 +143,7 @@ type Manager struct {
 	log         *slog.Logger
 	now         func() time.Time
 
-	// AdmitCount checks a quota before a new job is stored (§7.2).
+	// AdmitCount checks a quota before a new job is stored.
 	AdmitCount func(ctx context.Context, envID, what string) error
 	// OnRunAddress is called when a run's container address becomes known.
 	OnRunAddress func()
@@ -153,7 +151,7 @@ type Manager struct {
 	OnFinished func(ctx context.Context, run store.JobRun)
 }
 
-// TriggerBuild marks BuildKit runs (§5.8): they run privileged on the host
+// TriggerBuild marks BuildKit runs: they run privileged on the host
 // network, which user jobs never can.
 const TriggerBuild = "build"
 
@@ -163,7 +161,7 @@ func (m *Manager) StartBuild(ctx context.Context, sv store.Service, spec workloa
 	return m.start(ctx, t, TriggerBuild, 1, "")
 }
 
-// TriggerCheck marks after-build checks (Phase 15b): the service's task
+// TriggerCheck marks after-build checks: the service's task
 // definition with a freshly built image, run before it is deployed.
 const TriggerCheck = "post-build"
 
@@ -457,7 +455,7 @@ func (m *Manager) onTaskStatus(node store.Node, s *agentv1.TaskStatus) {
 				sv := m.svcFor(ctx, run)
 				_ = m.st.AssignAddress(ctx, ip, run.ID, sv.Project+"/"+sv.Environment+"/"+sv.Name, node.ID, m.now().UTC())
 				if m.OnRunAddress != nil {
-					m.OnRunAddress() // security group sets include job runs (§8.3)
+					m.OnRunAddress() // security group sets include job runs
 				}
 			}
 		}

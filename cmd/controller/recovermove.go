@@ -17,7 +17,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/version"
 )
 
-// Taking a cluster over from a controller that still runs (Phase 29d).
+// Taking a cluster over from a controller that still runs.
 
 type moveOptions struct {
 	from, pin, tokenFile, keyFile, dataDir, envFile, agentDir, publicIP string
@@ -40,10 +40,8 @@ func receiverID(token string) string {
 	return "srv_" + hex.EncodeToString(sum[:12])
 }
 
-// recoverMove checks that this server can do its part, copies the databases
-// while the old cluster runs, has the old controller stop its writes and make
-// a final backup, and restores that. The controller, once started, verifies
-// the data and only then takes the cluster over.
+// recoverMove copies databases while the old cluster runs, then has it stop writes,
+// back up and restores that. The data is verified before the takeover.
 func recoverMove(o moveOptions) error {
 	ctx, cancel := context.WithTimeout(context.Background(), moveWait)
 	defer cancel()

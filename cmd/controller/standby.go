@@ -1,5 +1,4 @@
-// Standby controllers (Phase 30d): this server either leads, and keeps the
-// standbys' copies up to date, or follows until it is elected.
+// A controller either leads or follows until it is elected.
 
 package main
 
@@ -414,10 +413,8 @@ func (h *standbys) endpoints(ctx context.Context, st *store.Store, leader string
 	return controlEndpoints(c.Voters, leader, nets)
 }
 
-// controlEndpoints are where the next leader could be: every other standby,
-// on the private network (it outlives the leader) and on its public address.
-// Both are checked by the name every gateway certificate carries, so they
-// work whichever server's certificate answers.
+// controlEndpoints are where the next leader could be, private and public. Either
+// certificate works: both carry the gateway name.
 func controlEndpoints(voters []ha.Voter, leader string, nets []store.NodeNetwork) []api.GatewayEndpoint {
 	var out []api.GatewayEndpoint
 	for _, v := range voters {

@@ -17,10 +17,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// handleRegistryToken implements the Docker registry token endpoint (§5.9).
-// `docker login registry.<base-domain>` sends Basic credentials:
-//   - username = access key ID, password = its secret, or
-//   - any username, password = personal access token (syn_pat_…).
+// handleRegistryToken is the Docker token endpoint. The password is an access key
+// secret (username: its ID) or a personal access token.
 func (s *Server) handleRegistryToken(w http.ResponseWriter, r *http.Request) {
 	if s.registry == nil {
 		writeError(w, http.StatusNotFound, CodeNotFound, "registry is not enabled")
@@ -180,7 +178,7 @@ func (s *Server) registryErr(w http.ResponseWriter, err error) {
 	}
 }
 
-// handleRegistryInfo tells clients how to push (§5.10 push commands).
+// handleRegistryInfo tells clients how to push.
 func (s *Server) handleRegistryInfo(w http.ResponseWriter, r *http.Request) {
 	host := ""
 	if s.domains != nil {

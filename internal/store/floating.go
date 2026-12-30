@@ -1,6 +1,6 @@
 package store
 
-// Floating IPs (Phase 30c): addresses that are moved between the servers of a
+// Floating IPs: addresses that are moved between the servers of a
 // load balancer.
 
 import (

@@ -9,8 +9,7 @@ import (
 	"time"
 )
 
-// Profile holds one named set of connection settings in ~/.syncloud/credentials
-// (like `aws configure`, §7.1).
+// Profile is a named set of connection settings in ~/.syncloud/credentials.
 type Profile struct {
 	Endpoint        string `json:"endpoint"`
 	AccessKeyID     string `json:"accessKeyId,omitempty"`

@@ -75,9 +75,8 @@ func (s *Server) handleGetProjectIngress(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, s.ingressView(r, p))
 }
 
-// handleSetProjectIngress chooses the nodes that serve a project's public
-// traffic (empty = the controller and edge pools, D22). The previous
-// ingress keeps serving each custom domain until its DNS moves.
+// handleSetProjectIngress picks the nodes for a project's public traffic. The
+// previous ones keep serving custom domains until their DNS moves.
 func (s *Server) handleSetProjectIngress(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.project(w, r)
 	if !ok || !s.requireIngress(w) {

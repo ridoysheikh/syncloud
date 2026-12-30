@@ -165,7 +165,7 @@ func (a *app) jobsCmd() *cobra.Command {
 	return j
 }
 
-// runCmd is `synctl run service/NAME -- COMMAND…` (§5.11 one-off task).
+// runCmd is `synctl run service/NAME -- COMMAND…`, a one-off task.
 func (a *app) runCmd() *cobra.Command {
 	var s scope
 	var detach bool

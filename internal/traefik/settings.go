@@ -13,10 +13,8 @@ import (
 // SettingGlobal holds the global Traefik settings as JSON.
 const SettingGlobal = "traefik.settings"
 
-// Settings are the cluster-wide Traefik options (§5.7) for every replica,
-// on the controller and on edge nodes. The static ones become command-line
-// flags, so changing them restarts Traefik; the dynamic ones are part of
-// the served configuration and apply within seconds.
+// Settings apply to every replica: static ones restart Traefik, dynamic ones apply
+// within seconds.
 type Settings struct {
 	// Static: entrypoints and proxy behaviour.
 	LogLevel string `json:"logLevel"` // DEBUG | INFO | WARN | ERROR
@@ -51,7 +49,7 @@ type Settings struct {
 	Compress       bool `json:"compress"`    // gzip/brotli/zstd responses
 	MaxBodyMB      int  `json:"maxBodyMb"`   // request body limit, 0 = unlimited
 
-	// The linked provider load balancers (Phase 30c), not settings anyone
+	// The linked provider load balancers, not settings anyone
 	// types: who else may send the PROXY protocol, and X-Forwarded-*.
 	ProxyFrom     []string `json:"-"`
 	ForwardedFrom []string `json:"-"`
@@ -239,7 +237,7 @@ func WithStatic(base []string, s Settings) []string {
 }
 
 // Entrypoints are the flags of extra TCP entrypoints (name -> address),
-// sorted by name: the public database endpoints (Phase 12e).
+// sorted by name: the public database endpoints.
 func Entrypoints(addrs map[string]string) []string {
 	names := make([]string, 0, len(addrs))
 	for n := range addrs {

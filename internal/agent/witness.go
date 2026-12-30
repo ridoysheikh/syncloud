@@ -11,7 +11,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/ha"
 )
 
-// witness is this node's vote in the controller election (Phase 30d): a small
+// witness is this node's vote in the controller election: a small
 // part that holds no copy of the state and no secrets. The voter list is kept
 // on disk, so it votes while there is no controller.
 type witness struct {

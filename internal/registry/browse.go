@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// Browser reads the registry's contents for the dashboard (§5.10), with
+// Browser reads the registry's contents for the dashboard, with
 // tokens the controller issues to itself.
 type Browser struct {
 	URL    string // e.g. http://127.0.0.1:5000
@@ -376,11 +376,8 @@ func (b *Browser) DeleteTag(ctx context.Context, repo, tag string) error {
 	return nil
 }
 
-// DeleteRepository removes every tag of a repository, the build cache
-// included, and returns how many tags it removed. Tags sharing a digest go
-// with the first one deleted, so a tag already gone is not an error. Layers
-// stay on disk until registry garbage collection. A tag that cannot be
-// deleted stops the run: the repository is only reported empty when it is.
+// DeleteRepository removes every tag and returns the count; an already gone tag is
+// fine. Layers stay until garbage collection.
 func (b *Browser) DeleteRepository(ctx context.Context, repo string) (int, error) {
 	tags, err := b.tags(ctx, repo)
 	if err != nil {
@@ -438,10 +435,7 @@ func isManifestType(mt string) bool {
 	return strings.Contains(mt, "manifest") || strings.Contains(mt, "image.index")
 }
 
-// footprint lists the blobs ref (a tag or digest) holds in the registry,
-// the manifest documents included and the first entry being ref's own
-// manifest. Indexes are followed down to their platforms' manifests and
-// attestations, so the sum is what deleting ref could free.
+// footprint lists the blobs ref holds, its manifest first: what deleting it frees.
 func (b *Browser) footprint(ctx context.Context, repo, ref string, depth int) ([]Blob, error) {
 	m, digest, _, err := b.manifest(ctx, repo, ref)
 	if err != nil {

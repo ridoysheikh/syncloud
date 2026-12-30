@@ -12,7 +12,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// Middleware presets (§5.7): the toggles users attach to services, rendered
+// Middleware presets: the toggles users attach to services, rendered
 // into Traefik middlewares. A route applies them in a fixed order, so access
 // checks run before anything else.
 var PresetTypes = []string{
@@ -24,7 +24,7 @@ type RateLimit struct {
 	Burst           int              `json:"burst"`
 	Period          string           `json:"period,omitempty"`
 	SourceCriterion *SourceCriterion `json:"sourceCriterion,omitempty"`
-	// Redis shares the counters between Traefik replicas (Phase 25).
+	// Redis shares the counters between Traefik replicas.
 	Redis *RateLimitRedis `json:"redis,omitempty"`
 }
 

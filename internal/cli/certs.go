@@ -12,7 +12,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Certificates a person asks for: authorities, wildcards, import, CSR (Phase 28).
+// Certificates a person asks for: authorities, wildcards, import, CSR.
 
 type certRow struct {
 	ID          string   `json:"id"`

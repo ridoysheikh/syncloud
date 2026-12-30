@@ -1,6 +1,4 @@
-// Package events is the controller's in-process event bus (replaces Postgres
-// LISTEN/NOTIFY, D5). Subscribers that fall behind lose events rather than
-// blocking publishers.
+// Package events is an in-process bus; slow subscribers lose events.
 package events
 
 import (

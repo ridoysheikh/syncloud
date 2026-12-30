@@ -10,10 +10,8 @@ import (
 	"github.com/minio/minio-go/v7"
 )
 
-// Retention deletes old backups in its folder, whoever made them. A folder
-// with another cluster's backups, such as a lost cluster's storage given to
-// a new install, is therefore refused: those backups hold the only keys to
-// that cluster's data.
+// Retention deletes anyone's old backups, so a folder holding another cluster's is
+// refused: they are the only keys to its data.
 
 // ErrForeignBackups: the folder holds another cluster's backups.
 var ErrForeignBackups = errors.New("this folder already holds the backups of another SynCloud cluster")

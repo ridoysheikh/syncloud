@@ -1,7 +1,4 @@
-// Package lbhealth watches every load balancer from outside (Phase 30c):
-// nodes in other places open TLS to each public address, and one decision,
-// which addresses are healthy, drives DNS, floating IPs and provider load
-// balancers.
+// Package lbhealth has nodes elsewhere check each load balancer from outside.
 package lbhealth
 
 import (

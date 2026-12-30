@@ -1,7 +1,4 @@
-// Package s3 manages S3 endpoints, service bindings and the bucket browser
-// (§16). SynCloud has no shared volumes: anything shared or durable goes to
-// an S3-compatible store, external (AWS, R2, B2, …) or self-hosted (MinIO or
-// Garage deployed as a service and registered here like any other).
+// Package s3 manages S3 endpoints, bindings and the bucket browser.
 package s3
 
 import (

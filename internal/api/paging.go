@@ -6,7 +6,7 @@ import (
 	"strconv"
 )
 
-// Cursor pagination for history lists (§14): ?limit=N&before=<cursor>, where
+// Cursor pagination for history lists: ?limit=N&before=<cursor>, where
 // the cursor is the ID of the last item already seen. Responses are
 // {items, next}; next is the cursor of the following page ("" at the end).
 

@@ -15,10 +15,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/system"
 )
 
-// A file is copied out of the server's container over the exec relay, which
-// drops output a slow reader does not take. So it is read in pieces the relay
-// can hold whole, each piece collected before it is passed on, and the result
-// is compared with the file's size and checksum in the container.
+// The exec relay drops output a slow reader misses, so files are copied in pieces
+// and checked against their size and checksum.
 
 // fetchChunk is one piece: far less than the relay's buffer.
 const fetchChunk = 512 << 10

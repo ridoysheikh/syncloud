@@ -1,6 +1,4 @@
-// Package regmaint keeps the private registry tidy (§5.10): it applies
-// repository lifecycle policies and then runs registry garbage collection,
-// on a schedule or on demand, and logs every run.
+// Package regmaint runs registry lifecycle policies and garbage collection.
 package regmaint
 
 import (
@@ -51,11 +49,11 @@ type ErrInvalid struct{ Err error }
 func (e ErrInvalid) Error() string { return e.Err.Error() }
 
 type Manager struct {
-	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// Hold reports whether a kind of work waits for a recovery;
 	// may be nil.
 	Hold func(kind string) bool
 	// Standby holds back every write outside the cluster while this
-	// controller does not own it (Phase 29c); may be nil.
+	// controller does not own it; may be nil.
 	Standby func() (string, bool)
 	st      *store.Store
 	browser *registry.Browser
@@ -218,9 +216,7 @@ func (r refs) checker(repo string, images []registry.Image) func(string) bool {
 	return func(d string) bool { return digests[d] }
 }
 
-// inUse collects private-registry images of each service's latest
-// revisions, as many as its project's rollback window (Phase 15a, at least
-// the current and previous one), and of in-flight deployments.
+// inUse collects images of each service's rollback window and running deploys.
 func (m *Manager) inUse(ctx context.Context) (refs, error) {
 	out := refs{}
 	services, err := m.st.ListServices(ctx)
@@ -329,8 +325,8 @@ func (m *Manager) Running() bool {
 	return m.running && !m.switching
 }
 
-// Acquire takes the registry maintenance lock for a storage switch (Phase
-// 19): cleanups and switches never overlap. Release frees it.
+// Acquire takes the maintenance lock for a storage switch, so cleanups and
+// switches never overlap. Release frees it.
 func (m *Manager) Acquire() error { return m.acquire(true) }
 
 func (m *Manager) acquire(switching bool) error {
@@ -607,7 +603,7 @@ var marksRE = regexp.MustCompile(`(\d+) blobs marked, (\d+) blobs and (\d+) mani
 
 // checkMarks runs garbage collection as a dry run first and refuses to
 // collect when it would keep nothing although images exist: an S3 provider
-// that lists objects wrongly makes every blob look unused (Phase 19).
+// that lists objects wrongly makes every blob look unused.
 func (m *Manager) checkMarks(ctx context.Context) error {
 	out, code, err := m.Execute(ctx, []string{"registry", "garbage-collect", "--dry-run", "--delete-untagged", configFile})
 	if err != nil {
@@ -633,10 +629,8 @@ func (m *Manager) checkMarks(ctx context.Context) error {
 	return nil
 }
 
-// SetReadOnly switches every registry in or out of read-only maintenance
-// mode. Read-only waits until every one runs again: when one does not confirm
-// it, all are made writable again and the error names it. Writable again
-// waits for the leader's only.
+// SetReadOnly makes every registry read-only, or all writable again if one does
+// not confirm. Writable again waits only for the leader's.
 func (m *Manager) SetReadOnly(ctx context.Context, ro bool) error {
 	before := map[string]string{}
 	for _, r := range m.sys.Replicas(registryTask) {

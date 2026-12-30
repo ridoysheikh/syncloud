@@ -11,10 +11,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/move"
 )
 
-// A planned move (Phase 29d) is a recovery that starts as a drill limited to
-// what was copied from the old server. Once all of it is shown to be whole,
-// the old controller hands the cluster over and the recovery goes on as a
-// real one.
+// A planned move is a drill until the copy is proven whole, then a real recovery.
 
 // verifying: the old controller still owns the cluster.
 func (s State) verifying() bool { return s.Move != nil && s.Drill }

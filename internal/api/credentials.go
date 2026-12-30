@@ -11,7 +11,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Credentials (§7.1): everyone manages their own; ?userId= manages another
+// Credentials: everyone manages their own; ?userId= manages another
 // user's (e.g. a service account), which needs the action on that user.
 
 // credentialOwner returns whose credentials a request manages.

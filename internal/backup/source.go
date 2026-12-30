@@ -21,8 +21,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// What a recovery needs to find a backup in a storage and to start from it
-// (Phase 29c).
+// What a recovery needs to find a backup in a storage and to start from it.
 
 // ErrWrongRecoveryKey means the recovery key does not open a backup.
 var ErrWrongRecoveryKey = errors.New("the recovery key does not open the backup")
@@ -113,10 +112,7 @@ func Folders(ctx context.Context, cfg Config) (map[string][]Object, error) {
 	return out, nil
 }
 
-// Repoint makes the restored settings in st reach the storage with the
-// access a person gave: the connection backups use gets that address and
-// key, and the settings the folder the backup was found in. endpoint changes
-// a registered connection.
+// Repoint makes the restored settings use the storage access a person gave.
 func Repoint(ctx context.Context, st *store.Store, box *secrets.Box, access Config, endpoint func(ctx context.Context, id string, access Config) error) error {
 	var c Config
 	raw, ok, err := st.GetSetting(ctx, settingConfig)

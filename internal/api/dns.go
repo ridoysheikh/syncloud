@@ -11,7 +11,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Domains, DNS providers and records (Phase 28).
+// Domains, DNS providers and records.
 
 func (s *Server) requireDNS(w http.ResponseWriter) bool {
 	if s.dns == nil {

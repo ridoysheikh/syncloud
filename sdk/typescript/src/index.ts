@@ -1,12 +1,4 @@
-// TypeScript SDK for the SynCloud API (§7.1). Works in browsers, Node 20+,
-// Deno and Bun (fetch and Web Crypto). Requests are signed like synctl does
-// (SYN1-HMAC-SHA256: the secret never travels), or carry a personal access
-// token.
-//
-//   const sc = new SynCloud({ endpoint: "https://203-0-113-10.sslip.io",
-//     accessKeyId: process.env.SYNCLOUD_ACCESS_KEY_ID, secretAccessKey: process.env.SYNCLOUD_SECRET_ACCESS_KEY });
-//   const { items } = await sc.get("/api/v1/services");
-//   await sc.post("/api/v1/projects/shop/environments/production/services/web/scale", { desiredCount: 3 });
+// TypeScript SDK for the SynCloud API (browsers, Node 20+, Deno and Bun).
 
 export interface Credentials {
   endpoint: string;

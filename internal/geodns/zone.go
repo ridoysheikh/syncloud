@@ -1,8 +1,4 @@
-// Package geodns answers DNS for a subdomain handed to the cluster's load
-// balancers (Phase 30e): each visitor gets the nearest load balancers that
-// answer, and it goes on working without the controller.
-//
-// It is authoritative for its zones only and never resolves anything else.
+// Package geodns sends each visitor to the nearest load balancer that answers.
 package geodns
 
 import (

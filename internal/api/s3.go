@@ -16,7 +16,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
-// S3 endpoints, bindings and the bucket browser (§16).
+// S3 endpoints, bindings and the bucket browser.
 
 func (s *Server) requireS3(w http.ResponseWriter) bool {
 	if s.s3 == nil {

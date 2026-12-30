@@ -10,7 +10,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// etcd over long distances (Phase 30f). Its defaults are for one network;
+// etcd over long distances. Its defaults are for one network;
 // members on different continents need more, or they keep electing anew.
 
 const (
@@ -45,10 +45,8 @@ func (m *Manager) loadEtcdBeat(ctx context.Context) (chosen bool) {
 	return true
 }
 
-// retuneEtcd changes the timings when the distance between members calls for
-// more than twice, or less than half, of what they run with. The members then
-// restart one at a time, like for any change. Only a whole, healthy etcd is
-// considered.
+// retuneEtcd changes the timings when member distances call for more than twice or
+// less than half of them, restarting one member at a time.
 func (m *Manager) retuneEtcd(ctx context.Context, members []store.EtcdMember, now time.Time) {
 	if m.Distances == nil || len(members) != etcdSize || !m.etcdAllRunning(members) {
 		m.etcdWantSince = time.Time{}

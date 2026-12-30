@@ -13,7 +13,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Settings are a Git source's build settings (Phase 15b): Nixpacks command
+// Settings are a Git source's build settings: Nixpacks command
 // overrides, build-time variables and after-build checks.
 type Settings struct {
 	// InstallCommand, BuildCommand and StartCommand override what Nixpacks

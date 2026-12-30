@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Database is a managed database (Phase 12). Spec, State and Network are
+// Database is a managed database. Spec, State and Network are
 // JSON owned by package dbs; Secrets are sealed. A standalone database has
 // no environment (EnvironmentID, Project and Environment are "").
 type Database struct {
@@ -49,12 +49,10 @@ type DatabasePublic struct {
 	// RequireTLS refuses plain connections on the dedicated ports.
 	RequireTLS bool `json:"requireTls,omitempty"`
 	// Port and ReadPort are the dedicated read-write and read-only ports,
-	// assigned by the controller while the endpoint is on (Phase 18).
+	// assigned by the controller while the endpoint is on.
 	Port     int `json:"port,omitempty"`
 	ReadPort int `json:"readPort,omitempty"`
-	// PortMode and ReadPortMode say how each was picked: "" or auto (from
-	// the range) or chosen (given by the user, Phase 26). On a change,
-	// "auto" asks for an automatic port again.
+	// PortMode is "auto" (or "") or "chosen"; setting "auto" picks a new port.
 	PortMode     string `json:"portMode,omitempty"`
 	ReadPortMode string `json:"readPortMode,omitempty"`
 }

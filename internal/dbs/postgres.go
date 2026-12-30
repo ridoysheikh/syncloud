@@ -19,10 +19,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
-// PostgreSQL (Phase 13): every data member runs Patroni, which manages
-// Postgres, elects the leader through the platform etcd and fails over on
-// its own. The controller places members, publishes endpoints that follow
-// the leader, and creates the app user and database.
+// Patroni manages Postgres on each data member and fails over through etcd; the
+// controller places members and publishes leader endpoints.
 
 const (
 	PostgresPort  = 5432
@@ -51,17 +49,16 @@ type PostgresSpec struct {
 	Synchronous bool `json:"synchronous"`
 	// MaxConnections defaults from memory.
 	MaxConnections int `json:"maxConnections"`
-	// Extensions are the enabled add-ons (§13c2); nil on clusters from
-	// before them means all.
+	// Extensions are the enabled add-ons; nil (older clusters) means all.
 	Extensions store.NullList[string] `json:"extensions"`
 	// Parameters override PostgreSQL settings from the curated catalog.
 	Parameters map[string]string `json:"parameters,omitempty"`
 	// Replication is how members replicate and fail over.
 	Replication *PgReplicationSpec `json:"replication,omitempty"`
-	// Backup turns on WAL archiving and base backups to S3 (Phase 13c).
+	// Backup turns on WAL archiving and base backups to S3.
 	Backup *PgBackupSpec `json:"backup,omitempty"`
 	// BackupOff: backups were turned off on purpose, so the recovery
-	// storage is not used by default (Phase 29b).
+	// storage is not used by default.
 	BackupOff bool `json:"backupOff,omitempty"`
 }
 
@@ -140,7 +137,7 @@ func etcdUser(d store.Database) string { return "pg_" + strings.TrimPrefix(d.ID,
 func patroniConfig(d store.Database, spec Spec, st State, sec Secrets, mb store.DatabaseMember, etcdHosts []string) []byte {
 	self := memberHost(d, mb.Kind, mb.Ordinal)
 	var dcs any = json.RawMessage(st.BootstrapDCS)
-	if st.BootstrapDCS == "" { // clusters from before §13c2
+	if st.BootstrapDCS == "" { // clusters from before add-ons
 		dcs = pgDynamicConfig(d, spec, st)
 	}
 	cfg := map[string]any{

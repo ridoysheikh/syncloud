@@ -1,9 +1,5 @@
-// Package geodb keeps the table the name servers locate visitors with
-// (Phase 30e): DB-IP's free city database, reduced to network → rounded
-// coordinates. The leader fetches it once a month.
-//
-// IP geolocation by DB-IP (https://db-ip.com), CC BY 4.0: the dashboard
-// shows the credit.
+// Package geodb keeps the visitor location table from DB-IP's free database
+// (https://db-ip.com, CC BY 4.0; the dashboard shows the credit).
 package geodb
 
 import (

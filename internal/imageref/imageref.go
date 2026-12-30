@@ -1,6 +1,4 @@
-// Package imageref resolves an image tag to the digest it points to now,
-// from any registry speaking the Docker Registry HTTP API v2 (Docker Hub,
-// GHCR, ECR, GitLab, Harbor, …), anonymously or with stored credentials.
+// Package imageref resolves an image tag to its current digest.
 package imageref
 
 import (

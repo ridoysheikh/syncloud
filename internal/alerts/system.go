@@ -11,7 +11,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// System rule types (Phase 20b) watch the platform itself rather than a
+// System rule types watch the platform itself rather than a
 // service. Their data comes from Sources, set by the controller, so this
 // package does not depend on the subsystems.
 
@@ -23,22 +23,21 @@ type Sources struct {
 	Components func() []ComponentState
 	// Backup is the controller backup status.
 	Backup func() BackupState
-	// Protection lists the data that is not backed up (Phase 29b).
+	// Protection lists the data that is not backed up.
 	Protection func(ctx context.Context) []AtRisk
 	// ControllerDisk is the controller data disk's usage.
 	ControllerDisk func() (used, total uint64, err error)
 	// ServiceRecovered reports whether the revision a service's failed
 	// deployment rolled out is now fully serving.
 	ServiceRecovered func(ctx context.Context, serviceID string) (bool, error)
-	// Outage reports that most servers went silent together (Phase 30a).
+	// Outage reports that most servers went silent together.
 	Outage func() (OutageState, bool)
 	// Failover lists followed DNS names and floating IPs that could not be
-	// kept on a healthy load balancer (Phase 30c).
+	// kept on a healthy load balancer.
 	Failover func() []FailoverProblem
-	// Standby says what is wrong with the standby controllers' copies
-	// ("": nothing, or there are none; Phase 30d).
+	// Standby says what is wrong with the standbys' copies ("": nothing).
 	Standby func(ctx context.Context) string
-	// Availability lists what would cause an outage (Phase 30h).
+	// Availability lists what would cause an outage.
 	Availability func(ctx context.Context) ([]Risk, error)
 }
 
@@ -363,7 +362,7 @@ func (m *Manager) failovers(ctx context.Context, r Rule, events []store.Database
 	}
 }
 
-// ── defaults (Phase 20c) ───────────────────────────────────────────────────
+// ── defaults ───────────────────────────────────────────────────
 
 const (
 	settingDefaults = "alerts.defaults_v1"

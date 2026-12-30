@@ -22,10 +22,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// The recovery key is managed only here, on the controller host (Phase 19b
-// revised): no API, synctl command or dashboard page can show or change it.
-// Reaching it needs root on this machine (the data directory is 0700), and a
-// new key is shown once, when it is made, and never stored.
+// The recovery key is managed only on the controller host: no API, synctl or
+// dashboard may show or change it. A new key is shown once and never stored.
 
 const recoveryKeyUsage = `Usage: syncloud-controller recovery-key rotate [--data-dir DIR] [--yes]
        syncloud-controller recovery-key verify [--data-dir DIR]

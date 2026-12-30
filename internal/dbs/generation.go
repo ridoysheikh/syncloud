@@ -13,10 +13,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Archive generations (Phase 29c). A database rebuilt from its archive after
-// the cluster was lost writes to a new generation, a folder inside its
-// prefix (g2, g3, …), so the archive it was rebuilt from is never written
-// again. The first generation is the prefix itself.
+// A database rebuilt from its archive writes to a new folder (g2, g3, …), so the
+// source archive is never written again.
 
 // rebuildRecord is the database's rebuild column.
 type rebuildRecord struct {

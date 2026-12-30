@@ -15,7 +15,7 @@ import (
 )
 
 // selfUpgrade receives a new agent binary in chunks and replaces this agent
-// with it (§5.0.1). Chunks arrive in order on the stream's receive loop.
+// with it. Chunks arrive in order on the stream's receive loop.
 type selfUpgrade struct {
 	dataDir string
 	log     *slog.Logger

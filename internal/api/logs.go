@@ -47,7 +47,7 @@ func (s *Server) databaseLogFilter(w http.ResponseWriter, r *http.Request, f *lo
 	return dbSRN(d), true
 }
 
-// handleQueryLogs returns stored lines, oldest first (§9.2).
+// handleQueryLogs returns stored lines, oldest first.
 func (s *Server) handleQueryLogs(w http.ResponseWriter, r *http.Request) {
 	if s.logs == nil {
 		writeError(w, http.StatusNotFound, CodeNotFound, "logs are not enabled")
@@ -146,11 +146,7 @@ func (s *Server) handleTailLogs(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// logScope keeps log queries inside what the caller may read (§14): anyone
-// without the action everywhere must name a project they are allowed on
-// (and the environment and service narrow the check).
-//
-// A database's logs (?database=) are authorized on the database instead.
+// logScope limits log queries to what the caller may read.
 func (s *Server) logScope(w http.ResponseWriter, r *http.Request, f logs.Filter, dbRes string) bool {
 	action, _ := r.Context().Value(authzActionKey).(string)
 	p, _ := principal(r.Context())

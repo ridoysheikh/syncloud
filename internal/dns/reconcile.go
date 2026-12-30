@@ -7,18 +7,8 @@ import (
 	"strings"
 )
 
-// Reconciliation: the platform keeps a desired set of records per name it is
-// responsible for and makes the zone match it, without churn and without
-// duplicates (Phase 28, §3.4).
-//
-//  1. A record is matched by what it is (type, name, content), not by ID.
-//  2. Missing records are created.
-//  3. Exact duplicates collapse to one.
-//  4. A record the platform created earlier that is no longer wanted is removed.
-//  5. A record the platform did not create that clashes is only listed:
-//     it is removed only when the person confirms.
-//  6. A CNAME is never left beside other records on a name.
-//  7. A second run with nothing changed does nothing.
+// Reconciliation matches records by content, creates missing ones, removes only
+// those we made, and asks before removing anyone else's.
 
 // Want is a record the platform wants to exist.
 type Want struct {

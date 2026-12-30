@@ -1,7 +1,4 @@
-// Package agentgw is the controller's gRPC endpoint for agents (§12). Agents
-// authenticate with client certificates issued by the internal CA; the node
-// identity is the certificate's CommonName, checked against the nodes table
-// (so deleting a node revokes its certificate).
+// Package agentgw is the agents' mTLS gRPC endpoint; deleting a node revokes it.
 package agentgw
 
 import (
@@ -49,9 +46,9 @@ type Hooks struct {
 	OnUpgradeResult func(node store.Node, r *agentv1.UpgradeResult)
 	// OnDockerReply runs for answers to Docker requests (node management).
 	OnDockerReply func(node store.Node, r *agentv1.DockerReply)
-	// OnProbeReply runs for answers to address tests (Phase 30c).
+	// OnProbeReply runs for answers to address tests.
 	OnProbeReply func(node store.Node, r *agentv1.ProbeReply)
-	// OnRttReport runs for a load balancer's measured times (Phase 30e).
+	// OnRttReport runs for a load balancer's measured times.
 	OnRttReport func(node store.Node, r *agentv1.RttReport)
 }
 
@@ -209,10 +206,8 @@ func (g *Gateway) Send(nodeID string, msg *agentv1.ConnectResponse) error {
 	}
 }
 
-// Serve listens on addr with mTLS until ctx ends. hosts are the names and IPs
-// agents use to reach the gateway (put in the server certificate). With
-// proxyAddr set, it also listens there for connections Traefik passes on
-// with a PROXY protocol header (agent.<domain>:443).
+// Serve listens with mTLS until ctx ends. proxyAddr, if set, also takes the
+// connections Traefik passes on with a PROXY header.
 func (g *Gateway) Serve(ctx context.Context, ca *pki.CA, addr, proxyAddr string, hosts []string) error {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -522,7 +517,7 @@ func metricsFrom(m *agentv1.NodeMetrics) nodes.Metrics {
 	}
 }
 
-// renew signs a new node certificate (§6.1, 90-day validity).
+// renew signs a new node certificate, valid 90 days.
 func (g *Gateway) renew(ctx context.Context, node store.Node, sess *session, csr string) {
 	certPEM, serial, err := g.ca.SignNodeCSR([]byte(csr), node.ID)
 	if err != nil {

@@ -15,7 +15,7 @@ var (
 )
 
 // handleListCommands maps API operations to synctl commands, so the API
-// docs can offer "copy as synctl" next to "copy as curl" (§7.1).
+// docs can offer "copy as synctl" next to "copy as curl".
 func (s *Server) handleListCommands(w http.ResponseWriter, r *http.Request) {
 	cliOnce.Do(func() {
 		cliOps = map[string]string{}

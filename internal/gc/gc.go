@@ -1,6 +1,4 @@
-// Package gc removes what the platform no longer needs (Phase 9): history
-// past its retention, and old upgrade directories (binaries and database
-// snapshots of finished upgrades).
+// Package gc removes history past retention and old upgrade directories.
 package gc
 
 import (

@@ -1,10 +1,5 @@
-// Package ha decides which controller leads.
-//
-// A majority of the voters (the controllers and witnesses) elects the leader.
-// A leader that loses the majority stops before the others may vote, and each
-// leader has a higher epoch than the one before, which agents enforce. With
-// fewer than three voters there is no election: neither of two servers can
-// tell the other's death from a broken cable.
+// Package ha elects the leading controller by majority; epochs only rise. With
+// fewer than three voters there is no election.
 package ha
 
 import (

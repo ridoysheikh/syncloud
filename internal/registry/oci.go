@@ -15,10 +15,8 @@ const (
 	mediaLayerGzip = "application/vnd.oci.image.layer.v1.tar+gzip"
 )
 
-// SystemProject held the platform's own images in the built-in registry (the
-// PostgreSQL images of releases up to 1.4.2, which an upgraded cluster still
-// has and a rollback needs). No project may take the name, and its images are
-// neither expired nor deleted by hand.
+// SystemProject is reserved: it holds older releases' PostgreSQL images, still
+// needed for rollback.
 const SystemProject = "syncloud-system"
 
 // IsSystemRepo reports a repository of the platform's own images.

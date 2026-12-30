@@ -21,12 +21,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Valkey snapshots (Phase 29b): the controller copies every key with DUMP
-// and PTTL into an encrypted object in the recovery storage, or in a bucket
-// chosen for the database, and loads one
-// with RESTORE into a new database. Keys are copied one after another, so a
-// snapshot is not one instant across keys: a key written during it may be
-// copied before or after the change.
+// Valkey snapshots copy keys one by one with DUMP and PTTL into encrypted storage,
+// so a snapshot is not one instant across keys.
 
 const (
 	snapMagic = "SVK1\n"
@@ -654,8 +650,8 @@ func (m *Manager) keepFormerSnapshots(ctx context.Context, id string, to backup.
 	return m.keepSnapshots(ctx, d, *r.Store, sec)
 }
 
-// snapshotEvery is the longest a written change waits for its copy (Phase
-// 30f), and snapshotSlow the copy time after which copies space out.
+// snapshotEvery is the longest a write waits for its copy; snapshotSlow is the
+// copy time after which copies space out.
 const (
 	snapshotEvery = 5 * time.Minute
 	snapshotSlow  = time.Minute
@@ -845,10 +841,8 @@ func restorePending(r *SnapshotRestoreState, now time.Time) bool {
 	return r != nil && !r.Done && r.Tries < restoreTries && (r.TriedAt == nil || now.Sub(*r.TriedAt) >= 5*time.Minute)
 }
 
-// claimRestore takes the snapshot lock for a restore that is still due. It
-// reads the record again under the lock: the caller's copy may be from
-// before the restore finished, and loading it again would write the snapshot
-// over what the database holds now.
+// claimRestore rereads the record under the lock, so a finished restore is never
+// loaded again over newer data.
 func (m *Manager) claimRestore(ctx context.Context, id string) (store.Database, SnapshotRestoreState, bool) {
 	if !m.snapMu.TryLock() {
 		return store.Database{}, SnapshotRestoreState{}, false

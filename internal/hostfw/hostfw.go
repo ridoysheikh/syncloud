@@ -1,7 +1,4 @@
-// Package hostfw holds the controller's side of the locked-down host
-// firewall (Phase 24): the built-in SSH access and its guard, the block list
-// with auto-ban, and each node's listening ports with the firewall's verdict.
-// The mesh manager adds what it returns to every node's firewall.
+// Package hostfw is the locked-down host firewall: SSH guard, blocks and ports.
 package hostfw
 
 import (
@@ -129,8 +126,7 @@ type Manager struct {
 	// ProtectedIn reports whether a source range covers an address that may
 	// never be blocked (cluster nodes, the controller).
 	ProtectedIn func(p netip.Prefix) bool
-	// AutoBan returns the ban for a source over a guard's limit on a port
-	// other than SSH (nil: SSH only; Phase 25 adds load balancers).
+	// AutoBan bans a source over a guard's limit on a port other than SSH.
 	AutoBan func(node string, port uint32) (time.Duration, string, bool)
 
 	mu        sync.RWMutex
@@ -482,7 +478,7 @@ func (m *Manager) Holders(node string) map[string]string {
 	return out
 }
 
-// private are the mesh, container and service networks (§8).
+// private are the mesh, container and service networks.
 var private = []netip.Prefix{netip.MustParsePrefix("10.90.0.0/16"), netip.MustParsePrefix("10.91.0.0/16"), netip.MustParsePrefix("10.92.0.0/16")}
 
 func isLocal(addr string) bool {

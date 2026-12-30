@@ -23,7 +23,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Certificates a person asks for (Phase 28): several names, wildcards,
+// Certificates a person asks for: several names, wildcards,
 // another authority, a provider's certificate imported, a request made for
 // a provider to sign. They are stored beside the automatic per-host ones.
 

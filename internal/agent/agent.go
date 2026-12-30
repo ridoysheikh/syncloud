@@ -1,5 +1,4 @@
-// Package agent is syncloud-agent: it joins a node to the controller and keeps
-// one outbound mTLS gRPC stream open for heartbeats and (later) commands (§6).
+// Package agent is syncloud-agent: one outbound mTLS stream to the controller.
 package agent
 
 import (
@@ -63,10 +62,8 @@ type State struct {
 	Epoch uint64 `json:"epoch,omitempty"`
 }
 
-// Join registers this machine with the controller using a join token. The
-// node key is generated here and never leaves the machine.
-// pin, when set, is the controller certificate's public-key pin
-// (pki.SPKIPin): its certificate is self-signed on private networks.
+// Join registers this machine with a join token; the key never leaves it.
+// pin pins the controller's self-signed certificate on private networks.
 func Join(ctx context.Context, dataDir, controllerURL, token, name, pin string) (State, error) {
 	if _, err := os.Stat(filepath.Join(dataDir, stateFile)); err == nil {
 		return State{}, fmt.Errorf("this machine has already joined (state in %s); remove it to join again", dataDir)
@@ -151,7 +148,7 @@ func loadState(dataDir string) (State, *tls.Config, *certHolder, error) {
 
 // Options tune the agent.
 type Options struct {
-	// Network joins the WireGuard mesh (§8). It needs root.
+	// Network joins the WireGuard mesh. It needs root.
 	Network bool
 	// AdvertiseAddress is the address peers dial for WireGuard ("" = the
 	// address the controller sees).

@@ -25,21 +25,18 @@ type Controller struct {
 	// AgentProxyListen is the gateway's loopback port for connections
 	// Traefik passes on from agent.<domain>:443 (PROXY protocol; "" = off).
 	AgentProxyListen string
-	// AgentAdvertise is the gateway address given to joining nodes. In production
-	// this is the controller's WireGuard IP (10.90.0.1:7443, §8).
+	// AgentAdvertise is the gateway address given to joining nodes; in production the
+	// controller's WireGuard IP.
 	AgentAdvertise string
 	// PublicHTTP and PublicHTTPS are Traefik's public entrypoints
 	// (":80"/":443"; dev serves HTTP on 127.0.0.1:8080, HTTPS still on :443).
 	PublicHTTP  string
 	PublicHTTPS string
-	// PublicValkey is Traefik's entrypoint for public Valkey databases
-	// (TLS, routed by SNI; Phase 12e).
+	// PublicValkey is Traefik's entrypoint for public Valkey (TLS, routed by SNI).
 	PublicValkey string
-	// PublicPostgres is Traefik's entrypoint for public PostgreSQL databases
-	// (STARTTLS, routed by SNI; Phase 13).
+	// PublicPostgres is the entrypoint for public PostgreSQL (STARTTLS, by SNI).
 	PublicPostgres string
-	// PublicPorts is the range public TCP/UDP service ports are assigned
-	// from ("20000-20999"; Phase 15c).
+	// PublicPorts is the range for public TCP/UDP service ports, e.g. "20000-20999".
 	PublicPorts string
 	// PublicDBPorts is the range dedicated public database ports are
 	// assigned from (LOW-HIGH), apart from PublicPorts.
@@ -49,9 +46,9 @@ type Controller struct {
 	PostgresImage string
 	// TraefikAdmin serves Traefik's ping and metrics on loopback.
 	TraefikAdmin string
-	// SystemTasks runs the platform components on ctl-0 (D20). Off in tests.
+	// SystemTasks runs the platform components on ctl-0. Off in tests.
 	SystemTasks bool
-	// BaseDomain is set on first start when no base domain is stored (§5.0.2).
+	// BaseDomain is set on first start when no base domain is stored.
 	// Without it the controller uses <public-ip>.sslip.io, or in dev mode
 	// <its address>.sslip.io (the agent advertise IP or the default-route address).
 	BaseDomain string
@@ -68,7 +65,7 @@ type Controller struct {
 	DNSResolvers  string
 	// AcmeDNSListen is where SynCloud's own challenge server listens (UDP and TCP); it only listens once a challenge zone is set.
 	AcmeDNSListen string
-	// ControllerSchedulable lets the controller node run services (D3).
+	// ControllerSchedulable lets the controller node run services.
 	ControllerSchedulable bool
 	// RegistryPullHost overrides the registry host nodes pull "@registry/…"
 	// images from (default: registry.<base-domain>).
@@ -81,18 +78,18 @@ type Controller struct {
 	VictoriaLogsURL string
 	// VictoriaMetricsURL stores metrics such as uptime checks (the system task).
 	VictoriaMetricsURL string
-	// Firewall manages each node's host firewall (§8.3).
+	// Firewall manages each node's host firewall.
 	Firewall bool
-	// SecurityGroups isolates containers with security groups (§8.3).
+	// SecurityGroups isolates containers with security groups.
 	SecurityGroups bool
-	// CentralProbes checks every task from the controller (§5.6).
+	// CentralProbes checks every task from the controller.
 	CentralProbes bool
 	// DownloadsDir holds agent and CLI binaries served to joining nodes.
 	DownloadsDir string
-	// ShellImage and ShellSynctl configure Cloud Shell (§7.1).
+	// ShellImage and ShellSynctl configure Cloud Shell.
 	ShellImage  string
 	ShellSynctl string
-	// ReleaseURL and ReleaseChannel are where upgrades come from (§5.0.1);
+	// ReleaseURL and ReleaseChannel are where upgrades come from;
 	// UpgradeSettle is how long a new controller must stay healthy.
 	ReleaseURL     string
 	ReleaseChannel string

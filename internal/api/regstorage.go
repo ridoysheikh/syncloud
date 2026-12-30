@@ -18,7 +18,7 @@ func (s *Server) requireRegStorage(w http.ResponseWriter) bool {
 }
 
 // handleGetRegistryStorage shows where the registry keeps its images and
-// the running or last storage switch (Phase 19).
+// the running or last storage switch.
 func (s *Server) handleGetRegistryStorage(w http.ResponseWriter, r *http.Request) {
 	if !s.requireRegStorage(w) {
 		return

@@ -30,10 +30,7 @@ var traefikService = regexp.MustCompile(`service="(?:svc-(svc_[a-z0-9]+)-[^"@]*|
 // probeLabel matches a series of an uptime probe twin (traefik.ProbeSuffix).
 var probeLabel = regexp.MustCompile(`(?:service|router)="[^"@]*` + traefik.ProbeSuffix + `@`)
 
-// ScrapeTraefik copies Traefik's request metrics (§5.7, §9.1) into
-// VictoriaMetrics every interval until ctx ends. Each series gets the
-// SynCloud labels service_id, project, environment and app, and edge (the
-// node Traefik runs on).
+// ScrapeTraefik copies request metrics every interval, labelled by service and edge.
 func (s *Store) ScrapeTraefik(ctx context.Context, metricsURL, edge string, names ServiceNames, interval time.Duration) {
 	if s.url == "" || metricsURL == "" {
 		return

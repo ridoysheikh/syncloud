@@ -1,4 +1,4 @@
-// The write-ahead log format of SQLite, as far as copying it needs:
+// SQLite's WAL format, as far as copying needs:
 // https://www.sqlite.org/fileformat.html#walformat
 
 package replica

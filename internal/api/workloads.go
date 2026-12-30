@@ -143,7 +143,7 @@ func (s *Server) handleDeleteProject(w http.ResponseWriter, r *http.Request) {
 
 // handleSetProjectNodes limits the nodes a project's services and jobs run
 // on (empty = any). Tasks on nodes no longer allowed are replaced elsewhere,
-// new task first (§6.3).
+// new task first.
 func (s *Server) handleSetProjectNodes(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.project(w, r)
 	if !ok {
@@ -230,7 +230,7 @@ func (s *Server) handleCreateEnvironment(w http.ResponseWriter, r *http.Request)
 	}
 	var req struct {
 		Name string `json:"name"`
-		// CloneFrom copies another environment (Phase 15d); StartServices
+		// CloneFrom copies another environment; StartServices
 		// keeps the copies' task counts instead of 0.
 		CloneFrom     string `json:"cloneFrom"`
 		StartServices bool   `json:"startServices"`
@@ -407,7 +407,7 @@ type applyRequest struct {
 	workload.Spec
 	DesiredCount *int `json:"desiredCount"`
 	// ReleaseCommands become the service's deploy hooks when it is created;
-	// the first tasks start once the pre-deploy ones pass (Phase 15b).
+	// the first tasks start once the pre-deploy ones pass.
 	ReleaseCommands *releaseCommands `json:"releaseCommands,omitempty"`
 }
 
@@ -638,7 +638,7 @@ func (s *Server) handleServiceRevisions(w http.ResponseWriter, r *http.Request) 
 		CreatedAt any           `json:"createdAt"`
 		CreatedBy string        `json:"createdBy"`
 		// ImageAvailable is false once registry cleanup removed the image,
-		// so the revision can no longer be rolled back to (Phase 15a).
+		// so the revision can no longer be rolled back to.
 		ImageAvailable bool `json:"imageAvailable"`
 	}
 	out := make([]revView, 0, len(tds))

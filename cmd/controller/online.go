@@ -1,6 +1,6 @@
 package main
 
-// What the node registry asks when most servers go silent together (Phase 30a):
+// What the node registry asks when most servers go silent together:
 // is it the controller that is cut off, or are they really gone?
 
 import (

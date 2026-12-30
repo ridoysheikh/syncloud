@@ -79,9 +79,8 @@ func secretFrom(file, env, prompt, how string) (string, error) {
 	return v, nil
 }
 
-// recoverCmd restores a lost cluster's controller onto this server (Phase
-// 29c). The installer runs it; the controller, once started, recovers
-// everything else by itself.
+// recoverCmd restores a lost cluster's controller onto this server. The started
+// controller recovers everything else itself.
 func recoverCmd(args []string) error {
 	fs := flag.NewFlagSet("syncloud-controller recover", flag.ContinueOnError)
 	dataDir := fs.String("data-dir", envOr("SYNCLOUD_DATA_DIR", "/var/lib/syncloud"), "controller data directory")

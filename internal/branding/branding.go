@@ -1,6 +1,4 @@
-// Package branding keeps the workspace's name, browser title and logo
-// (Phase 21). Unset values fall back to SynCloud's own name and the logos
-// in web/public.
+// Package branding keeps the workspace's name, title and logo.
 package branding
 
 import (

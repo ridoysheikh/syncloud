@@ -1,6 +1,4 @@
-// Package fanout keeps a second copy of metrics and logs: each write goes to
-// the local store, then to a queue for a standby controller's (Phase 30g).
-// The second store never slows the first.
+// Package fanout queues a second copy of metrics and logs without slowing the first.
 package fanout
 
 import (

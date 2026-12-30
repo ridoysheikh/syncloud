@@ -23,11 +23,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// PostgreSQL configuration (§13c2): optional add-on extensions, curated
-// parameters and replication settings. They are Patroni's dynamic
-// configuration, not the containers': the controller keeps them in sync
-// through PATCH /config and restarts members that have settings pending,
-// one at a time, so changing them never recreates members.
+// These are Patroni's dynamic settings, synced with PATCH /config, so changing
+// them never recreates members.
 
 // ── add-ons ─────────────────────────────────────────────────────────────────
 
@@ -71,8 +68,7 @@ func addonOf(ext string) string {
 	return ""
 }
 
-// enabledAddons are a spec's add-ons; nil (clusters from before §13c2)
-// means every one, so nothing changes under them.
+// enabledAddons returns the spec's add-ons; nil (older clusters) means all.
 func enabledAddons(p PostgresSpec) []string {
 	if p.Extensions == nil {
 		out := make([]string, 0, len(PgAddons))

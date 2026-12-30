@@ -2,7 +2,7 @@ package iam
 
 import "strings"
 
-// Managed policies (§7) are built in and cannot be edited. Project-scoped
+// Managed policies are built in and cannot be edited. Project-scoped
 // ones are templates: attaching ProjectOwner for "shop" uses the policy
 // "ProjectOwner:shop".
 type Managed struct {

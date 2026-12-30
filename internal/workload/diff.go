@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Change is one difference between two revisions of a service (Phase 15a).
+// Change is one difference between two revisions of a service.
 // Variable values are never included, only their names.
 type Change struct {
 	Field string `json:"field"`

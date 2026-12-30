@@ -22,7 +22,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
-// What the recovery runner works through (Phase 29c).
+// What the recovery runner works through.
 
 // nodeWait is how long a recovery waits for a node that may hold data.
 func nodeWait() time.Duration {
@@ -216,10 +216,8 @@ func (p recoveryPlatform) Ready(ctx context.Context) error {
 	return nil
 }
 
-// keepAddressPublished writes the controller's address to the recovery
-// storage soon after a start (or after the storage is set up) and then every
-// ten minutes, so that a change of domain or address is there too. A drill
-// writes nothing.
+// keepAddressPublished writes the controller's address to the recovery storage
+// every ten minutes, so changes reach it too. A drill writes nothing.
 func keepAddressPublished(ctx context.Context, gate *recovery.Gate, publish func(context.Context) error, log *slog.Logger) {
 	const soon, later = 30 * time.Second, 10 * time.Minute
 	wait := soon

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// ScalingPolicy is a service's target tracking policy (§5.5).
+// ScalingPolicy is a service's target tracking policy.
 type ScalingPolicy struct {
 	ServiceID        string    `json:"-"`
 	Enabled          bool      `json:"enabled"`

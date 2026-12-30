@@ -15,11 +15,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
-// Central per-task probes (§5.6): the controller checks every running task
-// over the private network, the way Traefik on the controller reaches it. A
-// task it cannot reach three times in a row leaves Traefik's routes until it
-// answers again; it keeps its VIP backends (other nodes may still reach it)
-// and is not replaced, since the fault may be the path rather than the task.
+// A task the controller cannot reach three times leaves Traefik's routes, but is
+// not replaced: the fault may be the path, not the task.
 
 const (
 	taskEvery     = 10 * time.Second

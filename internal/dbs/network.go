@@ -13,7 +13,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Network is a database's access list and public endpoint (Phase 12e).
+// Network is a database's access list and public endpoint.
 type Network = store.DatabaseNetwork
 
 const (
@@ -511,10 +511,8 @@ func (m *Manager) SetNetwork(ctx context.Context, id string, n Network, exists f
 	return m.View(ctx, d), nil
 }
 
-// choosePorts settles the public ports of a network change. A port left
-// out (0) keeps the one the database has; a number chooses it (checked in
-// the port table); mode "auto" asks for an automatic one again. Turning the
-// endpoint off frees both.
+// choosePorts settles public ports: 0 keeps the current one, a number is checked,
+// mode "auto" picks a new one, and turning the endpoint off frees both.
 func (m *Manager) choosePorts(ctx context.Context, d store.Database, old Network, n *Network, led *ports.Ledger) error {
 	if !n.Public.Enabled {
 		n.Public.Port, n.Public.ReadPort, n.Public.PortMode, n.Public.ReadPortMode = 0, 0, "", ""
@@ -600,7 +598,7 @@ func (m *Manager) networkChanged() {
 }
 
 // ValkeyTarget is a Valkey that load balancers keep shared rate-limit
-// counters in (Phase 25): its current primary and the app password.
+// counters in: its current primary and the app password.
 type ValkeyTarget struct {
 	ID, Name, Project, Environment string
 	Endpoint, Password             string // host:port of the primary ("" while none runs)

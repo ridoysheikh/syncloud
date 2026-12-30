@@ -18,11 +18,8 @@ func (s *Service) limit() time.Duration {
 	return waitLimit
 }
 
-// Confirm waits until one standby holds everything written so far, so that a
-// change reported as done survives this server. It gives up after the limit,
-// and then nobody waits until a standby has caught up: a slow one costs one
-// pause, not one per request. With no standby that has a copy it returns at
-// once.
+// Confirm waits until one standby has all writes. After the limit nobody waits
+// until it catches up, so a slow one costs one pause.
 func (s *Service) Confirm(ctx context.Context) {
 	end := s.Source.End()
 	timer := time.NewTimer(s.limit())

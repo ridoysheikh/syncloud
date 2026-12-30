@@ -1,5 +1,4 @@
-// Package auth holds credential primitives: password hashing, random tokens
-// and the one-time setup token.
+// Package auth holds credential primitives.
 package auth
 
 import (

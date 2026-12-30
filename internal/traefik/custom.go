@@ -11,12 +11,8 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 )
 
-// Custom configuration (§5.7 "Advanced"): raw Traefik dynamic configuration
-// for what the UI does not cover. Traefik rejects a whole configuration it
-// cannot decode and keeps the previous one, which would freeze every route,
-// so the YAML is checked strictly before it is stored: known sections and
-// fields with the right types, names that cannot collide with generated
-// ones, and references that resolve.
+// Raw Traefik config is checked strictly: one bad entry makes Traefik reject all
+// of it and freeze every route.
 
 const maxCustom = 64 << 10
 

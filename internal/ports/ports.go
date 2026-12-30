@@ -1,8 +1,4 @@
-// Package ports keeps the port table (Phase 26): every public TCP/UDP port
-// on every load-balancer node it is served from, so a port is never given
-// out twice on one node. Ports used by Traefik and the platform can never
-// be taken. A port number may be reused on different load balancers (a
-// project's own nodes and the shared one).
+// Package ports keeps one public port from being given out twice on a node.
 package ports
 
 import (
@@ -67,8 +63,7 @@ type Owner struct {
 	// Project is the owner's project ("" for standalone databases): its
 	// load balancer decides the nodes.
 	Project string
-	// Shared keeps the owner on the shared load balancer whatever its
-	// project chose (databases, Phase 18).
+	// Shared keeps the owner on the shared load balancer (databases).
 	Shared bool
 }
 
@@ -366,10 +361,8 @@ func (l *Ledger) ownersOf(ctx context.Context, project string) map[string]bool {
 	return out
 }
 
-// Sync rewrites the table from the sources: each owner's ports on the
-// nodes that serve them now (load balancers change as edge pools and
-// project ingress change). A port that would get a second holder on a
-// node stays with its older holder and is reported as a conflict.
+// Sync rewrites the table. Of two holders of a port on a node, the older keeps it
+// and the other is a conflict.
 func (l *Ledger) Sync(ctx context.Context) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()

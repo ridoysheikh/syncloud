@@ -1,7 +1,4 @@
-// Package dns manages domains and their records (Phase 28). SynCloud manages
-// and instructs: with a provider connected it writes the
-// records itself, without one it shows which records to create and checks
-// them live. It is not a name server.
+// Package dns manages domains and records, or shows which ones to create.
 package dns
 
 import (

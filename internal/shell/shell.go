@@ -1,6 +1,4 @@
-// Package shell runs Cloud Shell (§7.1): a short-lived container per user on
-// the controller node, with synctl authenticated as that user through
-// temporary credentials. The dashboard reaches it through exec.
+// Package shell runs Cloud Shell: a short-lived synctl container per user.
 package shell
 
 import (

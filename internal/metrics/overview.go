@@ -6,10 +6,7 @@ import (
 	"time"
 )
 
-// Overview charts the whole cluster over the last d for the dashboard's
-// Overview (§10.2): per-node CPU, memory, disk, load and task counts, node
-// network throughput, requests and latency over every route, and the
-// controller process. Every chart is a fixed window, so old points fall off.
+// Overview charts the whole cluster over a fixed window of d.
 func (s *Store) Overview(ctx context.Context, d time.Duration, now time.Time) (Result, error) {
 	if s.url == "" {
 		return Result{}, ErrDisabled

@@ -1,7 +1,4 @@
-// Package system runs the platform's own components as system tasks on the
-// controller node (D20, §5.0): Traefik, the registry, the optional Git
-// server, VictoriaMetrics and VictoriaLogs. Versions are pinned per
-// SynCloud release.
+// Package system runs the platform's components on the controller node.
 package system
 
 import (
@@ -34,10 +31,8 @@ const (
 // PostgresTags maps each offered major version to its image tag.
 var PostgresTags = map[string]string{"17": PostgresTag17, "18": PostgresTag18}
 
-// The managed PostgreSQL images are public on Docker Hub, built from this
-// repository (make postgres-publish). The digest pins the exact build: after
-// changing images/postgres, raise the tag above, publish and put the new
-// digest here.
+// Public on Docker Hub, pinned by digest: after changing images/postgres, raise
+// the tag, publish and update the digest here.
 const (
 	postgres17 = PostgresHubImage + ":" + PostgresTag17 + "@sha256:9c6d35e33b212855f6473f0f153f45fba91d2429d7945045c45b9cb87e2f76c1"
 	postgres18 = PostgresHubImage + ":" + PostgresTag18 + "@sha256:09cd790ad5cb80cb90fd6278011b464bd7c72553fee3dbd584ed5e4b2231642e"
@@ -73,7 +68,7 @@ const RegistryAddr = "127.0.0.1:5000"
 const RegistryEntrypointAddr = "127.0.0.1:5003"
 
 // RegistryCopyAddr is the temporary registry that images are copied into
-// while the registry switches storage (Phase 19); only the controller uses it.
+// while the registry switches storage; only the controller uses it.
 const RegistryCopyAddr = "127.0.0.1:5002"
 
 // The registries' debug servers. Every component runs in the host network,
@@ -98,7 +93,7 @@ type Config struct {
 	// ctl-0). It does not change while the controller runs.
 	Node string
 	// Peers are the other control servers (standby controllers). Each runs
-	// a registry too once the images are on shared storage (Phase 30g).
+	// a registry too once the images are on shared storage.
 	Peers []string
 	// ControllerURL is how Traefik (host network) reaches the controller API.
 	ControllerURL string
@@ -127,7 +122,7 @@ type Config struct {
 	// RegistryCopy runs the temporary registry on the storage being
 	// switched to (nil = none).
 	RegistryCopy *RegistryCopy
-	// TraefikSettings adds the global static Traefik flags (§5.7).
+	// TraefikSettings adds the global static Traefik flags.
 	TraefikSettings traefik.Settings
 	// Drill: a recovery rehearsal. The registry takes no writes and the Git
 	// server sends nothing outside.
@@ -399,11 +394,8 @@ func PeerSpecs(c Config) []*agentv1.TaskSpec {
 	return out
 }
 
-// gitServerSpec runs Forgejo in host networking on loopback: Traefik serves
-// it at git.<base-domain>, the controller provisions it directly. Its
-// configuration is rewritten from the environment on every start, so a new
-// domain only needs a restart. Sign-up is closed: accounts are created by
-// its administrator (shown on Settings → Platform).
+// Forgejo listens on loopback behind Traefik. Its config is rewritten from the
+// environment on every start, and sign-up is closed.
 func gitServerSpec(c Config) *agentv1.TaskSpec {
 	g := c.GitServer
 	if g == nil {

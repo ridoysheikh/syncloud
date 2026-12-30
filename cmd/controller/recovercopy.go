@@ -25,10 +25,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/system"
 )
 
-// A short-downtime move (Phase 29e): before the old controller stops
-// anything, this server builds a copy of each database that has to move and
-// keeps it close behind. A copy only shortens the switch: whatever goes wrong
-// with one, its database is restored during the switch instead.
+// A short-downtime move keeps a warm copy of each database. A failed copy is
+// harmless: that database is restored during the switch instead.
 
 const (
 	// copyNear: a copy this close to its database has only the last of the

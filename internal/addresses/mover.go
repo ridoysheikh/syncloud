@@ -1,6 +1,6 @@
 package addresses
 
-// Floating IPs follow health (Phase 30c): an address a person linked to a
+// Floating IPs follow health: an address a person linked to a
 // load balancer is moved to a healthy server of it when its holder is down.
 
 import (

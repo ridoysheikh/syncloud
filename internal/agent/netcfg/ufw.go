@@ -14,10 +14,8 @@ import (
 	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
 )
 
-// Another firewall on the node filters the same traffic as SynCloud's table,
-// and a drop there wins over an accept here. So while ufw is active, the ports
-// SynCloud opens are opened in it too. SynCloud's table still decides who may
-// use them; ufw only has to let them through.
+// A drop in ufw wins over our accept, so SynCloud's ports are opened in ufw too.
+// Our table still decides who may use them.
 
 const ufwComment = "syncloud"
 

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// DatabaseBackup is one base backup run of a PostgreSQL cluster (Phase 13c).
+// DatabaseBackup is one base backup run of a PostgreSQL cluster.
 type DatabaseBackup struct {
 	ID         string // the task ID
 	DatabaseID string

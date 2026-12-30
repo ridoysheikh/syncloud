@@ -15,10 +15,8 @@ import (
 // Location is a place on the globe.
 type Location struct{ Lat, Lon float64 }
 
-// The table says where a network is, to the nearest cell of cellSize degrees:
-// enough to tell which region is closer, and small enough to send to every
-// name server. It is a sorted list of where each run of addresses with the
-// same cell starts.
+// The table maps sorted address runs to coarse cells: enough to pick the closer
+// region, small enough to send to every name server.
 const (
 	cellSize = 2
 	lonCells = 360/cellSize + 1

@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// The port table (Phase 26).
+// The port table.
 
 type portClaim struct {
 	Node      string `json:"node"`

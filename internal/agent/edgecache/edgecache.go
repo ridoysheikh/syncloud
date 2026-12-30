@@ -1,8 +1,4 @@
-// Package edgecache is the address a node's Traefik reads its routes from
-// (Phase 30a): the agent asks the controller and keeps the last answer, so a
-// Traefik that restarts while the controller is away still has its routes and
-// certificates. While the controller is away, servers the node cannot connect
-// to are left out of that copy.
+// Package edgecache serves Traefik the last routes, even without the controller.
 package edgecache
 
 import (
@@ -89,10 +85,8 @@ func (c *Cache) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// withoutDead leaves out of a saved copy the servers this node cannot connect
-// to. The copy lists every server, and with the controller away nothing else
-// takes a dead one out: Traefik counts a failure only when a request waits for
-// it, and needs many of them. A service with no server left keeps its list.
+// withoutDead drops unreachable servers from the saved copy, as Traefik is slow
+// to notice them. A service with no server left keeps its list.
 func (c *Cache) withoutDead(body []byte) []byte {
 	var cfg map[string]any
 	d := json.NewDecoder(bytes.NewReader(body))

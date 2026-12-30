@@ -1,5 +1,4 @@
-// Package discovery publishes the service directory to every node (§8.1,
-// §8.6): stable service VIPs with their backends, and internal DNS records.
+// Package discovery publishes service VIPs and internal DNS to every node.
 package discovery
 
 import (
@@ -55,11 +54,11 @@ type Manager struct {
 	log *slog.Logger
 	gen atomic.Uint64
 
-	// Security compiles security groups into the directory (§8.3).
+	// Security compiles security groups into the directory.
 	Security bool
-	// Databases adds managed databases' VIPs and names (Phase 12); may be nil.
+	// Databases adds managed databases' VIPs and names; may be nil.
 	Databases Directory
-	// Places tells where a node is (Phase 30b); nil = nowhere is known.
+	// Places tells where a node is; nil = nowhere is known.
 	Places func(nodeID string) topology.Place
 
 	mu   sync.Mutex
@@ -101,7 +100,7 @@ func (m *Manager) Hooks() agentgw.Hooks {
 	}}
 }
 
-// Records returns the DNS records last published (§8.1).
+// Records returns the DNS records last published.
 func (m *Manager) Records() []*agentv1.DNSRecord {
 	m.mu.Lock()
 	defer m.mu.Unlock()

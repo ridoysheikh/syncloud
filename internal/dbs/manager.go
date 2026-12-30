@@ -58,14 +58,14 @@ type Manager struct {
 	// Drill reports whether this is a recovery rehearsal: databases are
 	// restored but archive nothing; may be nil.
 	Drill func() bool
-	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// Hold reports whether a kind of work waits for a recovery;
 	// may be nil.
 	Hold func(kind string) bool
 	// DatabaseHeld and BackupHeld report whether a recovery holds a database,
 	// or only its backups; may be nil.
 	DatabaseHeld, BackupHeld func(id string) bool
 	// Standby holds back every write outside the cluster while this
-	// controller does not own it (Phase 29c); may be nil.
+	// controller does not own it; may be nil.
 	Standby func() (string, bool)
 	// Thaw reports whether a database a move froze may take writes again;
 	// nil: it may.
@@ -124,11 +124,11 @@ type Manager struct {
 	// PublicPortRange is where dedicated public ports come from (zero:
 	// DefaultPublicPorts).
 	PublicPortRange [2]int
-	// Ports is the port table (Phase 26): public ports are checked and
+	// Ports is the port table: public ports are checked and
 	// claimed there, on the shared load balancer (nil: a table of its own).
 	Ports *ports.Ledger
 	// VIP is a database address's IP when the controller's node is on the
-	// private network (Phase 30a): public endpoints then go through it, so
+	// private network: public endpoints then go through it, so
 	// they follow a failover without the controller. nil or false: members.
 	VIP func(index int) (string, bool)
 	// Metrics stores member samples (nil = none).
@@ -847,10 +847,8 @@ func (m *Manager) reconcile(ctx context.Context, id string) {
 			}
 		}
 		if nodeID == "" && len(avoid) > 0 {
-			// Fewer nodes than members (one server): share a node rather
-			// than run none. A replica there still serves reads and
-			// survives a crashed container, though not a lost node; the
-			// view says so (SameNode).
+			// With too few nodes, share one: the replica survives a crashed container, though
+			// not a lost node. The view says SameNode.
 			nodeID, why = m.wl.PlaceSpec(ctx, ws.Avoiding(nil))
 		}
 		if nodeID == "" {
@@ -1007,10 +1005,8 @@ func (m *Manager) projectNodes(ctx context.Context, envID string) []string {
 	return p.Nodes
 }
 
-// needsResend reports whether a member's spec must go to its node again: it
-// has not started, or it stopped or failed to start. Docker's restart policy
-// does not cover those two, and the state may be stale if the agent missed an
-// event; the agent starts the container, or reports that it is running.
+// needsResend: Docker's restart policy covers neither stopped nor failed starts,
+// and the state may be stale if the agent missed an event.
 func (m *Manager) needsResend(nodeID, state string, updatedAt, now time.Time) bool {
 	if now.Sub(updatedAt) <= pendingResend {
 		return false
@@ -1242,10 +1238,8 @@ func (m *Manager) onTaskStatus(node store.Node, s *agentv1.TaskStatus) {
 	m.Enqueue(mb.DatabaseID)
 }
 
-// unknownMember decides what to do with a member container no record names:
-// whether to stop it, and which volumes to remove with it. During a recovery
-// it may be newer than the restored records, so only one that was given up on
-// is stopped, and no volume is removed.
+// unknownMember decides about a container no record names. During a recovery it
+// may be newer than the records, so only a given-up one is stopped.
 func (m *Manager) unknownMember(ctx context.Context, taskID string) (stop bool, volumes []string) {
 	orphan, err := m.st.DatabaseOrphanByTask(ctx, taskID)
 	known := err == nil

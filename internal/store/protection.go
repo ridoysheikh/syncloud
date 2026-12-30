@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// ProjectProtection is a project's stored traffic protection (Phase 25).
+// ProjectProtection is a project's stored traffic protection.
 type ProjectProtection struct {
 	ProjectID string
 	Spec      string // JSON

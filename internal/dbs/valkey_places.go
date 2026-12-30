@@ -9,7 +9,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Valkey across regions (Phase 30f): Sentinel prefers a replica by its
+// Valkey across regions: Sentinel prefers a replica by its
 // priority, and waits longer the farther apart the members are.
 
 // Replica priorities: the lowest is promoted first, 0 never.

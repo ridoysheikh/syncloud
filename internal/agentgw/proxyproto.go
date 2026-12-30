@@ -9,11 +9,8 @@ import (
 	"time"
 )
 
-// ProxyListener accepts connections that start with a PROXY protocol v1
-// header (Traefik passing agent.<domain>:443 on): RemoteAddr is then the
-// agent's own address, which the mesh uses as its WireGuard endpoint. The
-// header is read on first use, so a slow client never blocks Accept. A
-// connection without a valid header fails.
+// ProxyListener takes the agent's real address from a PROXY v1 header, read on
+// first use so a slow client never blocks Accept.
 func ProxyListener(ln net.Listener) net.Listener { return &proxyListener{ln} }
 
 type proxyListener struct{ net.Listener }

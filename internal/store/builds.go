@@ -30,7 +30,7 @@ type GitSource struct {
 	Builder       string            // auto | dockerfile | nixpacks | static
 	RefSHAs       map[string]string // last seen commit of each matching ref
 	LastWebhookAt *time.Time
-	// From a Git connection (§5.8): the connection, the repository's full
+	// From a Git connection: the connection, the repository's full
 	// name, the webhook SynCloud created on it and why creating it failed.
 	ConnectionID string
 	Repo         string
@@ -212,7 +212,7 @@ type Build struct {
 	Message   string `json:"message"`
 	Deployed  bool   `json:"deployed"`
 	BaseSHA   string `json:"baseSha"`
-	// CheckRunID is the run of the after-build checks (Phase 15b).
+	// CheckRunID is the run of the after-build checks.
 	CheckRunID string     `json:"checkRunId,omitempty"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	StartedAt  *time.Time `json:"startedAt"`

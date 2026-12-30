@@ -13,7 +13,7 @@ import (
 
 const streamPingEvery = 20 * time.Second
 
-// handleStream is the live-update WebSocket (§5.1). It forwards bus events to
+// handleStream is the live-update WebSocket. It forwards bus events to
 // the dashboard, filtered by IAM: events about a project's resources go to
 // those who may read that project, the rest to those who may read everything.
 func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {

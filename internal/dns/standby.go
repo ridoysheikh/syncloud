@@ -3,7 +3,7 @@ package dns
 import "context"
 
 // standbyProvider reads a provider's records and changes none: this
-// controller does not own the cluster (Phase 29c).
+// controller does not own the cluster.
 type standbyProvider struct {
 	Provider
 	err error

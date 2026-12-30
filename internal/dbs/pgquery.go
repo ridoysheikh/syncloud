@@ -15,12 +15,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// The SQL console signs in as the app user, never the superuser, so
-// nothing typed into it (RESET ROLE included) can reach platform rights.
-// "Run as" uses SET ROLE to a role app may become (CreatePgRole grants
-// that). Read-only runs put every statement in its own BEGIN READ ONLY
-// transaction over the extended protocol, which takes one statement at a
-// time, so a COMMIT in the text cannot end the read-only transaction early.
+// The console signs in as the app user, never the superuser. Read-only statements
+// run one per BEGIN READ ONLY, so a typed COMMIT cannot escape it.
 
 const (
 	maxQueryRows       = 1000

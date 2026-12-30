@@ -1,8 +1,4 @@
-// Package alerts evaluates alert rules (§9) every 30 seconds and notifies
-// channels when an alert fires and when it resolves. Rules watch metrics
-// (resource use, request rates, errors, latency, any PromQL), log lines,
-// service health and nodes; failed deployments, builds and jobs notify
-// once each.
+// Package alerts evaluates alert rules and notifies channels.
 package alerts
 
 import (
@@ -60,7 +56,7 @@ type Rule struct {
 	ForSeconds int `json:"forSeconds"`
 	// RepeatHours re-sends a firing alert this often (0 = never).
 	RepeatHours int `json:"repeatHours"`
-	// System marks the default rules (Phase 20c); they can be edited,
+	// System marks the default rules; they can be edited,
 	// disabled or deleted, and restored.
 	System    bool      `json:"system,omitempty"`
 	Channels  []string  `json:"channels"`
@@ -196,11 +192,11 @@ type HealthSource interface {
 }
 
 type Manager struct {
-	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// Hold reports whether a kind of work waits for a recovery;
 	// may be nil.
 	Hold func(kind string) bool
 	// Standby holds back every write outside the cluster while this
-	// controller does not own it (Phase 29c); may be nil.
+	// controller does not own it; may be nil.
 	Standby func() (string, bool)
 	st      *store.Store
 	box     *secrets.Box
@@ -212,9 +208,9 @@ type Manager struct {
 	now     func() time.Time
 	// DashboardURL links notifications to the dashboard.
 	DashboardURL func() string
-	// Brand returns the workspace name and logo (PNG) for emails (Phase 21).
+	// Brand returns the workspace name and logo (PNG) for emails.
 	Brand func() (name string, logo []byte)
-	// Sources of the system rule types (Phase 20b); nil skips a type.
+	// Sources of the system rule types; nil skips a type.
 	Sources Sources
 
 	mu       sync.Mutex
@@ -688,10 +684,7 @@ func failureKey(f store.Failure) string {
 	return ""
 }
 
-// events turns failures in the rule's scope into alerts. A failure of a
-// service (or job) fires an alert that stays active until it is put right
-// (resolveRecovered); repeated failures meanwhile update it without
-// notifying again.
+// events fires alerts for failures; repeats update one without notifying again.
 func (m *Manager) events(ctx context.Context, r Rule, failures []store.Failure, services map[string]store.Service, now time.Time) {
 	m.mu.Lock()
 	cur := m.states[r.ID]
@@ -750,10 +743,8 @@ func (m *Manager) events(ctx context.Context, r Rule, failures []store.Failure, 
 	}
 }
 
-// resolveRecovered resolves the failure alerts whose service (or job) has
-// since succeeded, or is gone, and sends due reminders for the rest. A
-// failed deployment's alert also resolves when the service recovers by
-// itself: nothing new is deployed then, so no later success would come.
+// resolveRecovered resolves alerts whose service has since succeeded, recovered
+// or gone, and sends due reminders for the rest.
 func (m *Manager) resolveRecovered(ctx context.Context, r Rule, services map[string]store.Service, now time.Time) {
 	m.mu.Lock()
 	cur := m.states[r.ID]

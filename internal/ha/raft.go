@@ -1,5 +1,4 @@
-// What raft needs on disk. It carries no cluster data: the log holds only
-// the membership and one entry per term.
+// Raft's disk state holds only membership and terms, no cluster data.
 
 package ha
 

@@ -12,7 +12,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/geodns"
 )
 
-// Measured times (Phase 30e): a load balancer reads the round-trip times of
+// Measured times: a load balancer reads the round-trip times of
 // its visitors' connections from the kernel and reports medians per area.
 
 const (

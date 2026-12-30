@@ -11,10 +11,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
-// ingressRoutes gives each route the replicas that serve it (D22): a
-// generated address its project's current ingress, a custom domain also the
-// previous one until its DNS moves. While a project moves, its old
-// generated addresses keep answering on the previous ingress as twins.
+// ingressRoutes gives each route the replicas that serve it: a custom domain also
+// keeps the previous ingress until its DNS moves, as do generated addresses.
 func ingressRoutes(routes []workload.Route, ing *ingress.Manager, base string, chain func(serviceID string) ([]string, bool), protect func(project string) *traefik.Protection) []traefik.ServiceRoute {
 	out := make([]traefik.ServiceRoute, 0, len(routes))
 	for _, r := range routes {

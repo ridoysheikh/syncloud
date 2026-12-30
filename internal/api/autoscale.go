@@ -25,7 +25,7 @@ type autoscalingView struct {
 }
 
 // handleGetAutoscaling returns a service's target tracking policy and the
-// latest measurement (§5.5).
+// latest measurement.
 func (s *Server) handleGetAutoscaling(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAutoscaler(w) {
 		return

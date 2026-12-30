@@ -15,7 +15,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/traefik"
 )
 
-// Descriptions of the middleware presets (§5.7), for the dashboard and CLI.
+// Descriptions of the middleware presets, for the dashboard and CLI.
 var presetDescriptions = map[string]string{
 	"ip-allowlist":     "Only these client addresses may connect",
 	"rate-limit":       "Requests per second per client IP, with a burst",
@@ -261,7 +261,7 @@ func (s *Server) handleDeleteMiddleware(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// handleTraefikConfig is the read-only "Raw config" view (§5.7): exactly
+// handleTraefikConfig is the read-only "Raw config" view: exactly
 // what Traefik is served, with certificates and password hashes redacted.
 func (s *Server) handleTraefikConfig(w http.ResponseWriter, r *http.Request) {
 	if !s.requireTraefik(w) {

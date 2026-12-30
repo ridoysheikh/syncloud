@@ -10,7 +10,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/notify"
 )
 
-// SMTP is the platform's mail server (Phase 20a). Email channels use it
+// SMTP is the platform's mail server. Email channels use it
 // unless they carry their own server.
 type SMTP notify.SMTP
 
@@ -144,8 +144,7 @@ func (m *Manager) brand() (string, []byte) {
 	return name, logo
 }
 
-// sendEmail delivers n to an email channel: through its own server when it
-// has one (channels from before Phase 20), else the platform's.
+// sendEmail uses the channel's own server, or else the platform's.
 func (m *Manager) sendEmail(ctx context.Context, cfg ChannelConfig, n Notification) error {
 	if cfg.SMTPHost != "" {
 		return m.mail(ctx, SMTP(notify.ChannelSMTP(cfg)), cfg.To, n)

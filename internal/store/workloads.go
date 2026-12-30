@@ -17,22 +17,20 @@ type Project struct {
 	// Nodes are the node names the project's workloads may run on (empty = any).
 	Nodes []string `json:"nodes"`
 	// RollbackWindow is how many of each service's latest revisions keep
-	// their images through registry cleanup (Phase 15a).
+	// their images through registry cleanup.
 	RollbackWindow int       `json:"rollbackWindow"`
 	CreatedAt      time.Time `json:"createdAt"`
-	// Deleting: the project goes once its environments are gone (15d).
+	// Deleting: the project goes once its environments are gone.
 	Deleting bool `json:"deleting"`
-	// HomeRegion is where the project's services run (Phase 30b; "" = no
-	// preference).
+	// HomeRegion is where the project's services run ("" = no preference).
 	HomeRegion string `json:"homeRegion"`
-	// IngressNodes serve the project's public traffic, by name, in order
-	// (empty = the controller and edge pools, D22). IngressMove is the
-	// previous ingress, still serving while DNS moves.
+	// IngressNodes serve public traffic (empty = shared ones). IngressMove is the
+	// previous ingress while DNS moves.
 	IngressNodes []string     `json:"ingressNodes"`
 	IngressMove  *IngressMove `json:"ingressMove,omitempty"`
 }
 
-// IngressMove is a project's ingress change in progress (Phase 23): the
+// IngressMove is a project's ingress change in progress: the
 // previous ingress keeps serving each custom domain until its DNS points
 // at the new one.
 type IngressMove struct {
@@ -50,8 +48,7 @@ type Environment struct {
 	Name      string            `json:"name"`
 	SharedEnv map[string]string `json:"sharedEnv"`
 	CreatedAt time.Time         `json:"createdAt"`
-	// AutoDeploy lets builds deploy themselves (Phase 15d; the Git source's
-	// own switch applies too).
+	// AutoDeploy lets builds deploy themselves.
 	AutoDeploy bool `json:"autoDeploy"`
 	// Lock, when set, blocks deployments other than rollbacks and cancels.
 	Lock     *DeployLock `json:"lock"`
@@ -858,7 +855,7 @@ func (s *Store) ListDomains(ctx context.Context, serviceID string) ([]Domain, er
 	return out, rows.Err()
 }
 
-// PortRouting is how one port of a service is reached (Phase 15c).
+// PortRouting is how one port of a service is reached.
 type PortRouting struct {
 	ServiceID  string
 	PortName   string
@@ -866,8 +863,7 @@ type PortRouting struct {
 	Label      string   // http: replaces the generated name ("" = none)
 	PublicPort int      // tcp/udp: the public port (0 = not public)
 	Allow      []string // tcp/udp: client CIDRs (none = anyone)
-	// PortMode is how the public port was picked: "auto" (from the range)
-	// or "chosen" (given by the user, Phase 26).
+	// PortMode is "auto" or "chosen".
 	PortMode string
 	// ProxyProtocol (tcp) sends the client's address to the app first.
 	ProxyProtocol bool

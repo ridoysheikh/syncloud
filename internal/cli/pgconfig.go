@@ -10,10 +10,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// PostgreSQL configuration (§13c2): parameters, add-ons and replication.
-// Changes go through the database's spec; the controller applies them
-// through Patroni and restarts members one at a time when a setting needs
-// it.
+// PostgreSQL changes go through the database's spec; the controller applies them
+// with Patroni, restarting one member at a time.
 
 // editPgSpec reads a PostgreSQL database's spec, lets edit change its
 // postgres section and saves it.

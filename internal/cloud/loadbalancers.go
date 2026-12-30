@@ -1,6 +1,6 @@
 package cloud
 
-// A provider's own load balancers (Phase 30c). A person picks one that
+// A provider's own load balancers. A person picks one that
 // exists; SynCloud keeps its server targets equal to the healthy load
 // balancers and never creates or deletes one, because they cost money.
 

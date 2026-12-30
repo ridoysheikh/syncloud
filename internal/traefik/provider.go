@@ -1,5 +1,4 @@
-// Package traefik generates Traefik's dynamic configuration (§5.7). Traefik
-// polls it through its HTTP provider; users never write Traefik config.
+// Package traefik generates the dynamic configuration Traefik polls.
 package traefik
 
 import (
@@ -23,7 +22,7 @@ type Dynamic struct {
 	TLS  *TLSConfig `json:"tls,omitempty"`
 }
 
-// UDPConfig carries public UDP ports of services (Phase 15c).
+// UDPConfig carries public UDP ports of services.
 type UDPConfig struct {
 	Routers  map[string]UDPRouter  `json:"routers"`
 	Services map[string]UDPService `json:"services"`
@@ -42,7 +41,7 @@ type UDPLoadBalancer struct {
 	Servers []TCPServer `json:"servers"` // {address}
 }
 
-// TCPConfig carries the public database endpoints (Phase 12e): TLS is
+// TCPConfig carries the public database endpoints: TLS is
 // terminated by Traefik and routed by SNI.
 type TCPConfig struct {
 	Routers           map[string]TCPRouter           `json:"routers"`
@@ -91,7 +90,7 @@ type TCPIPAllowList struct {
 }
 
 // TCPRoute is one public TLS endpoint (a database's), or with Plain a
-// public TCP port of a service passed through as is (Phase 15c).
+// public TCP port of a service passed through as is.
 type TCPRoute struct {
 	// Host picks the route by SNI; empty takes any TLS connection on the
 	// entrypoint (a dedicated port).
@@ -184,7 +183,7 @@ type Retry struct {
 	InitialInterval string `json:"initialInterval,omitempty"`
 }
 
-// ServiceRoute is one public route to a service's tasks (§5.7).
+// ServiceRoute is one public route to a service's tasks.
 type ServiceRoute struct {
 	Name    string
 	Host    string
@@ -195,19 +194,18 @@ type ServiceRoute struct {
 	OwnRetry    bool
 	// Path limits the route to a prefix ("" = the whole host); StripPrefix
 	// removes it before forwarding. RedirectTo answers with a permanent
-	// redirect to that host instead of forwarding (Phase 15c).
+	// redirect to that host instead of forwarding.
 	Path        string
 	StripPrefix bool
 	RedirectTo  string
 	// Ingress is who serves the route (nil: the controller and edge pools).
 	Ingress *ingress.Target
-	// Protect is its project's protection (nil: none, Phase 25).
+	// Protect is its project's protection (nil: none).
 	Protect *Protection
 }
 
-// Scope is the Traefik replica a configuration is for: Platform replicas
-// (the controller and edge pools) serve the dashboard and every project on
-// the default ingress; any node serves the projects that chose it (D22).
+// Scope is the replica a config is for: Platform ones serve the dashboard and the
+// default ingress; any node serves the projects that chose it.
 type Scope struct {
 	Node     string
 	Platform bool
@@ -263,8 +261,8 @@ type Provider struct {
 	// ControlPeer reports a standby controller's node: its load balancer
 	// passes the registry and Git to the leader too.
 	ControlPeer func(node string) bool
-	// LocalRegistry reports a standby that runs a registry of its own
-	// (Phase 30g): it serves images itself, and its token requests go to the
+	// LocalRegistry reports a standby that runs a registry of its own:
+	// it serves images itself, and its token requests go to the
 	// standby program at ControllerURL.
 	LocalRegistry func(node string) bool
 	// RegistryURL is where Traefik reaches the registry ("" disables its route).
@@ -273,7 +271,7 @@ type Provider struct {
 	// ("" serves the registry on websecure): TLS connections to the registry
 	// host on 443 are passed there, for its longer read timeout.
 	RegistryEntrypoint string
-	// BaseDomain returns the current base domain ("" until one is set, §5.0.2).
+	// BaseDomain returns the current base domain ("" until set).
 	BaseDomain func() string
 	// HTTPSPort is the public HTTPS port when it is not 443 (development).
 	HTTPSPort string
@@ -286,14 +284,13 @@ type Provider struct {
 	ServiceRoutes func() []ServiceRoute
 	// Middlewares returns the preset middlewares routes refer to.
 	Middlewares func() map[string]Middleware
-	// Custom returns the validated raw configuration merged into the
-	// generated one ("Advanced", §5.7).
+	// Custom returns the validated raw configuration to merge in.
 	Custom func() map[string]any
-	// Near keeps the task addresses nearest to an edge node's load balancer
-	// (Phase 30b). Nil: all of them.
+	// Near keeps the task addresses nearest to an edge node's load balancer.
+	// Nil: all of them.
 	Near func(node string, addrs []string) []string
 	// MeshControllerURL is the controller as edge nodes reach it over the
-	// private network (§8.5).
+	// private network.
 	MeshControllerURL func() string
 	// Settings returns the global settings (nil: the defaults).
 	Settings func() Settings
@@ -302,8 +299,7 @@ type Provider struct {
 	TCPRoutes func() []TCPRoute
 	// UDPRoutes returns public UDP ports of services.
 	UDPRoutes func() []UDPRoute
-	// GitHost returns the built-in Git server's hostname ("" when it is
-	// off, §5.8); GitServerURL is where Traefik reaches it.
+	// GitHost is the built-in Git server's hostname ("" when off).
 	GitHost      func() string
 	GitServerURL string
 	// ProbeToken, when set, gives every service route a twin for the
@@ -315,10 +311,8 @@ type Provider struct {
 	EdgePool func(node string) bool
 }
 
-// The uptime monitor marks its probes with ProbeHeader. They reach the app
-// through a router and Traefik service named after the route plus
-// ProbeSuffix, whose metrics and access lines are left out of traffic
-// (port names and domain IDs never contain "_", so no route can collide).
+// Probes go through a separate route named with ProbeSuffix, left out of traffic.
+// Names never contain "_", so none collides.
 const (
 	ProbeHeader = "X-Syncloud-Probe"
 	ProbeSuffix = "_probe"
@@ -392,8 +386,7 @@ func (p *Provider) ConfigFor(sc Scope) Dynamic {
 	var defaults []string
 	retry := false
 	if len(routes) > 0 {
-		// Global defaults first; retry on another task when one fails
-		// mid-request (idempotent requests only, §5.7) comes last.
+		// Retry (idempotent requests only) comes last, after the global defaults.
 		defaults, retry = set.defaults(&d)
 	}
 	if p.Middlewares != nil {
@@ -422,7 +415,7 @@ func (p *Provider) ConfigFor(sc Scope) Dynamic {
 				Regex: `^https?://[^/]+(.*)`, Replacement: "https://" + hostOnly(r.RedirectTo) + "${1}", Permanent: true}}
 			chain = []string{mw}
 		}
-		// The project's protection (Phase 25) runs first: requests that
+		// The project's protection runs first: requests that
 		// bypass it skip only its limits, blocked clients get a 403.
 		free, full := chain, chain
 		if pr := r.Protect; pr != nil {
@@ -433,12 +426,8 @@ func (p *Provider) ConfigFor(sc Scope) Dynamic {
 		for _, u := range r.Servers {
 			servers = append(servers, Server{URL: u})
 		}
-		// No active probe: Traefik drops a task on a single failed probe,
-		// and a task on another node (reached over WireGuard) fails one now
-		// and then without being unhealthy; when a service's tasks all miss
-		// at once, every request gets 503 "no available server". It judges
-		// by real requests instead, after UnhealthyAfter failures in a row.
-		// The controller's own probes (three in a row) cover idle tasks.
+		// No active probe: one failed probe over WireGuard would drop a healthy task.
+		// Real request failures and the controller's probes judge instead.
 		lb := LoadBalancer{Servers: servers, PassHostHeader: true,
 			PassiveHealth: &PassiveHealth{FailureWindow: FailureWindow, MaxFailedAttempts: set.unhealthyAfter()}}
 		d.HTTP.Services[r.Name] = Service{LoadBalancer: lb}
@@ -707,11 +696,8 @@ func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(splitPorts(p.Merged(), ports))
 }
 
-// EdgeConfig is the configuration for a node's Traefik (§8.5): on an edge
-// pool node the controller's routes and certificates, on a project's own
-// load balancer only that project's routes (D22), with the controller
-// reached over the private network; the registry stays on the controller's
-// own Traefik.
+// EdgeConfig: an edge node gets the controller's routes, a project's load balancer
+// only its own. The registry stays on the controller's Traefik.
 func (p *Provider) EdgeConfig(node string) map[string]any {
 	out := p.edgeConfig(node)
 	p.nearest(out, node)
@@ -895,10 +881,8 @@ var headerValue = regexp.MustCompile("Header\\(`([^`]+)`, `[^`]*`\\)")
 // NarrowedHeader marks an answer that holds only the nearest servers.
 const NarrowedHeader = edgecache.NarrowedHeader
 
-// nearest narrows every load balancer of a configuration to the servers
-// nearest to the node. One with sticky sessions keeps them all: a visitor
-// would change server when the list widens. It reports whether it left any
-// server out.
+// nearest keeps only the nearest servers, except for sticky sessions, whose
+// visitors would move when the list widens.
 func (p *Provider) nearest(out map[string]any, node string) (narrowed bool) {
 	if p.Near == nil {
 		return false

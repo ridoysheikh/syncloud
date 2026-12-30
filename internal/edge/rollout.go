@@ -1,8 +1,6 @@
 package edge
 
-// Changing an edge's command restarts its Traefik (Phase 30a: agents that keep
-// a copy of the routes get a new endpoint). The serving edges are changed one
-// at a time, so the others keep serving meanwhile.
+// A changed command restarts Traefik, so serving edges change one at a time.
 
 import (
 	"slices"

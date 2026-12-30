@@ -12,7 +12,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
-// The port table (Phase 26): every public port on every load balancer.
+// The port table: every public port on every load balancer.
 
 // portRow is one claim with its owner's name.
 type portRow struct {
@@ -77,11 +77,8 @@ func (s *Server) handleListPublicPorts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "reserved": s.ports.ReservedList(), "conflicts": conflicts})
 }
 
-// handleCheckProjectPublicPort says whether a port can be a public port of
-// a service of the project, on every node of the project's load balancer.
-// ?service= (a service of the project, in ?environment=) leaves that
-// service's own ports out. ?on=server asks about the servers' own IPs
-// instead, where a task opens the port itself (up to ?end= for a range). Holders outside the project are not named.
+// handleCheckProjectPublicPort says whether a port is free for a service, on the
+// load balancer or (?on=server) the servers' own IPs. Outside holders are unnamed.
 func (s *Server) handleCheckProjectPublicPort(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.project(w, r)
 	if !ok || !s.requirePorts(w) {
@@ -140,10 +137,8 @@ func (s *Server) handleCheckProjectPublicPort(w http.ResponseWriter, r *http.Req
 	writeJSON(w, http.StatusOK, map[string]any{"protocol": protocol, "port": port, "state": state, "reason": reason, "nodes": states})
 }
 
-// checkServerPort says whether a port can be opened on a server's own IP:
-// not used by the platform, and on which servers something else already has
-// it. The scheduler puts tasks on a server where it is free, so it is only
-// taken when no server is.
+// checkServerPort: a port on a server's own IP is taken only when no server has it
+// free, as the scheduler picks one where it is.
 func (s *Server) checkServerPort(w http.ResponseWriter, r *http.Request, project, own, protocol string, port int) {
 	end := port
 	if v := r.URL.Query().Get("end"); v != "" {

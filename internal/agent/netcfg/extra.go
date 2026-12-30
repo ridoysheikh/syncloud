@@ -1,6 +1,6 @@
 package netcfg
 
-// Floating IPs (Phase 30c): the controller names the addresses this node
+// Floating IPs: the controller names the addresses this node
 // holds, and the node sets them on its public interface. Only addresses it
 // added are ever removed, so what was there before stays.
 

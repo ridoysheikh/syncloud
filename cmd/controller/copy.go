@@ -1,5 +1,4 @@
-// The second copy of metrics and logs (Phase 30g): the leader writes to its
-// own stores and to one standby's, over the controllers' own connection.
+// The leader writes metrics and logs to its own stores and to one standby's.
 
 package main
 

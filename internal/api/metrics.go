@@ -65,7 +65,7 @@ func (s *Server) handleEnvironmentMetrics(w http.ResponseWriter, r *http.Request
 }
 
 // handleNetworkThroughput charts node and mesh throughput and ranks the
-// busiest services and tasks (§8.4).
+// busiest services and tasks.
 func (s *Server) handleNetworkThroughput(w http.ResponseWriter, r *http.Request) {
 	rng, ok := metricsRange(w, r)
 	if !ok {
@@ -136,7 +136,7 @@ func (s *Server) handleMetricNames(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleOverviewMetrics charts the whole cluster for the Overview: nodes,
-// requests, latency and the controller itself (§10.2).
+// requests, latency and the controller itself.
 func (s *Server) handleOverviewMetrics(w http.ResponseWriter, r *http.Request) {
 	if s.metrics == nil {
 		writeError(w, http.StatusNotFound, CodeNotFound, "metrics are not enabled")

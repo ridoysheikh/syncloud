@@ -1,5 +1,4 @@
-// Package workload runs services (§4, §5.2–5.3): it validates task
-// definitions, places tasks on nodes and reconciles desired with observed state.
+// Package workload validates task definitions, places tasks and reconciles them.
 package workload
 
 import (
@@ -18,11 +17,8 @@ import (
 // Spec is one immutable task definition revision (one container per task).
 type Spec struct {
 	Image string `json:"image"`
-	// ImageDigest pins Image to the exact version its tag pointed to when
-	// the revision was made ("sha256:…"), set by the platform: every node
-	// pulls exactly that, a redeploy picks up a newer push of the same
-	// tag, and a rollback returns to the exact old image. Empty when the
-	// image names its own digest or could not be resolved.
+	// ImageDigest pins the image the tag pointed to, so every node and rollback gets
+	// the same one. Empty if unresolved or already a digest.
 	ImageDigest string            `json:"imageDigest,omitempty"`
 	Entrypoint  []string          `json:"entrypoint,omitempty"` // replaces the image ENTRYPOINT
 	Command     []string          `json:"command,omitempty"`
@@ -30,13 +26,13 @@ type Spec struct {
 	// SharedEnv is a snapshot of the environment's shared variables, taken
 	// by the platform for every revision (never user-set). Env wins over it.
 	SharedEnv map[string]string `json:"sharedEnv,omitempty"`
-	// S3 snapshots the service's S3 bindings (§16) for every revision, set
+	// S3 snapshots the service's S3 bindings for every revision, set
 	// by the platform; credentials are added when a task starts.
 	S3        []S3Ref   `json:"s3,omitempty"`
 	Ports     []Port    `json:"ports,omitempty"`
 	Resources Resources `json:"resources"`
 	Placement Placement `json:"placement"`
-	// Health is probed by the agent (§5.6); traffic only reaches healthy tasks.
+	// Health is probed by the agent; traffic only reaches healthy tasks.
 	Health     *HealthCheck `json:"health,omitempty"`
 	Deployment Deployment   `json:"deployment"`
 	// Network is "" (the private network) or "host": tasks use their node's
@@ -44,7 +40,7 @@ type Spec struct {
 	// address (TURN, SIP, port ranges). See hostnet.go.
 	Network string `json:"network,omitempty"`
 	// RedeployedAt is set by the platform for a redeploy of an unchanged
-	// spec (Phase 15a), so the restart is a revision of its own.
+	// spec, so the restart is a revision of its own.
 	RedeployedAt string `json:"redeployedAt,omitempty"`
 }
 
@@ -69,7 +65,7 @@ type HealthCheck struct {
 	StartPeriod int      `json:"startPeriod,omitempty"` // seconds in which failures do not count (default 10)
 }
 
-// Deployment controls rollouts (§5.4).
+// Deployment controls rollouts.
 type Deployment struct {
 	// CircuitBreaker stops a rollout whose new tasks keep failing (default on).
 	CircuitBreaker *bool `json:"circuitBreaker,omitempty"`
@@ -86,32 +82,22 @@ var DefaultDrain = 5 * time.Second
 
 func boolPtr(b bool) *bool { return &b }
 
-// Port is a container port. HTTP ports get a public route (§5.7).
+// Port is a container port. HTTP ports get a public route.
 type Port struct {
 	Name      string `json:"name"`
 	Container int    `json:"container"`
 	Protocol  string `json:"protocol"` // http (default), tcp, udp
 	// End makes this the range Container–End (ports on the node's IP only).
 	End int `json:"end,omitempty"`
-	// NodeIP publishes this tcp or udp port on the node's own IP (HostPort,
-	// or the same number) while the task stays on the private network: clients keep
-	// their real address and no load balancer is in the way. On the host
-	// network every port is already the node's, and this stays unset.
+	// NodeIP also publishes the port on the node's IP, keeping client addresses.
 	NodeIP bool `json:"nodeIP,omitempty"`
 	// HostPort is the number on the node's IP when it differs from the
 	// container's, as in "3000:80" (a range starts there). NodeIP only.
 	HostPort int `json:"hostPort,omitempty"`
 }
 
-// Resources are what a task needs, how placement treats it, and optional
-// hard limits.
-//
-// CPU and memory are shared by default: they say what the task is expected
-// to use. Placement goes by what nodes really use, CPU never stops a task
-// from being placed (a busy node is slower, not full), and under contention
-// tasks get CPU in proportion to their cpu. Reserved (CPUMode or
-// MemoryMode "reserved") sets the amount aside: placement only uses a node
-// with that much unreserved, whatever the node's load.
+// Resources are shared by default: placement uses real usage and CPU never blocks
+// it. "reserved" sets the amount aside.
 type Resources struct {
 	CPU         float64 `json:"cpu"`                   // cores expected, or reserved (default 0.1)
 	Memory      int     `json:"memory"`                // MiB expected, or reserved (default 128)
@@ -121,8 +107,8 @@ type Resources struct {
 	MemoryLimit int     `json:"memoryLimit,omitempty"` // MiB, hard limit (default = 2 × memory; NoMemoryLimit = none)
 }
 
-// NoMemoryLimit as memoryLimit lets a task use whatever memory is free
-// (Phase 27); left out, the limit is twice memory, as it always was.
+// NoMemoryLimit as memoryLimit lets a task use whatever memory is free;
+// left out, the limit is twice memory, as it always was.
 const NoMemoryLimit = -1
 
 // Resource modes.
@@ -154,7 +140,7 @@ type Placement struct {
 	// Pools limits tasks to node pools ("default" is nodes outside any pool).
 	Pools []string `json:"pools,omitempty"`
 	// Nodes limits tasks to these nodes by name, within the project's
-	// allowed nodes (§6.3). Naming the controller node runs tasks there even
+	// allowed nodes. Naming the controller node runs tasks there even
 	// when it takes no general workloads.
 	Nodes []string `json:"nodes,omitempty"`
 	// Regions are the regions to run in, each with at least one task (empty:
@@ -229,7 +215,7 @@ func (s Spec) ImageRef() string {
 func HasDigest(image string) bool { return strings.Contains(image, "@sha256:") }
 
 // AwaitingBuild is the image of a service built from Git before its first
-// build: it runs no tasks until a build is deployed (§5.8).
+// build: it runs no tasks until a build is deployed.
 const AwaitingBuild = "@build"
 
 // ValidateEnv checks environment variable names.

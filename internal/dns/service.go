@@ -90,7 +90,7 @@ type providerConfig struct {
 // Service is the domains and DNS manager.
 type Service struct {
 	// Standby holds back every write outside the cluster while this
-	// controller does not own it (Phase 29c); may be nil.
+	// controller does not own it; may be nil.
 	Standby func() (string, bool)
 	// Hold, while true, leaves followed names as they are (a recovery or a
 	// planned move is running).

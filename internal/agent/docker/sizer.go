@@ -18,10 +18,8 @@ type sized struct {
 	at    time.Time
 }
 
-// sizer measures directory sizes in the background. Walking a volume with
-// millions of files (a registry's) takes minutes, which must not hold up an
-// answer, so callers get the last known size, or "not yet", and the walk
-// finishes on its own.
+// sizer measures directories in the background: a large volume takes minutes, so
+// callers get the last known size, or "not yet".
 type sizer struct {
 	mu      sync.Mutex
 	known   map[string]sized

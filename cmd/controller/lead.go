@@ -177,10 +177,8 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 		return fmt.Errorf("--agent-advertise: %w", err)
 	}
 	gw := agentgw.New(st, registry, log)
-	// A controller that once had standbys and has none now (they were
-	// removed, or the cluster was restored) still says its epoch: agents
-	// refuse one older than they have seen. With standbys, the election
-	// sets it (serve).
+	// Once standbys existed, the epoch is still announced after they are gone:
+	// agents refuse one older than they have seen.
 	if h == nil {
 		epoch, err := st.Epoch(ctx)
 		if err != nil {
@@ -229,7 +227,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 		return err
 	}
 	// Nothing is written outside the cluster until the controller knows that
-	// it owns it (Phase 29c): a replaced one writes nothing.
+	// it owns it: a replaced one writes nothing.
 	var ownerRef atomic.Pointer[backup.Manager]
 	standby := func() (string, bool) {
 		if b := ownerRef.Load(); b != nil {
@@ -238,13 +236,13 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 		return "the controller is starting", true
 	}
 	// A recovery holds everything that acts on data or outside until it has
-	// brought it back (Phase 29c).
+	// brought it back.
 	gate, err := recovery.NewGate(ctx, st)
 	if err != nil {
 		return fmt.Errorf("load the recovery state: %w", err)
 	}
 	// A planned move to a new server stops what writes here, and holds
-	// everything that changes the cluster (Phase 29d).
+	// everything that changes the cluster.
 	mover, err := move.New(ctx, st, log)
 	if err != nil {
 		return fmt.Errorf("load the move to a new server: %w", err)
@@ -294,7 +292,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 
 	controllerURL := "http://" + loopbackURLHost(cfg.Listen)
 	traefikExtras := traefik.NewExtras(st, log)
-	// Linked provider load balancers may send the PROXY protocol (Phase 30c).
+	// Linked provider load balancers may send the PROXY protocol.
 	trustBalancers := func() bool {
 		list, err := addresses.StoreLinks{Store: st}.Balancers(context.Background())
 		if err != nil {
@@ -338,8 +336,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 	}
 	var workloads *workload.Manager // set below; routes need certificates too
 	var edgesRef atomic.Pointer[edge.Manager]
-	// Which Traefik replicas serve each project (D22): the controller and
-	// edge pools, or the project's own load-balancer nodes.
+	// Which Traefik replicas serve each project.
 	ingressMgr := ingress.New(st, log)
 	ingressMgr.ControllerAddr = func(ctx context.Context) string {
 		ip, _ := detector.PublicIP(ctx)
@@ -348,7 +345,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 	if err := ingressMgr.Load(ctx); err != nil {
 		return fmt.Errorf("load project ingress: %w", err)
 	}
-	// Followed DNS names hold these addresses while they are healthy (30c).
+	// Followed DNS names hold these addresses while they are healthy.
 	dnsSvc.Balancers = ingressMgr.Followed
 	workload.ProjectBase = ingressMgr.Base
 	// A standby controller's server runs a load balancer like an edge node,
@@ -382,7 +379,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 		}
 		return out
 	}
-	// Where the registry keeps images (Phase 19), read before the system
+	// Where the registry keeps images, read before the system
 	// tasks start so the registry never starts on the wrong storage.
 	s3Mgr := s3.New(st, box)
 	regStorage := regstorage.New(st, s3Mgr, log)
@@ -463,7 +460,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 		}
 		return out
 	}
-	// The locked-down host firewall (Phase 24): built-in SSH with its guard,
+	// The locked-down host firewall: built-in SSH with its guard,
 	// the block list and auto-ban, listening ports.
 	hostFW := hostfw.New(st, log)
 	if err := hostFW.Load(ctx); err != nil {
@@ -501,7 +498,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 		}
 		return false
 	}
-	// Projects' traffic protection on their load balancers (Phase 25).
+	// Projects' traffic protection on their load balancers.
 	protect := lbprotect.New(st, box, log)
 	if err := protect.Load(ctx); err != nil {
 		return fmt.Errorf("load project protection: %w", err)
@@ -515,7 +512,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 	protect.IngressNodes, protect.Assigned = ingressMgr.Nodes, ingressMgr.Assigned
 	hostFW.AutoBan = protect.AutoBan
 	controllerMeshURL := "http://" + net.JoinHostPort(leaderAddr.String(), portOf(cfg.Listen))
-	// Floating IPs are kept on a healthy load balancer (Phase 30c).
+	// Floating IPs are kept on a healthy load balancer.
 	var poolsRef atomic.Pointer[nodepool.Manager]
 	ingressMgr.EdgeNodes = func() (out []string) {
 		if p := poolsRef.Load(); p != nil {
@@ -551,7 +548,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 			return p.BalancerProvider(ctx, id)
 		},
 	}
-	// The delegated subdomain (Phase 30e): load balancer servers answer for
+	// The delegated subdomain: load balancer servers answer for
 	// it; the controller tells them what, and keeps the challenge zone.
 	globalDNS := newGlobalDNS(st, log, gw, registry, ingressMgr, acmeDNS, leaderNode, leaderAddr)
 	if err := globalDNS.Load(ctx); err != nil {
@@ -575,7 +572,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 	gw.AddHooks(globalDNS.Hooks())
 	go globalDNS.Run(ctx)
 	go geoDB.Run(ctx, func(context.Context) bool { return globalDNS.Enabled() }, globalDNS.Kick)
-	// Load balancers tested from outside (Phase 30c).
+	// Load balancers tested from outside.
 	lbRelay := lbhealth.NewRelay(gw)
 	gw.AddHooks(lbRelay.Hooks())
 	lbHealth := &lbhealth.Manager{
@@ -719,10 +716,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 	if r := workloads.PublicPortRange; dbLo <= r[1] && r[0] <= dbHi {
 		return fmt.Errorf("--public-db-ports %s overlaps --public-ports %s", cfg.PublicDBPorts, cfg.PublicPorts)
 	}
-	// The port table (Phase 26): every public port on every node of the
-	// load balancer that serves it, so a port is never given out twice on
-	// one node. A project's ports open on its own load balancer, the
-	// shared one is the controller plus the edge pools.
+	// One table of every public port on every node, so none is given out twice.
 	portTable := ports.New(st, log)
 	portTable.Target = ingressMgr.Ports
 	portTable.Shared = func() []string {
@@ -762,7 +756,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 		return domains.Endpoints().RegistryHost
 	}
 	// "@registry/shop/api:tag" in a task definition means the private
-	// registry; nodes get a pull-only token for that repository (§5.9).
+	// registry; nodes get a pull-only token for that repository.
 	upstreams := upstream.New(st, box)
 	workloads.ResolveImage = func(image string) (string, string) {
 		path, ok := strings.CutPrefix(image, "@registry/")
@@ -830,12 +824,12 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 	buildMgr.Connections, buildMgr.DashboardURL = gitConns, dashboardURL
 	gitremote.SelfSignedCA = certMgr.SelfSignedPEM
 	go buildMgr.Run(ctx)
-	// Task resource samples ride on agent heartbeats (§9.1).
+	// Task resource samples ride on agent heartbeats.
 	metricStore := metrics.New(cfg.VictoriaMetricsURL, log)
 	secondCopy := &copies{}
 	secondCopy.add(ctx, h, st, "metrics", fanout.MetricsPath, metricStore.Copy(), log)
 	go metricStore.Run(ctx)
-	// Managed Valkey databases (Phase 12).
+	// Managed Valkey databases.
 	dbMgr := dbs.New(st, gw, workloads, registry, box, bus, log)
 	dbMgr.Hold = hold
 	dbMgr.DatabaseHeld = func(id string) bool { return gate.DatabaseHeld(id) || mover.DatabaseHeld(id) }
@@ -926,7 +920,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 		metricStore.Add(node.Name, hb.GetTasks())
 		metricStore.AddNode(node.Name, hb)
 	}})
-	// Labels for Traefik's request metrics (§5.7): services by ID, custom
+	// Labels for Traefik's request metrics: services by ID, custom
 	// domains by route name.
 	serviceNames := func(ctx context.Context) map[string]metrics.ServiceName {
 		out := map[string]metrics.ServiceName{}
@@ -943,7 +937,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 		return out
 	}
 	if cfg.SystemTasks {
-		// Traefik's request metrics, labelled with SynCloud's names (§5.7).
+		// Traefik's request metrics, labelled with SynCloud's names.
 		go metricStore.ScrapeTraefik(ctx, "http://"+cfg.TraefikAdmin+"/metrics", leaderNode, serviceNames, 10*time.Second)
 	}
 	pools := nodepool.New(st, box, registry, workloads, bus, log)
@@ -1046,7 +1040,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 		}
 		return d, err
 	}
-	// Push, pull and delete notifications from the registry (§5.9).
+	// Push, pull and delete notifications from the registry.
 	regEvents := &dockerregistry.Events{
 		Store: st, Token: traefikToken, TokenHeader: system.TraefikTokenHeader, Log: log,
 		OnEvent: func(repos []string) {
@@ -1272,7 +1266,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 		edges.Refresh(ctx)
 		meshMgr.Changed(context.Background())
 	}
-	// A database's public ports also become entrypoints (Phase 18).
+	// A database's public ports also become entrypoints.
 	dbMgr.OnNetworkChange = func() {
 		certMgr.SetHosts(certHosts(domains.Endpoints()))
 		workloads.OnPublicPorts()
@@ -1310,7 +1304,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 		GitServerURL:      "http://" + system.GitServerAddr,
 		ProbeToken:        probeToken,
 		MeshControllerURL: meshControllerURL,
-		// Load balancers use the copies nearest to them (Phase 30b).
+		// Load balancers use the copies nearest to them.
 		Near: func(node string, addrs []string) []string {
 			for _, v := range registry.List() {
 				if v.Name == node {
@@ -1854,7 +1848,7 @@ func printSetupBanner(dataDir, url, token, recoveryKey string) {
 }
 
 // ControllerStats is published on the bus every few seconds; the dashboard's
-// overview charts it until node metrics exist (Phase 1).
+// overview charts it until node metrics exist.
 type ControllerStats struct {
 	Goroutines int     `json:"goroutines"`
 	HeapMB     float64 `json:"heapMB"`
@@ -1906,7 +1900,7 @@ func cleanupSessions(ctx context.Context, st *store.Store, log *slog.Logger) {
 	}
 }
 
-// leaderNode is the controller's own node (§6.4).
+// leaderNode is the controller's own node.
 const LocalNodeName = "ctl-0"
 
 // leaderNode is the node the controller leads on: ctl-0, unless standbys took
@@ -1948,10 +1942,8 @@ func loadOrCreateToken(path string) (string, error) {
 	return tok, os.WriteFile(path, []byte(tok+"\n"), 0o600)
 }
 
-// loopbackURLHost turns a listen address into something reachable from the
-// host network namespace (":7070" or "0.0.0.0:7070" become "127.0.0.1:7070").
-// regStorageIfMaint offers storage switching only with the registry system
-// task (and so its maintenance), which switching relies on.
+// loopbackURLHost turns ":7070" or "0.0.0.0:7070" into "127.0.0.1:7070".
+// regStorageIfMaint offers storage switching only with maintenance, which it needs.
 func regStorageIfMaint(m *regmaint.Manager, s *regstorage.Manager) *regstorage.Manager {
 	if m == nil {
 		return nil
@@ -1970,10 +1962,8 @@ func loopbackURLHost(listen string) string {
 	return net.JoinHostPort(host, port)
 }
 
-// initBaseDomain stores the first base domain: --base-domain, or
-// <address>.sslip.io (§5.0.2) — the public IP, or in dev mode the address
-// the machine is reached at. An existing domain is never replaced, except
-// that an sslip.io/nip.io one follows a changed address.
+// initBaseDomain stores the first base domain. An existing one is never replaced,
+// except that an sslip.io or nip.io one follows a changed address.
 func initBaseDomain(ctx context.Context, cfg config.Controller, domains *domain.Service, det *domain.Detector, log *slog.Logger) error {
 	address := func() (string, error) { // in dev mode, the local address (see the detector)
 		dctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -2011,10 +2001,8 @@ func initBaseDomain(ctx context.Context, cfg config.Controller, domains *domain.
 	return nil
 }
 
-// devAddress is where a development or test controller is reached: the
-// agent advertise address when it is an IP, else this host's address on its
-// default route, else loopback. sslip.io resolves private addresses too, so
-// <address>.sslip.io names work from the same network.
+// devAddress is where a dev or test controller is reached. sslip.io resolves
+// private addresses too, so its names work across the network.
 func devAddress(cfg config.Controller) string {
 	if host, _, err := net.SplitHostPort(cfg.AgentAdvertise); err == nil {
 		if a, err := netip.ParseAddr(host); err == nil && a.Is4() && !a.IsUnspecified() && !a.IsLoopback() {
@@ -2086,10 +2074,8 @@ func fileExists(p string) bool {
 	return err == nil
 }
 
-// serveOnMesh also serves the API on the controller's private-network address
-// (10.90.0.1), for Cloud Shell and other nodes, once the local agent has
-// brought the mesh up. It is not needed when the API already listens on
-// every address.
+// serveOnMesh also serves the API on the private network, for Cloud Shell and
+// other nodes, once the local agent has brought the mesh up.
 func serveOnMesh(ctx context.Context, private netip.Addr, listen string, srv *http.Server, log *slog.Logger) {
 	host, port, err := net.SplitHostPort(listen)
 	if err != nil || host == "" || host == "0.0.0.0" || host == "::" {

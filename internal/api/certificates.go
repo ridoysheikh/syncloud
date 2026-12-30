@@ -13,7 +13,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/dns"
 )
 
-// Certificates a person asks for, authorities and requests (Phase 28).
+// Certificates a person asks for, authorities and requests.
 
 // certificateSRN names a certificate for IAM: srn:syncloud:certificate/<zone>/<id>
 // when it belongs to a registered domain, else srn:syncloud:certificate/<id>.

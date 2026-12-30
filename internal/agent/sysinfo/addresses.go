@@ -1,6 +1,6 @@
 package sysinfo
 
-// The server's public addresses (Phase 30c).
+// The server's public addresses.
 
 import (
 	"net"

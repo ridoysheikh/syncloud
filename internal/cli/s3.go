@@ -15,7 +15,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// S3 endpoints, buckets and service bindings (§16).
+// S3 endpoints, buckets and service bindings.
 
 type s3EndpointView struct {
 	ID          string `json:"id"`

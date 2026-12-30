@@ -309,10 +309,8 @@ type PgAccessPreset struct {
 	Schemas []string `json:"schemas,omitempty"` // default: every non-system schema
 }
 
-// ApplyPgPreset grants (or revokes) read-only or read-write access to a
-// whole database: CONNECT, USAGE on its schemas, rights on every existing
-// table and sequence, and default privileges for objects the schema
-// owners and the database owner create later.
+// ApplyPgPreset grants or revokes read or write access to a whole database,
+// including default privileges for objects created later.
 func (m *Manager) ApplyPgPreset(ctx context.Context, d store.Database, db string, p PgAccessPreset) ([]string, error) {
 	if p.Access != "read" && p.Access != "write" && p.Access != "none" {
 		return nil, invalidf("access %q: use read, write or none", p.Access)

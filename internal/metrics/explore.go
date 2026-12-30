@@ -20,8 +20,7 @@ type Labeled struct {
 // maxSeries bounds what the explorer returns.
 const maxSeries = 200
 
-// Explore runs a PromQL range query (Metrics explorer, §9.1). step <= 0
-// picks one that gives about 240 points.
+// Explore runs a PromQL range query; step <= 0 gives about 240 points.
 func (s *Store) Explore(ctx context.Context, q string, start, end time.Time, step int) ([]Labeled, bool, error) {
 	if s.url == "" {
 		return nil, false, ErrDisabled

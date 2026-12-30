@@ -15,7 +15,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Places (Phase 30f): the primary and a replica live in the home region, in
+// Places: the primary and a replica live in the home region, in
 // different zones; further replicas where asked. A copy in another region is
 // never synchronous and takes over only when the home region has none left.
 

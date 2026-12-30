@@ -1,7 +1,4 @@
-// Package upstream stores credentials for third-party registries (§5.9).
-// Nodes pull public images directly from their registries; with a stored
-// credential (e.g. a Docker Hub account against rate limits, or a private
-// GHCR image) the controller passes it along with the pull.
+// Package upstream stores third-party registry credentials, passed with pulls.
 package upstream
 
 import (

@@ -7,7 +7,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// A planned move of the controller to a new server (Phase 29d).
+// A planned move of the controller to a new server.
 
 type moveOut struct {
 	Move *struct {

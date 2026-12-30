@@ -23,10 +23,8 @@ type execControl struct {
 	Message string `json:"message,omitempty"`
 }
 
-// handleExec opens an interactive command in a task (kubectl exec). Binary
-// messages carry stdin/stdout; text messages carry execControl.
-//
-//	GET /api/v1/tasks/{id}/exec?command=sh&command=-l&tty=1&cols=120&rows=30
+// handleExec opens an interactive command in a task. Binary messages carry
+// stdin and stdout; text messages carry execControl.
 func (s *Server) handleExec(w http.ResponseWriter, r *http.Request) {
 	if s.exec == nil {
 		writeError(w, http.StatusNotFound, CodeNotFound, "exec is not enabled")

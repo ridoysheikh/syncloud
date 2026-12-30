@@ -20,10 +20,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// PostgreSQL explorer and administration (§13 "Explorer and
-// administration"). The controller works on the leader as the platform
-// superuser for catalog reads and DDL it builds itself (identifiers quoted,
-// values bound); SQL typed by people runs as the app user (pgquery.go).
+// The explorer runs catalog reads and its own quoted DDL as superuser; SQL typed
+// by people runs as the app user (pgquery.go).
 
 const explorerApp = "syncloud-explorer"
 

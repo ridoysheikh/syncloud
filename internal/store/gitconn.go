@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// GitConnection is a connected Git provider (§5.8).
+// GitConnection is a connected Git provider.
 type GitConnection struct {
 	ID         string
 	Kind       string // github-app | github | gitlab | gitea

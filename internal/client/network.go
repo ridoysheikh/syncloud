@@ -8,7 +8,7 @@ import (
 )
 
 // SecurityRule allows traffic to (inbound) or from (outbound) a group's
-// members (§8.3).
+// members.
 type SecurityRule struct {
 	Protocol    string   `json:"protocol"`
 	Ports       string   `json:"ports"`
@@ -328,7 +328,7 @@ func (c *Client) UpdateTraefikSettings(ctx context.Context, settings map[string]
 	return out, c.Do(ctx, "PUT", "/api/v1/traefik/settings", settings, &out)
 }
 
-// GitConnection is a connected Git provider (§5.8).
+// GitConnection is a connected Git provider.
 type GitConnection struct {
 	ID            string    `json:"id"`
 	Kind          string    `json:"kind"`

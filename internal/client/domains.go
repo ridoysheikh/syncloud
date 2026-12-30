@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Domains, DNS records and certificates (Phase 28): what an app that
+// Domains, DNS records and certificates: what an app that
 // manages its own names and certificates calls.
 
 // Domain is a registered domain.

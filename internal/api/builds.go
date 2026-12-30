@@ -267,7 +267,7 @@ func validHookSignature(h http.Header, body []byte, secret string) bool {
 	return hmac.Equal(got, mac.Sum(nil))
 }
 
-// handleGetBuildSettings returns a Git source's build settings (Phase 15b);
+// handleGetBuildSettings returns a Git source's build settings;
 // build variables by name only.
 func (s *Server) handleGetBuildSettings(w http.ResponseWriter, r *http.Request) {
 	if !s.requireBuilds(w) {

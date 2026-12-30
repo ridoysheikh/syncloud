@@ -21,7 +21,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/workload"
 )
 
-// What a planned move works through on the controller being left (Phase 29d).
+// What a planned move works through on the controller being left.
 
 // moveDatabases are the databases as the move of this server sees them.
 type moveDatabases struct {

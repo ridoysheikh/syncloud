@@ -14,7 +14,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// LocalNode is the controller's own node, which runs system tasks (§6.4).
+// LocalNode is the controller's own node, which runs system tasks.
 const LocalNode = "ctl-0"
 
 // TopicTask carries a TaskView whenever a system task changes.

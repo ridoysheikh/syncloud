@@ -1,6 +1,4 @@
-// Package fwstats collects firewall visibility from agent heartbeats (§8.3):
-// per-rule hit counters, dropped connection attempts (the drop log) and
-// nodes where security groups cannot be enforced.
+// Package fwstats collects firewall counters and drops from heartbeats.
 package fwstats
 
 import (

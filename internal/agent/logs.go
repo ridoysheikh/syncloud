@@ -22,7 +22,7 @@ const (
 )
 
 // LogShipper follows the output of every managed container and queues it for
-// the controller (§9.2). Positions are saved so a restarted agent resumes
+// the controller. Positions are saved so a restarted agent resumes
 // where it stopped instead of re-sending or skipping lines.
 type LogShipper struct {
 	docker  *docker.Client

@@ -1,6 +1,6 @@
 package workload
 
-// Where a service wants to be (Phase 30b): the regions it ticked, else its
+// Where a service wants to be: the regions it ticked, else its
 // project's home region, else anywhere.
 
 import (

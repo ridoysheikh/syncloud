@@ -155,7 +155,7 @@ type effectiveRule struct {
 	Description string   `json:"description"`
 }
 
-// handleEffectiveFirewall shows exactly what a node enforces (§8.3).
+// handleEffectiveFirewall shows exactly what a node enforces.
 func (s *Server) handleEffectiveFirewall(w http.ResponseWriter, r *http.Request) {
 	if s.mesh == nil {
 		writeError(w, http.StatusNotFound, CodeNotFound, "networking is not enabled")

@@ -1,7 +1,4 @@
-// Package nodepool manages node pools and the cluster autoscaler (§6.5):
-// provider-backed pools create servers that join with cloud-init, grow when
-// tasks cannot be placed or capacity runs low, and shrink by draining and
-// deleting underused nodes.
+// Package nodepool manages node pools and the cluster autoscaler.
 package nodepool
 
 import (
@@ -33,8 +30,8 @@ import (
 type Spec struct {
 	// Servers created by the provider.
 	Region string `json:"region,omitempty"`
-	// Where the pool's servers are, when their own metadata should not decide
-	// (Phase 30b). Region above is the provider's, used to create servers.
+	// Where the pool's servers are, when their own metadata should not decide.
+	// Region above is the provider's, used to create servers.
 	RegionLabel string   `json:"regionLabel,omitempty"`
 	ZoneLabel   string   `json:"zoneLabel,omitempty"`
 	Type        string   `json:"type,omitempty"`
@@ -109,11 +106,11 @@ func Validate(name, role string, provider bool, s *Spec, min, max int) error {
 
 // Manager runs pools.
 type Manager struct {
-	// Hold reports whether a kind of work waits for a recovery (Phase 29c);
+	// Hold reports whether a kind of work waits for a recovery;
 	// may be nil.
 	Hold func(kind string) bool
 	// Standby holds back every write outside the cluster while this
-	// controller does not own it (Phase 29c); may be nil.
+	// controller does not own it; may be nil.
 	Standby func() (string, bool)
 	st      *store.Store
 	box     *secrets.Box
@@ -173,7 +170,7 @@ func (m *Manager) PoolOf(nodeID string) (string, string) {
 	return "", "worker"
 }
 
-// EdgeNodes lists the nodes of edge pools (they run Traefik replicas, §8.5).
+// EdgeNodes lists the nodes of edge pools.
 func (m *Manager) EdgeNodes() []nodes.View {
 	m.mu.Lock()
 	edge := map[string]bool{}

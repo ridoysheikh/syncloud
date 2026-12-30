@@ -1,7 +1,4 @@
-// Package secgroup implements security groups (§8.3): AWS-style allow rules
-// between containers, attached to services. It validates rules, compiles
-// every group into the sets and rules agents enforce with nftables, and
-// answers reachability questions with the same semantics.
+// Package secgroup implements AWS-style security groups between containers.
 package secgroup
 
 import (
@@ -51,11 +48,8 @@ type Peer struct {
 
 var nameRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$`)
 
-// ParsePeer parses a peer written relative to project (the group's project)
-// and returns it with its canonical spelling:
-//
-//	any, cluster, 10.0.0.0/8, group:[project/]name, service:[project/]env/name,
-//	environment:self|[project/]env, project:self|name
+// ParsePeer parses a peer relative to project and returns its canonical form:
+// any, cluster, CIDR, group:, service:, environment: or project:
 func ParsePeer(s, project string) (Peer, string, error) {
 	s = strings.TrimSpace(s)
 	switch s {

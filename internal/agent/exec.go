@@ -150,10 +150,8 @@ func (e *execSessions) run(ctx context.Context, id string, st *agentv1.ExecStart
 // outputChunk is the most one output message carries.
 const outputChunk = 32 << 10
 
-// copyOutput reads a command's output until it ends, passing it on in
-// messages. A TTY's output is raw. Without one, Docker frames it (an 8-byte
-// header, then the payload) and a read can end anywhere in a frame, so the
-// frames are read whole: no header byte may reach the output.
+// copyOutput passes on a command's output. Without a TTY, Docker frames it and a
+// read can end mid-frame, so frames are read whole.
 func copyOutput(r io.Reader, tty bool, emit func([]byte)) {
 	buf := make([]byte, outputChunk)
 	raw := func() {

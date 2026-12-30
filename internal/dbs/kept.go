@@ -11,10 +11,8 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
-// Deleting a database keeps where its backups are and the key that opens
-// them (Phase 29b), until someone purges the record: a database deleted by
-// mistake, or one a controller restored from an older backup no longer
-// knows, can still be brought back.
+// Deleting a database keeps its backup location and key until purged, so it can
+// still be brought back.
 
 // Kept is the backup of a deleted database.
 type Kept struct {

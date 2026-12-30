@@ -1,5 +1,4 @@
-// Package nodes tracks live node state (§5.6). Heartbeats and metrics stay in
-// memory; only status transitions are written to SQLite (D5).
+// Package nodes tracks node state; only status transitions are stored.
 package nodes
 
 import (
@@ -15,7 +14,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/topology"
 )
 
-// Thresholds from §5.6.
+// Heartbeat thresholds.
 const (
 	HeartbeatInterval = 5 * time.Second
 	SuspectAfter      = 20 * time.Second
@@ -40,7 +39,7 @@ type Info struct {
 	Region   string `json:"detectedRegion,omitempty"`
 	Zone     string `json:"detectedZone,omitempty"`
 	Provider string `json:"provider,omitempty"`
-	// Addresses are the public addresses on its interfaces (Phase 30c).
+	// Addresses are the public addresses on its interfaces.
 	Addresses []string `json:"addresses,omitempty"`
 }
 
@@ -69,11 +68,11 @@ type View struct {
 	CreatedAt  time.Time  `json:"createdAt"`
 	Info       Info       `json:"info"`
 	Metrics    *Metrics   `json:"metrics"`
-	// Schedulable allows new tasks (§6.4: off for the controller by default).
+	// Schedulable allows new tasks; off for the controller by default.
 	Schedulable bool `json:"schedulable"`
 	// Draining moves the node's tasks to other nodes.
 	Draining bool `json:"draining"`
-	// PoolID is the node's pool ("" outside any pool, §6.5).
+	// PoolID is the node's pool, "" for none.
 	PoolID           string `json:"poolId"`
 	ScaleInProtected bool   `json:"scaleInProtected"`
 	// Region and Zone are where the node is: set by hand, else its pool's
@@ -123,14 +122,8 @@ func NewRegistry(st *store.Store, bus *events.Bus, log *slog.Logger) *Registry {
 	return &Registry{st: st, bus: bus, log: log, now: time.Now, nodes: map[string]*live{}, poolPlaces: map[string]topology.Place{}}
 }
 
-// Load fills the registry from SQLite at startup. Every node starts
-// disconnected; heartbeat timeouts then apply from each node's last-seen time,
-// so nodes that don't reconnect go Suspect and then Not ready. The stored
-// last-seen time is only written on transitions, and agents need a moment to
-// reconnect, so timeouts count from the controller's start at the earliest:
-// restarting the controller never reschedules tasks. Nodes that were silent
-// before the restart count from their stored last-seen time, so an outage that
-// was holding them holds them again at once.
+// Heartbeat timeouts count from the controller's start at the earliest, so a
+// restart never reschedules tasks. Nodes silent before it stay held.
 func (r *Registry) Load(ctx context.Context) error {
 	list, err := r.st.ListNodes(ctx)
 	if err != nil {

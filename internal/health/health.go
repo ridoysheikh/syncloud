@@ -1,7 +1,4 @@
-// Package health is the controller's central health layer (§5.6): it checks
-// every routed service end to end through Traefik, derives service health
-// from task state and those checks, records uptime, and opens and closes
-// incidents. State lives in memory; only incident transitions are stored.
+// Package health derives service health, uptime and incidents from checks.
 package health
 
 import (
@@ -94,7 +91,7 @@ type Config struct {
 	BaseDomain func() string
 	// HTTPAddr and HTTPSAddr are where Traefik listens on this host.
 	HTTPAddr, HTTPSAddr string
-	// VictoriaMetricsURL stores check samples for 7d/30d uptime ("" disables).
+	// VictoriaMetricsURL stores check samples for uptime ("" disables).
 	VictoriaMetricsURL string
 	// Import writes samples there, and to any copy (nil: VictoriaMetricsURL).
 	Import func(ctx context.Context, text string) error
@@ -125,7 +122,7 @@ func New(st *store.Store, wl *workload.Manager, bus *events.Bus, log *slog.Logge
 	m := &Monitor{st: st, wl: wl, bus: bus, log: log, cfg: cfg, now: time.Now, services: map[string]*svcState{}, vm: &http.Client{Timeout: 10 * time.Second},
 		tasks: taskProbes{checks: map[string]*TaskCheck{}}}
 	// Every probe goes to the local Traefik, whatever the URL's host says,
-	// so checks exercise routing, TLS termination and the app (§5.6).
+	// so checks exercise routing, TLS termination and the app.
 	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
 		target := loopback(cfg.HTTPAddr)
 		if strings.HasSuffix(addr, ":443") {
@@ -399,7 +396,7 @@ func (m *Monitor) view(sv store.Service, st *svcState) ServiceHealth {
 	return v
 }
 
-// List returns every service's health, with 7d/30d uptime from VictoriaMetrics.
+// List returns every service's health and 7d/30d uptime.
 func (m *Monitor) List(ctx context.Context) ([]ServiceHealth, error) {
 	svcs, err := m.st.ListServices(ctx)
 	if err != nil {

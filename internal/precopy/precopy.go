@@ -1,6 +1,4 @@
-// Package precopy builds copies of databases on a new server while the old
-// cluster still runs (Phase 29e), each in the volume its database will use.
-// It only ever touches containers and volumes labelled with its move.
+// Package precopy warms database copies, touching only its own move's containers.
 package precopy
 
 import (

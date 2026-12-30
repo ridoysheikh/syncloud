@@ -22,7 +22,7 @@ const (
 	CodeInvalidOrigin = "invalid_origin"
 	CodeMFARequired   = "mfa_required"
 	CodeQuotaExceeded = "quota_exceeded"
-	// CodeLocked: the environment's deploys are locked (Phase 15d).
+	// CodeLocked: the environment's deploys are locked.
 	CodeLocked = "locked"
 )
 
@@ -31,11 +31,8 @@ type apiError struct {
 	Message string `json:"message"`
 }
 
-// clientJSON is how responses and stream events are encoded: as
-// encoding/json does, except that an empty (nil) list or map is [] or {},
-// never null, so clients can always iterate it. A list whose nil means
-// something else than empty is a store.NullList and stays null. JSON for
-// clients is never inlined in HTML: "→" and ">" stay readable.
+// clientJSON encodes like encoding/json, but nil lists and maps are [] and {} so
+// clients can iterate them. store.NullList stays null.
 var clientJSON = jsonv2.JoinOptions(json.DefaultOptionsV1(), jsonv2.FormatNilSliceAsNull(false),
 	jsonv2.FormatNilMapAsNull(false), jsontext.EscapeForHTML(false))
 

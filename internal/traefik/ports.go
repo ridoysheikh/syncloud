@@ -5,10 +5,8 @@ import (
 	"strings"
 )
 
-// The Traefik of users' public TCP/UDP ports: entrypoints are static
-// configuration, so opening a port restarts Traefik. Keeping those ports in
-// their own container means that restart never cuts HTTP, the dashboard,
-// the registry or the agents' connections.
+// A separate Traefik for public TCP/UDP ports: opening one restarts it, without
+// cutting HTTP or agents.
 const (
 	PortsTaskID     = "sys-ports"
 	EdgePortsTaskID = "sys-edge-ports"
