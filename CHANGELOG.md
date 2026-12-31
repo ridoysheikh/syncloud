@@ -20,6 +20,7 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 - **Five wrong passwords or codes lock an account for 15 minutes,** whatever address they come from. The limit per address stays.
 - **An authenticator code works once.**
+- **Listing all jobs and checking reachability follow your policies.** Both answered about every project to anyone allowed the action on one.
 - **Requiring MFA now covers tokens, access keys, `synctl login` approval and Cloud Shell.** A person who had not set it up could use these to get round it.
 
 ### Changed

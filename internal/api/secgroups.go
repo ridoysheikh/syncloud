@@ -555,6 +555,16 @@ func (s *Server) handleReachability(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, CodeBadRequest, "port must be between 1 and 65535")
 		return
 	}
+	// The answer says something about a service, so it needs the action on it.
+	for _, ref := range []string{req.From, req.To} {
+		if part := strings.Split(strings.TrimSpace(ref), "/"); len(part) == 3 {
+			res := serviceSRN(part[0], part[1], part[2])
+			if d := s.decide(r, "network:CheckReachability", res); !d.Allowed {
+				s.denied(w, r, "network:CheckReachability", res, d.Reason)
+				return
+			}
+		}
+	}
 	src, srcName, err := s.endpointOf(r.Context(), req.From)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, CodeBadRequest, "from: "+err.Error())
