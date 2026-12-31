@@ -9,14 +9,15 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	mdns "github.com/miekg/dns"
 
+	"github.com/ridoysheikh/syncloud/internal/hostaddr"
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
@@ -60,8 +61,8 @@ type Status struct {
 	Enabled   bool   `json:"enabled"`
 	Listen    string `json:"listen"`
 	Listening bool   `json:"listening"`
-	// Addresses it listens on: Listen itself, or each address that is not
-	// loopback when another server (systemd-resolved) holds the port on one.
+	// Addresses it listens on: Listen itself, or for a wildcard each address
+	// of the server's own (hostaddr).
 	Addresses []string `json:"addresses,omitempty"`
 	Error     string   `json:"error,omitempty"`
 	Records   int      `json:"records"`
@@ -76,6 +77,8 @@ type Server struct {
 	now func() time.Time
 	// Listen is the address for UDP and TCP; empty means DefaultListen.
 	Listen string
+	// Addresses are what a wildcard Listen stands for.
+	Addresses func() []netip.Addr
 
 	// deleg is the zone under a delegated subdomain.
 	deleg   Delegation
@@ -223,51 +226,62 @@ func (s *Server) apply(c Config) {
 	s.stopLocked()
 	s.cfg, s.err = c, ""
 	s.bindPrivateLocked()
-	if c.Zone == "" || s.deleg.Yield {
+	s.bindMainLocked()
+	if s.err != "" {
+		s.log.Warn("challenge server", "err", s.err)
+	}
+}
+
+// bindMainLocked listens where the server does not yet.
+func (s *Server) bindMainLocked() {
+	if s.cfg.Zone == "" || s.deleg.Yield {
 		return
 	}
 	listen := s.listen()
-	err := s.bindLocked(listen)
-	if err != nil && errors.Is(err, syscall.EADDRINUSE) {
-		// systemd-resolved may hold the port on loopback, so listen on each other address.
-		if host, port, perr := net.SplitHostPort(listen); perr == nil && (host == "" || host == "0.0.0.0" || host == "::") {
-			err = s.bindEachLocked(port)
-		}
+	var err error
+	// A wildcard would take the address the agent's DNS needs, and fail beside
+	// systemd-resolved, so it stands for each address of the server's own.
+	if host, port, perr := net.SplitHostPort(listen); perr == nil && (host == "" || host == "0.0.0.0" || host == "::") {
+		err = s.bindEachLocked(port)
+	} else if len(s.addrs) == 0 {
+		err = s.bindLocked(listen)
 	}
-	if err != nil {
-		s.stopMainLocked()
-		s.err = err.Error()
-		s.log.Warn("challenge server", "err", s.err)
+	if len(s.addrs) == 0 {
+		if err != nil {
+			s.err = err.Error()
+		}
 		return
 	}
+	if !s.listening {
+		s.log.Info("challenge server listening", "zone", s.cfg.Zone, "addr", strings.Join(s.addrs, ", "))
+	}
 	s.listening = true
-	s.log.Info("challenge server listening", "zone", c.Zone, "addr", strings.Join(s.addrs, ", "))
 }
 
-// bindEachLocked listens on every IPv4 address that is not loopback. It
-// fails only when none can be had.
+// bindEachLocked listens on every address of the server's own that it does
+// not have yet. It fails only when it has none.
 func (s *Server) bindEachLocked(port string) error {
-	addrs, err := net.InterfaceAddrs()
-	if err != nil {
-		return fmt.Errorf("list the addresses to listen on: %w", err)
+	addresses := s.Addresses
+	if addresses == nil {
+		addresses = hostaddr.Addresses
 	}
 	var errs []error
-	for _, a := range addrs {
-		ip, _, err := net.ParseCIDR(a.String())
-		if err != nil || ip.To4() == nil || ip.IsLoopback() {
+	for _, a := range addresses() {
+		ip := a.String()
+		if slices.ContainsFunc(s.addrs, func(on string) bool { return strings.HasPrefix(on, ip+":") }) {
 			continue
 		}
-		if err := s.bindLocked(net.JoinHostPort(ip.String(), port)); err != nil {
+		if err := s.bindLocked(net.JoinHostPort(ip, port)); err != nil {
 			errs = append(errs, err)
 		}
 	}
-	if len(s.addrs) == 0 {
-		if len(errs) == 0 {
-			return fmt.Errorf("port %s is in use and this host has no address other than loopback to listen on", port)
-		}
-		return errors.Join(errs...)
+	if len(s.addrs) > 0 {
+		return nil
 	}
-	return nil
+	if len(errs) == 0 {
+		return fmt.Errorf("this server has no address to listen on port %s", port)
+	}
+	return errors.Join(errs...)
 }
 
 // bindLocked listens on one address over UDP and TCP.
@@ -307,14 +321,13 @@ func (s *Server) bindPrivateLocked() {
 	}
 	main, addrs := len(s.servers), len(s.addrs)
 	if err := s.bindLocked(d.Private); err != nil {
-		s.err = err.Error()
-		s.log.Warn("challenge server: private address", "err", s.err)
+		s.err = "private address: " + err.Error()
 		return
 	}
 	s.private, s.privAt = slices.Clone(s.servers[main:]), s.addrs[addrs]
 	s.servers, s.addrs = s.servers[:main], s.addrs[:addrs]
 	// The name server on this host answers port 53 and passes queries here.
-	s.listening = d.Yield
+	s.listening = s.listening || d.Yield
 }
 
 func (s *Server) stopMainLocked() {
@@ -330,6 +343,36 @@ func (s *Server) stopLocked() {
 		_ = srv.Shutdown()
 	}
 	s.private, s.privAt = nil, ""
+}
+
+// Refresh listens where it could not before: an address that appeared after
+// the start, such as the private network's, or one another process let go of.
+func (s *Server) Refresh() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	was := s.err
+	s.err = ""
+	if len(s.private) == 0 {
+		s.bindPrivateLocked()
+	}
+	s.bindMainLocked()
+	if s.err != "" && s.err != was {
+		s.log.Warn("challenge server", "err", s.err)
+	}
+}
+
+// Run keeps the listeners up to date until ctx ends.
+func (s *Server) Run(ctx context.Context) {
+	t := time.NewTicker(30 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			s.Refresh()
+		}
+	}
 }
 
 // Close stops the server.

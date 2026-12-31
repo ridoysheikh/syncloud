@@ -120,10 +120,13 @@ func (m *Manager) apply(ctx context.Context, cfg *agentv1.NetworkConfig) (string
 	if err != nil {
 		return mode, fmt.Errorf("docker network %s: %w", Network, err)
 	}
-	// Tasks resolve through the agent's DNS on the bridge gateway.
-	if err := m.dns.Listen(gateway.String()); err != nil {
-		return mode, fmt.Errorf("DNS server on %s: %w", gateway, err)
+	// Tasks resolve through the agent's DNS on the bridge gateway. A failure
+	// here must not leave the node without its firewall and its tasks.
+	dnsErr := m.dns.Listen(gateway.String())
+	if dnsErr != nil {
+		dnsErr = fmt.Errorf("DNS server on %s: %w", gateway, dnsErr)
 	}
+	m.noteDNS(dnsErr)
 	var sec *firewall.Security
 	secErr := ""
 	if pol := m.security(); pol != nil {

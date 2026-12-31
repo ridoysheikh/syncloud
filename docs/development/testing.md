@@ -33,7 +33,7 @@ Run one script with `test/e2e/<name>.sh`. Add `KEEP=1` to leave the nodes runnin
 
 | Script | Covers |
 | --- | --- |
-| `mesh.sh` | WireGuard mesh, host firewall |
+| `mesh.sh` | WireGuard mesh, host firewall, a reboot of the controller's server |
 | `services.sh`, `deploy.sh`, `lifecycle.sh` | Services, rolling deploys, circuit breaker, jobs, lifecycle |
 | `registry.sh`, `builds.sh` | Private registry, Git builds |
 | `traffic.sh`, `metrics.sh`, `autoscale.sh`, `alerts.sh` | Traefik routing, metrics, autoscaling, alerts |

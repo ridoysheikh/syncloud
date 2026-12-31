@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/netip"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	mdns "github.com/miekg/dns"
 
+	"github.com/ridoysheikh/syncloud/internal/hostaddr"
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
@@ -223,18 +225,11 @@ func TestAnswersTheSslipZoneAndItsApex(t *testing.T) {
 // address that is not loopback, where the internet's questions arrive.
 func TestListensBesideALoopbackResolver(t *testing.T) {
 	ctx := context.Background()
-	var outside string
-	if addrs, err := net.InterfaceAddrs(); err == nil {
-		for _, a := range addrs {
-			if ip, _, err := net.ParseCIDR(a.String()); err == nil && ip.To4() != nil && !ip.IsLoopback() {
-				outside = ip.String()
-				break
-			}
-		}
-	}
-	if outside == "" {
+	have := hostaddr.Addresses()
+	if len(have) == 0 {
 		t.Skip("no address other than loopback")
 	}
+	outside := have[0].String()
 	// The stub resolver, on a free port.
 	u, err := net.ListenPacket("udp", "127.0.0.53:0")
 	if err != nil {
@@ -355,5 +350,93 @@ func TestOldNamesAnswerWhatIsStoredUnderTheNewZone(t *testing.T) {
 	}
 	if got := txts(ask(t, s.PrivateAddr(), "abc123."+old.Zone, mdns.TypeTXT, "udp")); len(got) != 0 {
 		t.Fatalf("after delete: %v", got)
+	}
+}
+
+// wildcardServer listens on ":port" for a host whose addresses are *have.
+func wildcardServer(t *testing.T, have *[]netip.Addr) (*Server, int) {
+	t.Helper()
+	free, err := net.ListenPacket("udp", "127.0.0.2:0")
+	if err != nil {
+		t.Skip(err)
+	}
+	port := free.LocalAddr().(*net.UDPAddr).Port
+	free.Close()
+	s, _ := newServer(t)
+	s.Listen = fmt.Sprintf(":%d", port)
+	s.Addresses = func() []netip.Addr { return *have }
+	return s, port
+}
+
+func canBind(addr string) bool {
+	u, err := net.ListenPacket("udp", addr)
+	if err != nil {
+		return false
+	}
+	u.Close()
+	return true
+}
+
+// After a reboot the controller may start before the agent, whose DNS needs
+// the task bridge's address: a wildcard listener must not take it.
+func TestWildcardLeavesOtherAddressesFree(t *testing.T) {
+	have := []netip.Addr{netip.MustParseAddr("127.0.0.2")}
+	s, port := wildcardServer(t, &have)
+	if err := s.Configure(context.Background(), ForIP("203.0.113.9")); err != nil {
+		t.Fatal(err)
+	}
+	if st := s.Status(context.Background()); !st.Listening || st.Error != "" {
+		t.Fatalf("%+v", st)
+	}
+	if !canBind(fmt.Sprintf("127.0.0.3:%d", port)) {
+		t.Fatal("the listener took an address it was not given")
+	}
+}
+
+// Addresses that appear, or are freed, after the start are picked up.
+func TestRefreshBindsLateAndFreedAddresses(t *testing.T) {
+	ctx := context.Background()
+	var have []netip.Addr
+	s, port := wildcardServer(t, &have)
+	if err := s.Configure(ctx, ForIP("203.0.113.9")); err != nil {
+		t.Fatal(err)
+	}
+	if st := s.Status(ctx); st.Listening || st.Error == "" {
+		t.Fatalf("nothing to listen on yet: %+v", st)
+	}
+	held, err := net.ListenPacket("udp", fmt.Sprintf("127.0.0.3:%d", port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	have = []netip.Addr{netip.MustParseAddr("127.0.0.2"), netip.MustParseAddr("127.0.0.3")}
+	s.Refresh()
+	if st := s.Status(ctx); !st.Listening || st.Error != "" || len(st.Addresses) != 1 {
+		t.Fatalf("one address is held: %+v", st)
+	}
+	held.Close()
+	s.Refresh()
+	if st := s.Status(ctx); len(st.Addresses) != 2 {
+		t.Fatalf("freed address: %+v", st)
+	}
+}
+
+// The mesh address of a global DNS name server appears after the controller
+// has started.
+func TestRefreshBindsALatePrivateAddress(t *testing.T) {
+	have := []netip.Addr{netip.MustParseAddr("127.0.0.2")}
+	s, port := wildcardServer(t, &have)
+	private := fmt.Sprintf("127.0.0.4:%d", port)
+	held, err := net.ListenPacket("udp", private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Delegate(Delegation{Zone: "acme.lb.example.com", NS: "ns1.lb.example.com", Private: private})
+	if s.PrivateAddr() != "" {
+		t.Fatal("the address was held")
+	}
+	held.Close()
+	s.Refresh()
+	if s.PrivateAddr() != private {
+		t.Fatalf("private address: %q", s.PrivateAddr())
 	}
 }

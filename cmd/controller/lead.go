@@ -264,6 +264,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 		log.Warn("challenge server", "err", err)
 	}
 	defer acmeDNS.Close()
+	go acmeDNS.Run(ctx)
 	dnsSvc.Builtin = acmeDNS
 	// Its zone (_acme-challenge.<ip>.sslip.io) follows the public address.
 	go followChallengeServerIP(ctx, dnsSvc, detector, log)

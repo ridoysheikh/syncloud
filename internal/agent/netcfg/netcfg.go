@@ -2,6 +2,7 @@
 package netcfg
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -23,6 +24,7 @@ import (
 	"github.com/ridoysheikh/syncloud/internal/firewall"
 	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
 	"github.com/ridoysheikh/syncloud/internal/geodns"
+	"github.com/ridoysheikh/syncloud/internal/hostaddr"
 )
 
 const (
@@ -50,6 +52,7 @@ type Manager struct {
 	latest  *agentv1.NetworkConfig
 	applied uint64
 	lastErr string
+	dnsErr  string // names do not resolve; the rest of the network works
 	mode    string
 	rtt     map[string]float64 // peer public key -> ms
 	kick    chan struct{}
@@ -111,7 +114,7 @@ type Manager struct {
 func New(dataDir string, d *docker.Client, log *slog.Logger, enabled bool) (*Manager, error) {
 	m := &Manager{dataDir: dataDir, docker: d, log: log, enabled: enabled, rtt: map[string]float64{}, kick: make(chan struct{}, 1),
 		disconnectedAt: time.Now(),
-		geo:            geodns.New(), geoAddrs: publicAddresses, geoPort: dnsPort,
+		geo:            geodns.New(), geoAddrs: hostaddr.Addresses, geoPort: dnsPort,
 		dns: dnssrv.New(DNSZone, log), ruleBase: map[string]firewall.Counts{}, dropSeen: map[firewall.DropKey]uint64{}, dropNew: map[firewall.DropKey]uint64{}}
 	m.geo.Locate = m.locate
 	m.geo.Rand = rand.Float64
@@ -381,6 +384,20 @@ func (m *Manager) confirmExpired() bool {
 	return true
 }
 
+// noteDNS records whether tasks' names resolve.
+func (m *Manager) noteDNS(err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	was := m.dnsErr
+	m.dnsErr = ""
+	if err != nil {
+		m.dnsErr = err.Error()
+		if was != m.dnsErr {
+			m.log.Error("names will not resolve on this node", "err", err)
+		}
+	}
+}
+
 // Ready reports whether the "syncloud" Docker network exists with this
 // node's subnet, so tasks can be started. Always nil when disabled.
 func (m *Manager) Ready() error {
@@ -404,7 +421,7 @@ func (m *Manager) Status() *agentv1.NetworkStatus {
 		return nil
 	}
 	m.mu.Lock()
-	st := &agentv1.NetworkStatus{Generation: m.applied, Error: m.lastErr, Mode: m.mode, FirewallPending: m.pendingFW != nil, DriftCorrections: m.drift}
+	st := &agentv1.NetworkStatus{Generation: m.applied, Error: cmp.Or(m.lastErr, m.dnsErr), Mode: m.mode, FirewallPending: m.pendingFW != nil, DriftCorrections: m.drift}
 	rtt := m.rtt
 	m.mu.Unlock()
 	st.Counters, st.Drops, st.SecurityError = m.takeCounters()

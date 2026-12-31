@@ -56,6 +56,19 @@ probe && ! x $E2E-w1 nft list chain inet syncloud input | grep -q "default deny"
 x $E2E-w1 nft list chain inet syncloud input | grep -q "default deny" || fail "drift not corrected"
 echo "  ✓ a hand-flushed ruleset is detected and restored"
 
+echo "== the controller's server reboots, the controller up first"
+api -X PUT localhost:7070/api/v1/domains/challenge-server -d '{"enabled":true,"ip":"203.0.113.9"}' >/dev/null
+x $E2E-ctl sh -c 'pkill -f "syncloud-agent ru[n]"; pkill -f "syncloud-controlle[r]"; while pgrep -f "syncloud-(agent ru[n]|controlle[r])" >/dev/null; do sleep 1; done; ip link del wg-syncloud'
+x -d $E2E-ctl sh -c "/opt/sc/syncloud-controller --dev --data-dir /data --listen 0.0.0.0:7070 --agent-listen 0.0.0.0:7443 --agent-advertise $CTL_IP:7443 --system-tasks=false --base-domain off ${CTL_FLAGS:-} >> /var/log/controller.log 2>&1"
+for _ in $(seq 1 30); do x $E2E-ctl curl -fs localhost:7070/api/v1/system/status >/dev/null 2>&1 && break; sleep 1; done
+x -d $E2E-ctl sh -c "/opt/sc/syncloud-agent run --data-dir /agent --network on >> /var/log/agent.log 2>&1"
+wait_mesh 0
+mesh | grep -q 'DNS server on' && fail "the agent's DNS could not listen: $(mesh)"
+x $E2E-ctl netstat -lnu | grep -qE '10\.91\.[0-9]+\.1:53 ' || fail "no DNS for tasks: $(x $E2E-ctl netstat -lnup)"
+x $E2E-ctl netstat -lnup | grep -qE '10\.91\.[0-9]+\.1:53 .*syncloud-contro' && fail "the challenge server took the tasks' DNS address"
+x $E2E-ctl netstat -lnup | grep -qE ':53 .*syncloud-contro' || fail "the challenge server is not listening"
+echo "  ✓ the node's network is back and the challenge server stayed off its addresses"
+
 echo "== node removal"
 W2_ID=$(x $E2E-ctl curl -fs -b /tmp/jar localhost:7070/api/v1/nodes | grep -o '"id":"node_[a-z0-9]*","name":"w2"' | cut -d'"' -f4)
 x $E2E-ctl curl -fs -b /tmp/jar -X DELETE "localhost:7070/api/v1/nodes/$W2_ID" -H 'Origin: http://localhost:7070' >/dev/null
