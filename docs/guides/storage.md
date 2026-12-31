@@ -13,6 +13,8 @@ synctl s3 endpoints add r2 --url https://<account>.r2.cloudflarestorage.com --re
 
 The credentials are tested before the endpoint is saved, then sealed and never shown again. For MinIO and Garage, add `--path-style`.
 
+The URL may have a path, for a storage that sits under one, such as `https://<project>.supabase.co/storage/v1/s3` (use `--path-style`). Leave the bucket out of it.
+
 **Self-hosting S3:** deploy MinIO or Garage as an ordinary service, pinned to one node, then register it like any other endpoint.
 
 ## Browse buckets

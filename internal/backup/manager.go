@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net/url"
 	"path"
 	"slices"
 	"strings"
@@ -17,9 +16,9 @@ import (
 	"time"
 
 	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
 
 	"github.com/ridoysheikh/syncloud/internal/events"
+	"github.com/ridoysheikh/syncloud/internal/s3conn"
 	"github.com/ridoysheikh/syncloud/internal/secrets"
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
@@ -326,14 +325,15 @@ func (m *Manager) normalize(ctx context.Context, c Config) (Config, error) {
 		c.EndpointID, c.EndpointName = cr.ID, cr.Name
 		c.Endpoint, c.Region, c.AccessKeyID, c.SecretAccessKey, c.PathStyle = cr.URL, cr.Region, cr.AccessKeyID, cr.SecretAccessKey, cr.PathStyle
 	}
-	c.Endpoint = strings.TrimRight(strings.TrimSpace(c.Endpoint), "/")
 	c.Bucket = strings.TrimSpace(c.Bucket)
 	c.Prefix = strings.Trim(strings.TrimSpace(c.Prefix), "/")
 	c.AccessKeyID = strings.TrimSpace(c.AccessKeyID)
 	c.SecretAccessKey = strings.TrimSpace(c.SecretAccessKey) // a pasted newline breaks every signature
-	if u, err := url.Parse(c.Endpoint); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") {
-		return c, errors.New("endpoint must be a URL like https://s3.amazonaws.com or http://10.0.0.5:9000")
+	endpoint, err := s3conn.ParseURL(c.Endpoint)
+	if err != nil {
+		return c, err
 	}
+	c.Endpoint = endpoint
 	if c.Bucket == "" || c.AccessKeyID == "" {
 		return c, errors.New("bucket and access key ID are required")
 	}
@@ -750,22 +750,11 @@ func Download(ctx context.Context, cfg Config, name string) ([]byte, string, err
 	return buf.Bytes(), name, nil
 }
 
-func s3Client(c Config) (*minio.Client, error) {
-	u, err := url.Parse(c.Endpoint)
-	if err != nil {
-		return nil, err
-	}
-	lookup := minio.BucketLookupAuto
-	if c.PathStyle {
-		lookup = minio.BucketLookupPath
-	}
-	return minio.New(u.Host, &minio.Options{
-		Creds:        credentials.NewStaticV4(c.AccessKeyID, c.SecretAccessKey, ""),
-		Secure:       u.Scheme == "https",
-		Region:       c.Region,
-		BucketLookup: lookup,
-	})
+func (c Config) conn() s3conn.Config {
+	return s3conn.Config{URL: c.Endpoint, Region: c.Region, AccessKeyID: c.AccessKeyID, SecretAccessKey: c.SecretAccessKey, PathStyle: c.PathStyle}
 }
+
+func s3Client(c Config) (*minio.Client, error) { return s3conn.New(c.conn()) }
 
 // WriteBundle streams a fresh backup bundle (for downloads without S3).
 func (m *Manager) WriteBundle(ctx context.Context, w io.Writer) error {

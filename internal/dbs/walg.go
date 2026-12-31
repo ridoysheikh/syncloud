@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"github.com/ridoysheikh/syncloud/internal/backup"
-	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -16,9 +15,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
 
 	agentv1 "github.com/ridoysheikh/syncloud/internal/gen/syncloud/agent/v1"
+	"github.com/ridoysheikh/syncloud/internal/s3conn"
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
@@ -541,17 +540,7 @@ type RestoreWindow struct {
 }
 
 func s3Client(a S3Access) (*minio.Client, error) {
-	u, err := url.Parse(a.URL)
-	if err != nil {
-		return nil, err
-	}
-	lookup := minio.BucketLookupAuto
-	if a.PathStyle {
-		lookup = minio.BucketLookupPath
-	}
-	return minio.New(u.Host, &minio.Options{
-		Creds: credentials.NewStaticV4(a.AccessKeyID, a.SecretAccessKey, ""), Secure: u.Scheme == "https", Region: a.Region, BucketLookup: lookup,
-	})
+	return s3conn.New(s3conn.Config{URL: a.URL, Region: a.Region, AccessKeyID: a.AccessKeyID, SecretAccessKey: a.SecretAccessKey, PathStyle: a.PathStyle})
 }
 
 // sentinel is the part of WAL-G's *_backup_stop_sentinel.json we show.

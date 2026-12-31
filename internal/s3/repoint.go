@@ -3,6 +3,8 @@ package s3
 import (
 	"context"
 	"strings"
+
+	"github.com/ridoysheikh/syncloud/internal/s3conn"
 )
 
 // Repoint changes a connection's address and keys without trying them: a
@@ -13,7 +15,7 @@ func (m *Manager) Repoint(ctx context.Context, ref string, in EndpointInput) err
 	if err != nil {
 		return err
 	}
-	u, err := normalizeURL(in.URL)
+	u, err := s3conn.ParseURL(in.URL)
 	if err != nil {
 		return ErrInvalid{err}
 	}

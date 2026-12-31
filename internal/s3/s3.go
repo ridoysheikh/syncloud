@@ -6,16 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"regexp"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
 
 	"github.com/ridoysheikh/syncloud/internal/auth"
+	"github.com/ridoysheikh/syncloud/internal/s3conn"
 	"github.com/ridoysheikh/syncloud/internal/secrets"
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
@@ -108,15 +107,6 @@ func (m *Manager) Get(ctx context.Context, ref string) (Endpoint, error) {
 	return view(e, len(bs)), nil
 }
 
-func normalizeURL(raw string) (string, error) {
-	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
-	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") {
-		return "", errors.New("url must be http(s)://host[:port] without a path")
-	}
-	return u.Scheme + "://" + u.Host, nil
-}
-
 // Put creates (ref == "") or updates an endpoint, after checking that the
 // credentials work.
 func (m *Manager) Put(ctx context.Context, ref string, in EndpointInput) (Endpoint, error) {
@@ -144,7 +134,7 @@ func (m *Manager) Put(ctx context.Context, ref string, in EndpointInput) (Endpoi
 	if !nameRE.MatchString(in.Name) {
 		return Endpoint{}, ErrInvalid{errors.New("name must be lowercase letters, digits and hyphens (at most 32)")}
 	}
-	u, err := normalizeURL(in.URL)
+	u, err := s3conn.ParseURL(in.URL)
 	if err != nil {
 		return Endpoint{}, ErrInvalid{err}
 	}
@@ -185,17 +175,7 @@ func (m *Manager) Delete(ctx context.Context, ref string) error {
 }
 
 func client(e store.S3Endpoint, secret string) (*minio.Client, error) {
-	u, err := url.Parse(e.URL)
-	if err != nil {
-		return nil, err
-	}
-	lookup := minio.BucketLookupAuto
-	if e.PathStyle {
-		lookup = minio.BucketLookupPath
-	}
-	return minio.New(u.Host, &minio.Options{
-		Creds: credentials.NewStaticV4(e.AccessKeyID, secret, ""), Secure: u.Scheme == "https", Region: e.Region, BucketLookup: lookup,
-	})
+	return s3conn.New(s3conn.Config{URL: e.URL, Region: e.Region, AccessKeyID: e.AccessKeyID, SecretAccessKey: secret, PathStyle: e.PathStyle})
 }
 
 // Creds are what a bound task receives.

@@ -166,7 +166,7 @@ export function EndpointFormPage() {
               <Input value={f.name} onChange={set("name")} placeholder="r2" autoFocus={isNew} />
             </Field>
             <div className="sm:col-span-2 flex flex-col gap-1"><span className="text-muted text-xs">Provider</span><ProviderChips items={S3_PROVIDERS} selected={(p) => p.url === f.url} onPick={(p) => setF({ ...f, url: p.url, region: p.region })} /></div>
-            <Field label="URL" hint="scheme and host, no bucket or path">
+            <Field label="URL" hint="without the bucket; a path is fine if the storage sits under one">
               <Input value={f.url} onChange={set("url")} placeholder="https://s3.eu-central-1.amazonaws.com" className="font-mono" />
             </Field>
             <Field label="Region" hint="auto for R2; empty for MinIO">

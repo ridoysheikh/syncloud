@@ -1,4 +1,5 @@
-// Package s3test is an in-memory S3 server for tests; it checks no signatures.
+// Package s3test is an in-memory S3 server for tests. Only NewSigned checks
+// signatures.
 package s3test
 
 import (
@@ -33,6 +34,9 @@ type Server struct {
 	parts   map[string]map[int][]byte
 	uploads int
 	deny    string
+	// prefix is the path the server sits under; secret, when set, is what
+	// every request must be signed with.
+	prefix, secret string
 }
 
 // Deny refuses every request with an S3 error code ("" accepts them again).
@@ -43,14 +47,22 @@ func (s *Server) Deny(code string) {
 }
 
 // New starts a server with the given buckets; it stops with the test.
-func New(t testing.TB, buckets ...string) *Server {
-	s := &Server{buckets: map[string]map[string]object{}, parts: map[string]map[int][]byte{}}
+func New(t testing.TB, buckets ...string) *Server { return start(t, "", "", buckets) }
+
+// NewSigned starts a server under a path ("" for none) that refuses requests
+// not signed with secret, path included.
+func NewSigned(t testing.TB, prefix, secret string, buckets ...string) *Server {
+	return start(t, prefix, secret, buckets)
+}
+
+func start(t testing.TB, prefix, secret string, buckets []string) *Server {
+	s := &Server{prefix: prefix, secret: secret, buckets: map[string]map[string]object{}, parts: map[string]map[int][]byte{}}
 	for _, b := range buckets {
 		s.buckets[b] = map[string]object{}
 	}
 	h := httptest.NewServer(s)
 	t.Cleanup(h.Close)
-	s.URL = h.URL
+	s.URL = h.URL + prefix
 	return s
 }
 
@@ -128,7 +140,16 @@ func body(r *http.Request) ([]byte, error) {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	bucket, key, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+	if s.secret != "" && !signed(r, s.secret) {
+		fail(w, http.StatusForbidden, "SignatureDoesNotMatch")
+		return
+	}
+	rest, ok := strings.CutPrefix(r.URL.Path, s.prefix)
+	if !ok {
+		fail(w, http.StatusNotFound, "NotFound")
+		return
+	}
+	bucket, key, _ := strings.Cut(strings.TrimPrefix(rest, "/"), "/")
 	q := r.URL.Query()
 	var data []byte
 	if r.Method == http.MethodPut || r.Method == http.MethodPost {
@@ -190,9 +211,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		objs[key] = object{data: all, at: time.Now()}
 		writeXML(w, struct {
-			XMLName xml.Name `xml:"CompleteMultipartUploadResult"`
-			ETag    string   `xml:"ETag"`
-		}{ETag: etag(all)})
+			XMLName     xml.Name `xml:"CompleteMultipartUploadResult"`
+			Bucket, Key string
+			ETag        string
+		}{Bucket: bucket, Key: key, ETag: etag(all)})
 	case r.Method == http.MethodPut:
 		objs[key] = object{data: data, at: time.Now()}
 		w.Header().Set("ETag", etag(data))

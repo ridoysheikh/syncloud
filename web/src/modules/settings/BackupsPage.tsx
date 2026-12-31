@@ -205,7 +205,7 @@ export function BackupsPage() {
                 <>
                   <div className="sm:col-span-2">
                     <div className="mb-3 flex flex-col gap-1"><span className="text-muted text-xs">Provider</span><ProviderChips items={S3_PROVIDERS} selected={(p) => p.url === form.endpoint} onPick={(p) => setForm({ ...form, endpoint: p.url, region: p.region })} /></div>
-                    <Field label="Endpoint" hint="AWS, Cloudflare R2, Backblaze B2, MinIO, SeaweedFS… (http only on a private network)">
+                    <Field label="Endpoint" hint="AWS, Cloudflare R2, Backblaze B2, MinIO, SeaweedFS… A path is fine; http only on a private network">
                       <Input value={form.endpoint} onChange={set("endpoint")} placeholder="https://s3.eu-central-1.amazonaws.com" className="font-mono" required />
                     </Field>
                   </div>

@@ -10,6 +10,7 @@ import (
 	"github.com/minio/minio-go/v7"
 
 	"github.com/ridoysheikh/syncloud/internal/ctladdr"
+	"github.com/ridoysheikh/syncloud/internal/s3conn"
 )
 
 const (
@@ -88,9 +89,9 @@ func (m *Manager) AddressLink(ctx context.Context) (link, cluster string, expire
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	u, err := cl.PresignedGetObject(ctx, cfg.Bucket, objectKey(cfg, addressKey), linkLife, nil)
+	link, err = s3conn.PresignGet(ctx, cl, cfg.conn(), cfg.Bucket, objectKey(cfg, addressKey), linkLife)
 	if err != nil {
 		return "", "", expires, explainS3(err, cfg)
 	}
-	return u.String(), cluster, m.now().Add(linkLife), nil
+	return link, cluster, m.now().Add(linkLife), nil
 }

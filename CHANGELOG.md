@@ -2,6 +2,12 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org): from 1.0, breaking changes come only in a new major version. Releases before 1.0 could break things in a minor version, and each entry says how to upgrade.
 
+## [Unreleased]
+
+### Added
+
+- **A storage URL may have a path,** such as `https://<project>.supabase.co/storage/v1/s3`, for S3 connections and for backup storage.
+
 ## [1.6.0] - 2026-12-31
 
 ### Upgrading
