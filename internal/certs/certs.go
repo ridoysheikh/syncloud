@@ -241,6 +241,7 @@ func (m *Manager) Reconcile(ctx context.Context) {
 	m.mu.Lock()
 	hosts := slices.Clone(m.hosts)
 	m.mu.Unlock()
+	m.forgetUnused(ctx, hosts)
 	for _, h := range hosts {
 		if ctx.Err() != nil {
 			return
@@ -249,6 +250,36 @@ func (m *Manager) Reconcile(ctx context.Context) {
 	}
 	if backup.StandbyError(m.Standby) == nil {
 		m.reconcileManaged(ctx)
+	}
+}
+
+// forgetUnused drops automatic certificates nothing will use again, so their
+// failures stop being reported. A fresh one is kept: issuing is rate limited.
+func (m *Manager) forgetUnused(ctx context.Context, hosts []string) {
+	if len(hosts) == 0 || backup.StandbyError(m.Standby) != nil {
+		return // no hosts: the domain is not known yet
+	}
+	now := m.now()
+	var old []string
+	m.mu.Lock()
+	for host, e := range m.cache {
+		if !e.rec.Managed && (e.rec.Issuer != IssuerACME || e.rec.NotAfter.Sub(now) <= m.cfg.RenewBefore) {
+			old = append(old, host)
+		}
+	}
+	m.mu.Unlock()
+	for _, host := range old {
+		if slices.Contains(hosts, host) && !m.coveredByManaged(host) {
+			continue
+		}
+		if err := m.st.DeleteCertificate(ctx, host); err != nil {
+			m.log.Warn("forget certificate", "host", host, "err", err)
+			continue
+		}
+		m.mu.Lock()
+		delete(m.cache, host)
+		delete(m.renewNow, host)
+		m.mu.Unlock()
 	}
 }
 

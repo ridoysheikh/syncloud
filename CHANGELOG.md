@@ -32,6 +32,8 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 ### Fixed
 
 - **Commit statuses are named `syncloud/<project>/<environment>/<service>` again.** Every release so far sent them as `github.com/ridoysheikh/syncloud/…`. If a branch protection rule requires the long name, change it to the short one.
+- **Alerts no longer outlive what they are about.** A certificate alert for a domain nothing uses any more clears, a “fewer than N log lines” rule ignores stopped and deleted services, a failed deployment's alert resolves when the service is stopped, and a failed build's when the service no longer builds from git.
+- **Failed deploy, build and job alerts clear after 24 hours without a new failure.** They used to stay until a later success. Expect one “resolved” message for each older one right after upgrading.
 
 ## [1.5.0] - 2026-12-30
 

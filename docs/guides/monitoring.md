@@ -110,7 +110,7 @@ synctl alerts active
 
 Rules are checked every 30 seconds. They notify when they fire, again every **Remind every** hours while they stay active (0 = never), and when they resolve. Failovers notify once each.
 
-A failed deployment, build or job run opens an alert that stays active until it's put right. More failures meanwhile don't notify again.
+A failed deployment, build or job run opens an alert. More failures meanwhile don't notify again.
 
 | Alert | Resolves when |
 |---|---|
@@ -118,7 +118,9 @@ A failed deployment, build or job run opens an alert that stays active until it'
 | Build | a later build of the service succeeds |
 | Job | a later run of the job succeeds |
 
-It also resolves when the service or job is deleted. A deployment stopped by a failed pre-deploy job stays active until a deployment succeeds, because the new version never shipped.
+All three also resolve 24 hours after the last failure, and when the service or job is deleted. A deployment alert resolves when the service is stopped, and a build alert when the service no longer builds from git. A deployment stopped by a failed pre-deploy job doesn't count as recovered just because the old version still serves: the new one never shipped.
+
+A log rule with `<` watches only a service that exists and isn't stopped. A certificate alert clears when nothing uses the domain any more.
 
 History is under **Alerts → History** (`synctl alerts events`), with each channel's delivery result.
 

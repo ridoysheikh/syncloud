@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -88,5 +89,80 @@ func TestIssueBackoffAndReload(t *testing.T) {
 	m2.SetHosts([]string{"x.example.com"})
 	if p := m2.Pairs(); len(p) != 1 || p[0].KeyPEM != m.Pairs()[0].KeyPEM {
 		t.Fatal("reload lost the key")
+	}
+}
+
+// A certificate of a name nothing uses would report its failure for ever.
+func TestUnusedCertificatesAreForgotten(t *testing.T) {
+	ctx := context.Background()
+	m, st, _ := newTestManager(t, true)
+	now := time.Unix(1_800_000_000, 0)
+	m.now = func() time.Time { return now }
+	m.cfg.RenewBefore = 30 * 24 * time.Hour
+	m.issue = func(_ context.Context, host string) ([]byte, []byte, time.Time, error) {
+		if host == "good.example.com" {
+			c, k, _, err := selfSigned(host, now)
+			return c, k, now.Add(90 * 24 * time.Hour), err
+		}
+		return nil, nil, time.Time{}, errors.New("no DNS record")
+	}
+	hosts := func() (out []string) {
+		recs, err := st.ListCertificates(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range recs {
+			out = append(out, r.Host)
+		}
+		slices.Sort(out)
+		if n := len(m.cache); n != len(out) {
+			t.Fatalf("%d in memory, %v stored", n, out)
+		}
+		return out
+	}
+	all := []string{"bad.example.com", "good.example.com", "live.example.com"}
+	m.SetHosts(all)
+	m.Reconcile(ctx)
+	if got := hosts(); !slices.Equal(got, all) {
+		t.Fatal(got)
+	}
+	m.SetHosts(nil) // not known yet: nothing is judged unused
+	m.Reconcile(ctx)
+	if got := hosts(); !slices.Equal(got, all) {
+		t.Fatal(got)
+	}
+	m.SetHosts([]string{"live.example.com"})
+	m.Reconcile(ctx)
+	// A fresh certificate is kept for the name's return; issuing is rate limited.
+	if got := hosts(); !slices.Equal(got, []string{"good.example.com", "live.example.com"}) {
+		t.Fatal(got)
+	}
+	now = now.Add(70 * 24 * time.Hour)
+	m.Reconcile(ctx)
+	if got := hosts(); !slices.Equal(got, []string{"live.example.com"}) {
+		t.Fatal(got)
+	}
+}
+
+func TestFailedCertificateCoveredByARequestedOneIsForgotten(t *testing.T) {
+	ctx := context.Background()
+	m, st, _ := newTestManager(t, true)
+	m.issue = func(context.Context, string) ([]byte, []byte, time.Time, error) {
+		return nil, nil, time.Time{}, errors.New("no DNS record")
+	}
+	m.SetHosts([]string{"shop.example.test"})
+	m.Reconcile(ctx)
+	pki := newPKI(t)
+	leaf, key := pki.leaf(t, time.Now().AddDate(1, 0, 0), "*.example.test")
+	if _, err := m.Import(ctx, ImportInput{Chain: pemOf(leaf, pki.inter), Key: string(encodeKey(key))}); err != nil {
+		t.Fatal(err)
+	}
+	m.Reconcile(ctx)
+	recs, err := st.ListCertificates(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) != 1 || !recs[0].Managed {
+		t.Fatalf("%+v", recs)
 	}
 }

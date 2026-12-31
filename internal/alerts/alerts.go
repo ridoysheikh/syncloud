@@ -26,6 +26,8 @@ import (
 const (
 	// Interval between evaluations.
 	Interval = 30 * time.Second
+	// A failure nothing followed up stops being an alert after this.
+	failureExpiry = 24 * time.Hour
 	// TopicAlert carries a store.AlertEvent for every notification.
 	TopicAlert = "alert.event"
 )
@@ -474,11 +476,14 @@ func (m *Manager) Evaluate(ctx context.Context) {
 		m.log.Warn("alerts: list rules", "err", err)
 		return
 	}
+	svcs, err := m.st.ListServices(ctx)
+	if err != nil {
+		m.log.Warn("alerts: list services", "err", err)
+		return // or every service's alert would read as deleted
+	}
 	services := map[string]store.Service{}
-	if svcs, err := m.st.ListServices(ctx); err == nil {
-		for _, s := range svcs {
-			services[s.ID] = s
-		}
+	for _, s := range svcs {
+		services[s.ID] = s
 	}
 	now := m.now()
 	since := m.cursor
@@ -743,8 +748,8 @@ func (m *Manager) events(ctx context.Context, r Rule, failures []store.Failure, 
 	}
 }
 
-// resolveRecovered resolves alerts whose service has since succeeded, recovered
-// or gone, and sends due reminders for the rest.
+// resolveRecovered resolves alerts that were followed by success, no longer
+// apply or are old, and sends due reminders for the rest.
 func (m *Manager) resolveRecovered(ctx context.Context, r Rule, services map[string]store.Service, now time.Time) {
 	m.mu.Lock()
 	cur := m.states[r.ID]
@@ -761,9 +766,7 @@ func (m *Manager) resolveRecovered(ctx context.Context, r Rule, services map[str
 		}
 		reason := ""
 		if kind == "svc" {
-			if _, live := services[id]; !live {
-				reason = "the service was deleted"
-			}
+			reason = m.moot(ctx, r.Type, id, services)
 		}
 		if reason == "" {
 			outcomeKind := r.Type
@@ -783,6 +786,9 @@ func (m *Manager) resolveRecovered(ctx context.Context, r Rule, services map[str
 					reason = "the service is healthy again"
 				}
 			}
+			if reason == "" && found && now.Sub(o.At) >= failureExpiry {
+				reason = "no new failure for 24 hours"
+			}
 		}
 		if reason == "" {
 			sent := r.ID + "/" + key
@@ -801,6 +807,22 @@ func (m *Manager) resolveRecovered(ctx context.Context, r Rule, services map[str
 		m.mu.Unlock()
 		_ = m.st.DeleteAlertState(ctx, r.ID, key)
 	}
+}
+
+// moot says why a service's failure can no longer be followed by a success.
+func (m *Manager) moot(ctx context.Context, ruleType, id string, services map[string]store.Service) string {
+	sv, live := services[id]
+	switch {
+	case !live:
+		return "the service was deleted"
+	case ruleType == "deployment" && sv.DesiredCount == 0:
+		return "the service is stopped"
+	case ruleType == "build":
+		if _, err := m.st.GitSourceByService(ctx, id); errors.Is(err, store.ErrNotFound) {
+			return "the service no longer builds from git"
+		}
+	}
+	return ""
 }
 
 func compare(op string, v, threshold float64) bool {
@@ -829,7 +851,7 @@ func (m *Manager) observe(ctx context.Context, r Rule, services map[string]store
 	case "promql":
 		return m.observePromQL(ctx, r)
 	case "log":
-		return m.observeLogs(ctx, r)
+		return m.observeLogs(ctx, r, services)
 	case "health":
 		return m.observeHealth(ctx, r)
 	case "node":
@@ -917,7 +939,17 @@ func (m *Manager) observePromQL(ctx context.Context, r Rule) ([]observation, err
 	return out, nil
 }
 
-func (m *Manager) observeLogs(ctx context.Context, r Rule) ([]observation, error) {
+// running reports whether a service of this name is meant to have tasks.
+func running(services map[string]store.Service, label string) bool {
+	for _, s := range services {
+		if svcLabel(s) == label {
+			return s.DesiredCount > 0
+		}
+	}
+	return false
+}
+
+func (m *Manager) observeLogs(ctx context.Context, r Rule, services map[string]store.Service) ([]observation, error) {
 	if m.logs == nil {
 		return nil, errors.New("logs are not enabled")
 	}
@@ -943,7 +975,7 @@ func (m *Manager) observeLogs(ctx context.Context, r Rule) ([]observation, error
 	// With "<", a scoped service that logged nothing also matches.
 	if r.Op == "<" && r.Service != "" && r.Project != "" {
 		k := r.Project + "/" + orDefault(r.Environment, "production") + "/" + r.Service
-		if _, ok := byKey[k]; !ok {
+		if _, ok := byKey[k]; !ok && running(services, k) {
 			byKey[k] = logs.Count{Project: r.Project, Environment: orDefault(r.Environment, "production"), Service: r.Service}
 		}
 	}
