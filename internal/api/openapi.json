@@ -12103,6 +12103,23 @@
           "iam"
         ],
         "summary": "Start MFA enrollment: a new TOTP secret and its otpauth URI (enable it with a code)",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 60,
+                    "description": "The entry's name in the authenticator app; the workspace name when empty."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",

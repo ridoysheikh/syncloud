@@ -2,6 +2,8 @@ package api
 
 import (
 	"fmt"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -150,5 +152,38 @@ func TestSetupCanLeaveMFAOptional(t *testing.T) {
 	}
 	if resp, body := e.do(t, "GET", "/api/v1/projects", nil, nil); resp.StatusCode != 200 {
 		t.Fatalf("projects: %d %v", resp.StatusCode, body)
+	}
+}
+
+// The authenticator entry is named after the workspace, or what the person
+// typed.
+func TestAuthenticatorEntryName(t *testing.T) {
+	e := newEnv(t)
+	e.setupRoot(t)
+	begin := func(body any, label string) {
+		t.Helper()
+		resp, out := e.do(t, "POST", "/api/v1/iam/mfa", body, nil)
+		if resp.StatusCode != 200 {
+			t.Fatalf("begin MFA: %d %v", resp.StatusCode, out)
+		}
+		uri := out["uri"].(string)
+		u, err := url.Parse(uri)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Authenticator apps show a "+" as it is, so spaces must be %20.
+		if got := strings.TrimPrefix(u.Path, "/"); got != label+":root@example.com" || u.Query().Get("issuer") != label || strings.Contains(uri, "+") {
+			t.Errorf("want %q: %s", label, uri)
+		}
+	}
+	begin(nil, "SynCloud")
+	if resp, out := e.do(t, "PUT", "/api/v1/branding", map[string]string{"name": "Acme: Prod Cloud"}, nil); resp.StatusCode != 200 {
+		t.Fatalf("branding: %d %v", resp.StatusCode, out)
+	}
+	begin(nil, "Acme Prod Cloud")
+	begin(map[string]string{"title": "  "}, "Acme Prod Cloud")
+	begin(map[string]string{"title": " Work:  eu servers "}, "Work eu servers")
+	if resp, out := e.do(t, "POST", "/api/v1/iam/mfa", map[string]string{"title": strings.Repeat("a", 61)}, nil); resp.StatusCode != 400 {
+		t.Errorf("a long title: %d %v", resp.StatusCode, out)
 	}
 }

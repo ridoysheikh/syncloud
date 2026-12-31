@@ -2,6 +2,12 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org): from 1.0, breaking changes come only in a new major version. Releases before 1.0 could break things in a minor version, and each entry says how to upgrade.
 
+## [Unreleased]
+
+### Changed
+
+- **Authenticator entries carry your workspace name,** not “SynCloud”, and you can give your own title when setting up MFA. Entries you already added keep their old name until you set MFA up again.
+
 ## [1.6.1] - 2026-12-31
 
 ### Added

@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Bot, Check, Download, KeyRound, Plus, Shield, ShieldCheck, ShieldX, Trash2, UserPlus, UserRound, Users, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useProjects } from "@/lib/workloads";
+import { useBranding } from "@/lib/branding";
 import { permissionsQuery } from "@/lib/auth";
 import { PageHeader } from "@/ui/PageHeader";
 import { FormSection, FormSections, Panel } from "@/ui/Panel";
@@ -1041,10 +1042,12 @@ export function SecurityPage() {
   const { data: me } = useQuery(permissionsQuery);
   const [enroll, setEnroll] = useState<{ secret: string; uri: string } | null>(null);
   const [code, setCode] = useState("");
+  const [title, setTitle] = useState("");
+  const brand = useBranding();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const refresh = () => qc.invalidateQueries({ queryKey: ["iam"] });
-  const begin = useMutation({ mutationFn: () => api<{ secret: string; uri: string }>("POST", "/iam/mfa"), onSuccess: setEnroll });
+  const begin = useMutation({ mutationFn: () => api<{ secret: string; uri: string }>("POST", "/iam/mfa", { title }), onSuccess: setEnroll });
   const enable = useMutation({
     mutationFn: () => api("POST", "/iam/mfa/enable", { code }),
     onSuccess: () => {
@@ -1097,8 +1100,11 @@ export function SecurityPage() {
           ) : (
             <>
               <span className="text-muted">Protect sign-ins with a time-based code (TOTP).</span>
+              <Field label="Title (optional)" hint="names the entry in your authenticator app">
+                <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={brand.name} maxLength={60} className="h-7 w-64" />
+              </Field>
               <div>
-                <Button variant="primary" onClick={() => begin.mutate()}>
+                <Button variant="primary" disabled={begin.isPending} onClick={() => begin.mutate()}>
                   Set up
                 </Button>
               </div>

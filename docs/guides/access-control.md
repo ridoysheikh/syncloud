@@ -65,6 +65,8 @@ AI agents connect separately, without a token: see [AI agents (MCP)](agents.md).
 
 ## Signing in
 
+In your authenticator app the entry carries the workspace name, or the title you type when setting MFA up.
+
 **MFA is required** by default. Until a person has set it up, the dashboard only lets them do that and change their password. An administrator can make it optional under **IAM → My security → Account settings**, or with `synctl`. Access keys, tokens and service accounts are not affected.
 
 Each code from the app works once. Five wrong passwords or codes lock the account for 15 minutes, from any address.

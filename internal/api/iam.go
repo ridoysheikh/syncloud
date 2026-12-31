@@ -14,8 +14,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ridoysheikh/syncloud/internal/auth"
+	"github.com/ridoysheikh/syncloud/internal/branding"
 	"github.com/ridoysheikh/syncloud/internal/iam"
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
@@ -763,6 +765,14 @@ func (s *Server) handleAssumeRole(w http.ResponseWriter, r *http.Request) {
 
 // ── MFA ─────────────────────────────────────────────────────────────────────
 
+const maxEntryName = 60
+
+// entryName makes a name fit an authenticator entry, where ":" separates the
+// name from the account.
+func entryName(s string) string {
+	return strings.Join(strings.Fields(strings.ReplaceAll(s, ":", " ")), " ")
+}
+
 // handleBeginMFA creates a new (not yet active) TOTP secret for the caller.
 func (s *Server) handleBeginMFA(w http.ResponseWriter, r *http.Request) {
 	p, _ := principal(r.Context())
@@ -779,12 +789,29 @@ func (s *Server) handleBeginMFA(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, CodeConflict, "MFA is already enabled; disable it first to enroll a new device")
 		return
 	}
+	var req struct {
+		Title string `json:"title"`
+	}
+	if r.ContentLength != 0 && !decodeJSON(w, r, &req) {
+		return
+	}
+	name := entryName(req.Title)
+	if utf8.RuneCountInString(name) > maxEntryName {
+		writeError(w, http.StatusBadRequest, CodeBadRequest, fmt.Sprintf("the title may have at most %d characters", maxEntryName))
+		return
+	}
+	if name == "" {
+		name = branding.DefaultName
+		if s.branding != nil {
+			name = entryName(s.branding.Get().Name)
+		}
+	}
 	secret := auth.NewTOTPSecret()
 	if err := s.store.SetMFA(r.Context(), u.ID, s.secrets.Seal([]byte(secret), []byte("mfa:"+u.ID)), false); err != nil {
 		s.internalError(w, "store MFA secret", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"secret": secret, "uri": auth.TOTPURI(secret, "SynCloud", u.Email)})
+	writeJSON(w, http.StatusOK, map[string]string{"secret": secret, "uri": auth.TOTPURI(secret, name, u.Email)})
 }
 
 // checkOTP accepts each code once.

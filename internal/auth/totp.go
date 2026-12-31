@@ -33,7 +33,8 @@ func NewTOTPSecret() string {
 func TOTPURI(secret, issuer, account string) string {
 	label := url.PathEscape(issuer + ":" + account)
 	q := url.Values{"secret": {secret}, "issuer": {issuer}, "algorithm": {"SHA1"}, "digits": {"6"}, "period": {"30"}}
-	return "otpauth://totp/" + label + "?" + q.Encode()
+	// Authenticator apps show a "+" as it is: spaces go as %20.
+	return "otpauth://totp/" + label + "?" + strings.ReplaceAll(q.Encode(), "+", "%20")
 }
 
 func totpCode(key []byte, counter uint64) string {
