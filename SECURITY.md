@@ -12,7 +12,7 @@ Only the latest release gets security fixes while SynCloud is below 1.0. Upgrade
 
 ## Hardening
 
-- Keep the recovery key offline. Turn on MFA, and require it for everyone (**IAM → Settings**).
+- Keep the recovery key offline. Leave MFA required, which is the default.
 - Use the root account only for setup. Give people and CI the narrowest [policies](docs/guides/access-control.md).
 - Leave the host firewall and security groups on, which is the default.
 - Back up the controller ([Backup and restore](docs/operations/backup-restore.md)).

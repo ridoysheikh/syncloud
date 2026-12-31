@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Outlet, useRouterState } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { meQuery } from "@/lib/auth";
+import { meQuery, permissionsQuery } from "@/lib/auth";
 import { startStream } from "@/lib/stream";
 import { readPref, writePref } from "@/lib/storage";
 import { ShellPanel } from "@/modules/api/ApiPage";
@@ -22,6 +22,14 @@ export function AppShell() {
   const [menu, setMenu] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
   useEffect(() => setMenu(false), [path, narrow]);
+
+  // Until MFA is set up every other page only answers "forbidden".
+  const { data: access } = useQuery(permissionsQuery);
+  const mustEnroll = !!access?.requireMfa && !access.mfaEnabled;
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (mustEnroll && path !== "/iam/security") void navigate({ to: "/iam/security" as string });
+  }, [mustEnroll, path, navigate]);
 
   useEffect(() => {
     startStream();

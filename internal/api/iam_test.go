@@ -147,7 +147,8 @@ func TestIAM(t *testing.T) {
 	if resp, body := a.do(t, "POST", "/api/v1/auth/login", map[string]string{"email": "ann@example.com", "password": pw}, nil); resp.StatusCode != 401 || errCode(body) != CodeMFARequired {
 		t.Fatalf("login without code: %d %v", resp.StatusCode, body)
 	}
-	code, _ = auth.TOTPCode(mfa["secret"].(string), time.Now())
+	// A code works once, so the sign-in takes the next one.
+	code, _ = auth.TOTPCode(mfa["secret"].(string), time.Now().Add(30*time.Second))
 	if resp, _ := a.do(t, "POST", "/api/v1/auth/login", map[string]string{"email": "ann@example.com", "password": pw, "otp": code}, nil); resp.StatusCode != 200 {
 		t.Fatalf("login with code: %d", resp.StatusCode)
 	}

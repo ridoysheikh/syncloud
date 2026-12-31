@@ -120,7 +120,7 @@ func (s *Store) UpdateUser(ctx context.Context, id, name string, disabled bool, 
 		return ErrNotFound
 	}
 	if disabled {
-		_, _ = s.W.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, id)
+		_ = s.DeleteUserSessions(ctx, id)
 	}
 	return nil
 }
@@ -130,8 +130,7 @@ func (s *Store) SetPassword(ctx context.Context, id, hash string) error {
 	if _, err := s.W.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, id); err != nil {
 		return err
 	}
-	_, err := s.W.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, id)
-	return err
+	return s.DeleteUserSessions(ctx, id)
 }
 
 func (s *Store) DeleteUser(ctx context.Context, id string) error {
@@ -155,7 +154,9 @@ func (s *Store) DeleteUser(ctx context.Context, id string) error {
 
 // SetMFA stores (or clears, with nil) a user's sealed TOTP secret.
 func (s *Store) SetMFA(ctx context.Context, id string, secret []byte, enabled bool) error {
-	_, err := s.W.ExecContext(ctx, `UPDATE users SET mfa_secret_enc = ?, mfa_enabled = ? WHERE id = ?`, secret, enabled, id)
+	// A new or cleared secret starts with no step used.
+	_, err := s.W.ExecContext(ctx, `UPDATE users SET mfa_secret_enc = ?, mfa_enabled = ?, mfa_step = CASE WHEN ? THEN mfa_step ELSE 0 END WHERE id = ?`,
+		secret, enabled, enabled, id)
 	return err
 }
 

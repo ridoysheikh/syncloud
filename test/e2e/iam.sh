@@ -10,11 +10,12 @@ P=localhost:7070/api/v1
 # as JAR curl-args…: a request as another signed-in person.
 as() { local jar=$1; shift; x $E2E-ctl curl -sS -b "/tmp/$jar" -c "/tmp/$jar" -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "$@"; }
 code() { x $E2E-ctl curl -s -o /dev/null -w '%{http_code}' -b "/tmp/$1" -H 'content-type: application/json' -H 'Origin: http://localhost:7070' "${@:2}"; }
+# totp SECRET [STEPS]: each code works once, so a later one asks for STEPS=1.
 totp() { python3 -c "
 import base64,hmac,hashlib,struct,time,sys
-k=base64.b32decode(sys.argv[1]+'='*(-len(sys.argv[1])%8)); c=struct.pack('>Q',int(time.time())//30)
+k=base64.b32decode(sys.argv[1]+'='*(-len(sys.argv[1])%8)); c=struct.pack('>Q',int(time.time())//30+int(sys.argv[2]))
 h=hmac.new(k,c,hashlib.sha1).digest(); o=h[-1]&15
-print('%06d'%((struct.unpack('>I',h[o:o+4])[0]&0x7fffffff)%1000000))" "$1"; }
+print('%06d'%((struct.unpack('>I',h[o:o+4])[0]&0x7fffffff)%1000000))" "$1" "${2:-0}"; }
 web() { echo "{\"image\":\"busybox:1.37\",\"command\":[\"httpd\",\"-f\",\"-p\",\"8080\",\"-h\",\"/etc\"],\"ports\":[{\"container\":8080}],\"resources\":{\"cpu\":0.1,\"memory\":16},\"desiredCount\":$1}"; }
 
 echo "== projects"
@@ -71,7 +72,7 @@ sec=$(as ann -X POST $P/iam/mfa | grep -o '"secret":"[A-Z2-7]*"' | cut -d'"' -f4
 as ann -X POST $P/iam/mfa/enable -d "{\"code\":\"$(totp "$sec")\"}" | grep -q '"mfaEnabled":true' || fail "enable MFA"
 x $E2E-ctl rm -f /tmp/ann
 as ann -X POST $P/auth/login -d '{"email":"ann@example.com","password":"ann-password-123"}' | grep -q mfa_required || fail "login without a code"
-as ann -X POST $P/auth/login -d "{\"email\":\"ann@example.com\",\"password\":\"ann-password-123\",\"otp\":\"$(totp "$sec")\"}" | grep -q '"email"' || fail "login with a code"
+as ann -X POST $P/auth/login -d "{\"email\":\"ann@example.com\",\"password\":\"ann-password-123\",\"otp\":\"$(totp "$sec" 1)\"}" | grep -q '"email"' || fail "login with a code"
 ROLE=$(api $P/iam/roles -d "{\"name\":\"auditor\",\"trust\":{\"users\":[\"$ANN\"],\"requireMfa\":true}}" | grep -o '"id":"role_[a-z0-9]*"' | cut -d'"' -f4)
 api $P/iam/attachments -d "{\"principalType\":\"role\",\"principalId\":\"$ROLE\",\"policy\":\"ReadOnly\"}" >/dev/null
 creds=$(as ann -X POST $P/sts/assume-role -d '{"role":"auditor","durationSeconds":900}')
@@ -81,6 +82,16 @@ role() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_
 role services list -p billing </dev/null | grep -q api || fail "the read-only role cannot read billing"
 role services scale api=2 -p billing </dev/null >/dev/null 2>&1 && fail "the read-only role scaled"
 echo "  ✓ MFA sign-in, and an MFA-only role assumed with sts (read everything, change nothing)"
+
+echo "== account recovery on the controller"
+# An address of its own: the sign-ins above used up most of the per-address limit.
+ann_login() { as ann -X POST $P/auth/login -H 'X-Forwarded-For: 10.9.0.1' -d "{\"email\":\"ann@example.com\",\"password\":\"$1\"}"; }
+for _ in 1 2 3 4 5; do ann_login wrong-password-here >/dev/null; done
+ann_login ann-password-123 | grep -q 'user unlock' || fail "no account lockout"
+x $E2E-ctl /opt/sc/syncloud-controller user reset-mfa ann@example.com --data-dir /data >/dev/null || fail "reset-mfa"
+out=$(ann_login ann-password-123)
+echo "$out" | grep -q '"email"' || fail "sign in after the reset: $out"
+echo "  ✓ five wrong passwords lock the account; the host command resets MFA and lifts the lock"
 
 echo "== synctl login (device flow)"
 x -d $E2E-ctl sh -c "HOME=/root/dev /opt/sc/synctl login --endpoint http://127.0.0.1:7070 > /tmp/login.out 2> /tmp/login.err"
@@ -118,7 +129,7 @@ echo "== synctl iam"
 key=$(api $P/iam/access-keys -d '{"description":"e2e"}')
 KID=$(echo "$key" | grep -o '"id":"SYNAK[A-Z0-9]*"' | cut -d'"' -f4); KSEC=$(echo "$key" | grep -o '"secretAccessKey":"[^"]*"' | cut -d'"' -f4)
 synctl() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" $E2E-ctl /opt/sc/synctl "$@"; }
-synctl iam users list </dev/null | grep -q 'ann@example.com *user *active *true *shop-devs' || fail "synctl iam users list: $(synctl iam users list </dev/null)"
+synctl iam users list </dev/null | grep -q 'ann@example.com *user *active *false *shop-devs' || fail "synctl iam users list: $(synctl iam users list </dev/null)"
 synctl iam simulate ann@example.com service:ScaleService srn:syncloud:project/billing/env/production/service/api </dev/null | grep -q '^DENIED' || fail "synctl iam simulate"
 synctl quota list -p shop </dev/null | grep -q 'shop *0.3/0.3' || fail "synctl quota list: $(synctl quota list -p shop </dev/null)"
 out=$(synctl audit --actor ann@example.com --since 1h </dev/null); grep -q DENIED <<<"$out" || fail "synctl audit"

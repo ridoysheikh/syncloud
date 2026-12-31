@@ -65,6 +65,8 @@ type setupRequest struct {
 	Password   string `json:"password"`
 	// RecoveryKeySuffix is the last 6 characters of the recovery key.
 	RecoveryKeySuffix string `json:"recoveryKeySuffix"`
+	// RequireMFA false leaves the second step optional (scripted installs).
+	RequireMFA *bool `json:"requireMfa"`
 	// Workspace branding; empty values keep the defaults.
 	WorkspaceName string `json:"workspaceName"`
 	Title         string `json:"title"`
@@ -177,6 +179,13 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.audit(r, u.ID, "setup:CreateRoot", "srn:syncloud:user/"+u.ID, nil)
+	if req.RequireMFA != nil && !*req.RequireMFA {
+		if err := s.store.SetSetting(r.Context(), SettingRequireMFA, "0"); err != nil {
+			s.internalError(w, "set MFA requirement", err)
+			return
+		}
+		s.requireMFA.Store(false)
+	}
 	if req.Recovery != nil {
 		// Checked above; a failure now (the storage went away) leaves
 		// backups off, which the dashboard warns about.
@@ -225,6 +234,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email := strings.TrimSpace(req.Email)
+	if !s.takeAttempt(w, r, email) {
+		return
+	}
 
 	u, err := s.store.UserByEmail(r.Context(), email)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
@@ -261,21 +273,21 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	mfa := false
 	if iu.MFAEnabled {
 		if req.OTP == "" {
+			// Nothing was guessed: the prompt for the code costs no attempt.
+			if err := s.store.ReturnSignInAttempt(r.Context(), email); err != nil {
+				s.log.Warn("return sign-in attempt", "err", err)
+			}
 			writeError(w, http.StatusUnauthorized, CodeMFARequired, "enter the code from your authenticator app")
 			return
 		}
-		secret, err := s.secrets.Open(iu.MFASecret, []byte("mfa:"+u.ID))
-		if err != nil {
-			s.internalError(w, "open MFA secret", err)
-			return
-		}
-		if !auth.VerifyTOTP(string(secret), req.OTP, now) {
+		if !s.checkOTP(r, iu, req.OTP) {
 			s.audit(r, u.ID, "auth:Login", "srn:syncloud:user/"+u.ID, map[string]any{"result": "denied", "reason": "wrong MFA code"})
-			writeError(w, http.StatusUnauthorized, CodeUnauthorized, "the authenticator code is incorrect")
+			writeError(w, http.StatusUnauthorized, CodeUnauthorized, "the authenticator code is incorrect or already used")
 			return
 		}
 		mfa = true
 	}
+	s.clearAttempts(r, email)
 	s.audit(r, u.ID, "auth:Login", "srn:syncloud:user/"+u.ID, map[string]any{"mfa": mfa})
 	if !s.startSession(w, r, u, mfa) {
 		return

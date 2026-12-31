@@ -142,7 +142,7 @@ install_lab() {
   rk=$(echo "$out" | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/.*Recovery key: *\([^ ]*\).*/\1/p')
   suffix=$(printf '%s' "$rk" | tr -d -- '-\n' | tail -c 6)
   if [ -n "$token" ]; then
-    lab_api /setup -X POST -d "'{\"setupToken\":\"$token\",\"email\":\"$ADMIN_EMAIL\",\"name\":\"Lab Admin\",\"password\":\"$ADMIN_PASS\",\"recoveryKeySuffix\":\"$suffix\"}'" >/dev/null
+    lab_api /setup -X POST -d "'{\"setupToken\":\"$token\",\"email\":\"$ADMIN_EMAIL\",\"name\":\"Lab Admin\",\"password\":\"$ADMIN_PASS\",\"recoveryKeySuffix\":\"$suffix\",\"requireMfa\":false}'" >/dev/null
     echo "$rk" > "$LAB/recovery-key"
   fi
   lab_api /auth/login -X POST -d "'{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASS\"}'" >/dev/null

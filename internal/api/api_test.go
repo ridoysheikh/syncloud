@@ -87,6 +87,10 @@ func newEnv(t *testing.T, with ...func(*Options)) *testEnv {
 		Store: st, Secrets: box, Registry: reg, Bus: bus, Log: log, Web: web,
 		Domains: domains, Detector: domain.NewDetector("203.0.113.10"), Certs: cm, Branding: branding.New(st), DNS: ds,
 	}
+	// Most tests are not about the second step; mfaDefault puts it back.
+	if err := st.SetSetting(ctx, SettingRequireMFA, "0"); err != nil {
+		t.Fatal(err)
+	}
 	for _, f := range with {
 		f(&opts)
 	}
@@ -96,6 +100,9 @@ func newEnv(t *testing.T, with ...func(*Options)) *testEnv {
 	jar, _ := cookiejar.New(nil)
 	return &testEnv{srv: srv, st: st, token: tok, c: &http.Client{Jar: jar}, recoveryKey: rk, dns: mem, dns2: mem2, api: s}
 }
+
+// mfaDefault gives newEnv an install that never set the MFA requirement.
+func mfaDefault(o *Options) { _ = o.Store.DeleteSetting(context.Background(), SettingRequireMFA) }
 
 func (e *testEnv) do(t *testing.T, method, path string, body any, hdr map[string]string) (*http.Response, map[string]any) {
 	t.Helper()

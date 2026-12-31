@@ -787,12 +787,25 @@ func (s *Server) handleBeginMFA(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"secret": secret, "uri": auth.TOTPURI(secret, "SynCloud", u.Email)})
 }
 
+// checkOTP accepts each code once.
 func (s *Server) checkOTP(r *http.Request, u store.IAMUser, code string) bool {
 	if len(u.MFASecret) == 0 {
 		return false
 	}
 	secret, err := s.secrets.Open(u.MFASecret, []byte("mfa:"+u.ID))
-	return err == nil && auth.VerifyTOTP(string(secret), code, s.now())
+	if err != nil {
+		s.log.Error("open MFA secret", "user", u.ID, "err", err)
+		return false
+	}
+	step, ok := auth.VerifyTOTP(string(secret), code, s.now())
+	if !ok {
+		return false
+	}
+	fresh, err := s.store.UseTOTPStep(r.Context(), u.ID, step)
+	if err != nil {
+		s.log.Error("record MFA code", "user", u.ID, "err", err)
+	}
+	return fresh
 }
 
 // handleEnableMFA turns MFA on once a code from the new secret checks out.
@@ -839,9 +852,15 @@ func (s *Server) handleDisableMFA(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, "get user", err)
 		return
 	}
-	if target == p.User.ID && u.MFAEnabled && !s.checkOTP(r, u, req.Code) {
-		writeError(w, http.StatusBadRequest, CodeBadRequest, "enter a current code to turn MFA off")
-		return
+	if target == p.User.ID && u.MFAEnabled {
+		if !s.takeAttempt(w, r, u.Email) {
+			return
+		}
+		if !s.checkOTP(r, u, req.Code) {
+			writeError(w, http.StatusBadRequest, CodeBadRequest, "enter a current code to turn MFA off")
+			return
+		}
+		s.clearAttempts(r, u.Email)
 	}
 	if err := s.store.SetMFA(r.Context(), u.ID, nil, false); err != nil {
 		s.internalError(w, "disable MFA", err)
@@ -866,10 +885,14 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, "get user", err)
 		return
 	}
+	if !s.takeAttempt(w, r, u.Email) {
+		return
+	}
 	if ok, _ := auth.VerifyPassword(req.Current, u.PasswordHash); !ok {
 		writeError(w, http.StatusBadRequest, CodeBadRequest, "the current password is incorrect")
 		return
 	}
+	s.clearAttempts(r, u.Email)
 	if len(req.New) < 12 {
 		writeError(w, http.StatusBadRequest, CodeBadRequest, "the new password must be at least 12 characters")
 		return
@@ -1005,6 +1028,7 @@ func (s *Server) handleMyPermissions(w http.ResponseWriter, r *http.Request) {
 		Policy   string   `json:"policy"`
 		Effect   string   `json:"effect"`
 		Action   []string `json:"action"`
+		Except   []string `json:"exceptAction,omitempty"`
 		Resource []string `json:"resource"`
 	}
 	out := []stmt{}
@@ -1020,7 +1044,7 @@ func (s *Server) handleMyPermissions(w http.ResponseWriter, r *http.Request) {
 			if len(a.Statement.Condition) > 0 && !a.Statement.ConditionsHold(p.iamContext(r)) {
 				continue
 			}
-			out = append(out, stmt{Policy: a.Policy, Effect: a.Statement.Effect, Action: a.Statement.Action, Resource: a.Statement.Resource})
+			out = append(out, stmt{Policy: a.Policy, Effect: a.Statement.Effect, Action: a.Statement.Action, Except: a.Statement.ExceptAction, Resource: a.Statement.Resource})
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"statements": out, "mfa": p.MFA, "mfaEnabled": p.MFAEnabled, "requireMfa": s.requireMFA.Load(), "credentialType": p.CredType})

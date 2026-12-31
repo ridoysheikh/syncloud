@@ -85,6 +85,12 @@ var selfService = map[string]bool{
 	"readiness:GetReadiness": true,
 }
 
+// What a session may do while it still has to enroll in MFA.
+var beforeEnrollment = map[string]bool{
+	"auth:Whoami": true, "auth:Logout": true, "iam:ListMyPermissions": true,
+	"iam:BeginMFA": true, "iam:EnableMFA": true, "iam:ChangePassword": true,
+}
+
 // listOps are global listings: allowed when some policy grants the action
 // at all; the handler then keeps only the items the principal may read.
 var listOps = map[string]bool{
@@ -430,12 +436,14 @@ func (s *Server) authorize(method, path string, next http.HandlerFunc) http.Hand
 	action := ActionFor(method, path)
 	return func(w http.ResponseWriter, r *http.Request) {
 		p, _ := principal(r.Context())
-		if action == "" || selfService[action] {
-			next(w, r)
+		// Before the self-service actions: tokens, shells and device logins
+		// would otherwise get round the second step.
+		if s.requireMFAEnrollment(r, p) && !beforeEnrollment[action] {
+			writeError(w, http.StatusForbidden, CodeMFARequired, "multi-factor authentication is required: enable it under IAM › My security first")
 			return
 		}
-		if s.requireMFAEnrollment(r, p) {
-			writeError(w, http.StatusForbidden, CodeMFARequired, "multi-factor authentication is required: enable it under IAM › My security first")
+		if action == "" || selfService[action] {
+			next(w, r)
 			return
 		}
 		if scopedOps[action] {

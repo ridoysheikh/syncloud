@@ -6,7 +6,7 @@ Everyone signs in as a **user**. What they may do comes from **policies** attach
 
 | Kind | Signs in with | For |
 | --- | --- | --- |
-| **Person** | email and password, plus MFA (TOTP) | people |
+| **Person** | email and password, plus a code from an authenticator app (TOTP) | people |
 | **Service account** | access keys and tokens only | CI and automation |
 
 Create them under **IAM → Users**, or:
@@ -61,7 +61,24 @@ On **IAM → My security**:
 - **access keys** (at most two, so you can rotate them);
 - personal access tokens.
 
-Account-wide settings, such as **require MFA for everyone**, are under **IAM → Settings**.
+## Signing in
+
+**MFA is required** by default. Until a person has set it up, the dashboard only lets them do that and change their password. An administrator can make it optional under **IAM → My security → Account settings**, or with `synctl`. Access keys, tokens and service accounts are not affected.
+
+Each code from the app works once. Five wrong passwords or codes lock the account for 15 minutes, from any address.
+
+## Getting back in
+
+If a phone or password is lost, or an account stays locked, use the controller host. These commands need root and are written to the audit log:
+
+```sh
+sudo syncloud-controller user list
+sudo syncloud-controller user unlock ann@example.com
+sudo syncloud-controller user reset-mfa ann@example.com       # they set up a new authenticator
+sudo syncloud-controller user reset-password ann@example.com  # asked on the terminal
+```
+
+The two resets also sign the account out. Access keys and tokens stay: delete them if someone else may have them. On a controller pair, run these on the leader.
 
 ## Audit log
 

@@ -153,7 +153,7 @@ TOK=$(x $E2E-ctl cat /data/setup-token)
 SUF=$(x $E2E-ctl cat /data/recovery-key | tr -d '-' | tail -c 7 | tr -d '\n')
 x $E2E-ctl cp /data/recovery-key /root/recovery-key # setup deletes it; restore drills need it
 x $E2E-ctl curl -fs -c /tmp/jar -H 'content-type: application/json' localhost:7070/api/v1/setup \
-  -d "{\"setupToken\":\"$TOK\",\"email\":\"e2e@example.com\",\"name\":\"E2E\",\"password\":\"e2e-password-123\",\"recoveryKeySuffix\":\"$SUF\"${SETUP_EXTRA:-}}" >/dev/null
+  -d "{\"setupToken\":\"$TOK\",\"email\":\"e2e@example.com\",\"name\":\"E2E\",\"password\":\"e2e-password-123\",\"recoveryKeySuffix\":\"$SUF\",\"requireMfa\":false${SETUP_EXTRA:-}}" >/dev/null
 JOIN=$(x $E2E-ctl curl -fs -b /tmp/jar -H 'content-type: application/json' localhost:7070/api/v1/nodes/join-tokens -d '{"singleUse":false,"ttlMinutes":30}' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
 [ -n "$JOIN" ] || fail "no join token"
 for w in $WORKERS; do

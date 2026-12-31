@@ -4,6 +4,24 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+### Upgrading
+
+- **Everyone without MFA is asked to set it up** at their next page load, and can do nothing else first. To make it optional again: **IAM → My security → Account settings**. Access keys, tokens and service accounts keep working.
+- **The `ReadOnly` policy no longer reads database passwords or git server credentials.** Grant `database:GetDatabaseCredentials` separately to whoever needs it.
+- A script that creates the first account and then uses its session must send `"requireMfa": false` with the setup request.
+
+### Added
+
+- **Account recovery on the controller host:** `syncloud-controller user list|unlock|reset-mfa|reset-password`.
+- A QR code when setting up MFA.
+- `ExceptAction` in policy statements, which takes actions out of `Action` without denying what other policies allow.
+
+### Security
+
+- **Five wrong passwords or codes lock an account for 15 minutes,** whatever address they come from. The limit per address stays.
+- **An authenticator code works once.**
+- **Requiring MFA now covers tokens, access keys, `synctl login` approval and Cloud Shell.** A person who had not set it up could use these to get round it.
+
 ### Changed
 
 - **The dashboard offers what it already knows instead of asking you to type it.** Allowed addresses are picked from the address book, and fields such as host names, DNS records, emails, IAM resources, environment names and buckets suggest values. A new value can still be typed.

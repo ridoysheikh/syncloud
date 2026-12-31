@@ -41,7 +41,7 @@ for _ in $(seq 1 60); do curl -fs "127.0.0.1:$PORT/api/v1/system/status" >/dev/n
 curl -fs "127.0.0.1:$PORT/api/v1/system/status" >/dev/null || { tail -20 "$T/controller.log"; fail "the controller did not start"; }
 TOK=$(cat "$T/data/setup-token"); SUF=$(tr -d '-' <"$T/data/recovery-key" | tail -c 7 | tr -d '\n')
 curl -fs -H 'content-type: application/json' "127.0.0.1:$PORT/api/v1/setup" \
-  -d "{\"setupToken\":\"$TOK\",\"email\":\"e2e@example.com\",\"name\":\"E2E\",\"password\":\"e2e-password-123\",\"recoveryKeySuffix\":\"$SUF\"}" >/dev/null
+  -d "{\"setupToken\":\"$TOK\",\"email\":\"e2e@example.com\",\"name\":\"E2E\",\"password\":\"e2e-password-123\",\"recoveryKeySuffix\":\"$SUF\",\"requireMfa\":false}" >/dev/null
 
 echo "== a person manages domains and certificates"
 rm -rf "$UI_SHOTS"

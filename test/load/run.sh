@@ -31,7 +31,7 @@ JAR=$BIN/jar
 TOK=$(docker exec $CTL cat /data/setup-token)
 SUF=$(docker exec $CTL cat /data/recovery-key | tr -d '-' | tail -c 7 | tr -d '\n')
 curl -fs -c "$JAR" -H 'content-type: application/json' -H "Origin: http://$IP:7070" "http://$IP:7070/api/v1/setup" \
-  -d "{\"setupToken\":\"$TOK\",\"email\":\"load@example.com\",\"name\":\"Load\",\"password\":\"load-password-123\",\"recoveryKeySuffix\":\"$SUF\"}" >/dev/null
+  -d "{\"setupToken\":\"$TOK\",\"email\":\"load@example.com\",\"name\":\"Load\",\"password\":\"load-password-123\",\"recoveryKeySuffix\":\"$SUF\",\"requireMfa\":false}" >/dev/null
 api() { curl -fsS -b "$JAR" -H 'content-type: application/json' -H "Origin: http://$IP:7070" "$@"; }
 P=http://$IP:7070/api/v1
 JOIN=$(api $P/nodes/join-tokens -d '{"singleUse":false,"ttlMinutes":60}' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')

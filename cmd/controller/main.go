@@ -33,6 +33,7 @@ const usage = `Usage: syncloud-controller [serve] [flags]   run the controller (
        syncloud-controller restore [flags]   restore a backup into the data directory
        syncloud-controller recover [flags]   rebuild a lost cluster on this server (used by install.sh --restore)
        syncloud-controller recovery-key rotate|verify|rekey  manage the backup recovery key (host only)
+       syncloud-controller user list|unlock|reset-mfa|reset-password  recover an account (host only)
        syncloud-controller become-standby    make this joined server a standby controller
        syncloud-controller take-over         lead instead of a lost controller (two controllers only)
        syncloud-controller take-ownership    let a replaced controller own the recovery storage again
@@ -57,6 +58,8 @@ func run(args []string) error {
 			return becomeStandbyCmd(args[1:])
 		case "recovery-key":
 			return recoveryKeyCmd(args[1:])
+		case "user":
+			return userCmd(args[1:])
 		case "take-ownership":
 			return takeOwnership(args[1:])
 		case "upgrade":

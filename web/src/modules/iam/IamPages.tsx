@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { renderSVG } from "uqr";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Bot, Check, Download, KeyRound, Plus, Shield, ShieldCheck, ShieldX, Trash2, UserPlus, UserRound, Users, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useProjects } from "@/lib/workloads";
+import { permissionsQuery } from "@/lib/auth";
 import { PageHeader } from "@/ui/PageHeader";
 import { FormSection, FormSections, Panel } from "@/ui/Panel";
 import { DataTable } from "@/ui/DataTable";
@@ -1034,17 +1036,9 @@ export function AuditPage() {
 
 // ── my security ─────────────────────────────────────────────────────────────
 
-interface MyPermissions {
-  statements: { policy: string; effect: string; action: string[]; resource: string[] }[];
-  mfa: boolean;
-  mfaEnabled: boolean;
-  requireMfa: boolean;
-  credentialType: string;
-}
-
 export function SecurityPage() {
   const qc = useQueryClient();
-  const { data: me } = useQuery({ queryKey: ["iam", "me"], queryFn: () => api<MyPermissions>("GET", "/iam/me/permissions") });
+  const { data: me } = useQuery(permissionsQuery);
   const [enroll, setEnroll] = useState<{ secret: string; uri: string } | null>(null);
   const [code, setCode] = useState("");
   const [current, setCurrent] = useState("");
@@ -1084,11 +1078,15 @@ export function SecurityPage() {
             </>
           ) : enroll ? (
             <>
-              <span>Add this account to your authenticator app (Google Authenticator, 1Password, …), then enter the code it shows.</span>
-              <span>
-                Secret: <span className="font-mono select-all">{enroll.secret}</span>
+              <span>Scan this with your authenticator app (Google Authenticator, 1Password, …), then enter the code it shows.</span>
+              <img
+                src={`data:image/svg+xml,${encodeURIComponent(renderSVG(enroll.uri, { border: 2 }))}`}
+                alt="QR code for your authenticator app"
+                className="size-44 rounded"
+              />
+              <span className="text-muted">
+                Cannot scan? Enter this key: <span className="text-fg font-mono select-all">{enroll.secret}</span>
               </span>
-              <span className="text-muted font-mono break-all">{enroll.uri}</span>
               <div className="flex gap-1.5">
                 <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" className="h-7 w-32" inputMode="numeric" autoFocus />
                 <Button variant="primary" disabled={code.length !== 6} onClick={() => enable.mutate()}>
@@ -1140,7 +1138,7 @@ export function SecurityPage() {
           columns={[
             { header: "Policy", cell: (s) => <span className="font-mono text-xs">{s.policy}</span> },
             { header: "Effect", cell: (s) => <StatusBadge tone={s.effect === "Allow" ? "ok" : "bad"}>{s.effect}</StatusBadge> },
-            { header: "Actions", cell: (s) => <span className="font-mono text-xs">{s.action.join(", ")}</span> },
+            { header: "Actions", cell: (s) => <span className="font-mono text-xs">{s.action.join(", ")}{s.exceptAction && ` except ${s.exceptAction.join(", ")}`}</span> },
             { header: "Resources", className: "w-full", cell: (s) => <span className="font-mono text-xs break-all">{s.resource.join(", ")}</span> },
           ]}
         />

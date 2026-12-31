@@ -697,6 +697,7 @@ func (a *app) iamAdminCmds() []*cobra.Command {
 					Policy   string   `json:"policy"`
 					Effect   string   `json:"effect"`
 					Action   []string `json:"action"`
+					Except   []string `json:"exceptAction"`
 					Resource []string `json:"resource"`
 				} `json:"statements"`
 				MFA      bool   `json:"mfa"`
@@ -707,7 +708,11 @@ func (a *app) iamAdminCmds() []*cobra.Command {
 			}
 			rows := [][]string{}
 			for _, s := range out.Statements {
-				rows = append(rows, []string{s.Policy, s.Effect, strings.Join(s.Action, ","), strings.Join(s.Resource, ",")})
+				actions := strings.Join(s.Action, ",")
+				if len(s.Except) > 0 {
+					actions += " except " + strings.Join(s.Except, ",")
+				}
+				rows = append(rows, []string{s.Policy, s.Effect, actions, strings.Join(s.Resource, ",")})
 			}
 			return a.printer().table(out, []string{"POLICY", "EFFECT", "ACTION", "RESOURCE"}, rows)
 		},

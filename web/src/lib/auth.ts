@@ -15,6 +15,19 @@ export const statusQuery = queryOptions({
   queryFn: () => api<SystemStatus>("GET", "/system/status"),
 });
 
+export interface MyPermissions {
+  statements: { policy: string; effect: string; action: string[]; exceptAction?: string[]; resource: string[] }[];
+  mfa: boolean;
+  mfaEnabled: boolean;
+  requireMfa: boolean;
+  credentialType: string;
+}
+
+export const permissionsQuery = queryOptions({
+  queryKey: ["iam", "me"],
+  queryFn: () => api<MyPermissions>("GET", "/iam/me/permissions"),
+});
+
 /** Resolves to the signed-in user, or null when not signed in. */
 export const meQuery = queryOptions({
   queryKey: ["auth", "me"],

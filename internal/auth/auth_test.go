@@ -88,13 +88,17 @@ func TestTOTP(t *testing.T) {
 	if err != nil || code != "287082" {
 		t.Fatalf("code = %q, %v", code, err)
 	}
-	if !VerifyTOTP(secret, "287082", time.Unix(59+30, 0)) {
+	valid := func(secret, code string, at int64) bool {
+		_, ok := VerifyTOTP(secret, code, time.Unix(at, 0))
+		return ok
+	}
+	if step, ok := VerifyTOTP(secret, "287082", time.Unix(59+30, 0)); !ok || step != 1 {
 		t.Error("a code from the previous step is rejected")
 	}
-	if VerifyTOTP(secret, "287082", time.Unix(59+90, 0)) {
+	if valid(secret, "287082", 59+90) {
 		t.Error("a code from three steps ago is accepted")
 	}
-	if VerifyTOTP(secret, "28708", time.Unix(59, 0)) || VerifyTOTP("!!", "287082", time.Unix(59, 0)) {
+	if valid(secret, "28708", 59) || valid("!!", "287082", 59) {
 		t.Error("malformed input accepted")
 	}
 	if !strings.HasPrefix(TOTPURI(NewTOTPSecret(), "SynCloud", "ann@example.com"), "otpauth://totp/SynCloud:ann@example.com?") {

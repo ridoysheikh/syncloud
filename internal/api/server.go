@@ -362,7 +362,7 @@ func New(o Options) *Server {
 	}
 	if o.Store != nil {
 		v, _, _ := o.Store.GetSetting(context.Background(), SettingRequireMFA)
-		srv.requireMFA.Store(v == "1")
+		srv.requireMFA.Store(v != "0") // on until someone turns it off
 	}
 	return srv
 

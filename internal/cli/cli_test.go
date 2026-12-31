@@ -121,7 +121,7 @@ func TestSynctlAgainstServer(t *testing.T) {
 
 	// Create the root account and an access key through the API, as the dashboard would.
 	jar := &cookieClient{}
-	jar.post(t, srv.URL+"/api/v1/setup", `{"setupToken":"`+setupTok+`","email":"a@example.com","name":"A","password":"a-long-enough-password"}`)
+	jar.post(t, srv.URL+"/api/v1/setup", `{"setupToken":"`+setupTok+`","email":"a@example.com","name":"A","password":"a-long-enough-password","requireMfa":false}`)
 	var key struct {
 		ID     string `json:"id"`
 		Secret string `json:"secretAccessKey"`

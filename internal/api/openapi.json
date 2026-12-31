@@ -12151,6 +12151,12 @@
                               "type": "string"
                             }
                           },
+                          "exceptAction": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "resource": {
                             "type": "array",
                             "items": {
@@ -21949,6 +21955,10 @@
           "recoveryKeySuffix": {
             "type": "string",
             "description": "Last 6 characters of the recovery key printed at install (required when status.recoveryConfirmRequired)"
+          },
+          "requireMfa": {
+            "type": "boolean",
+            "description": "false leaves the second step optional; it is required by default"
           },
           "workspaceName": {
             "type": "string",

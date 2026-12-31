@@ -57,20 +57,22 @@ func TOTPCode(secret string, t time.Time) (string, error) {
 }
 
 // VerifyTOTP accepts the code of the current step or one step either side
-// (clock skew).
-func VerifyTOTP(secret, code string, t time.Time) bool {
+// (clock skew), and returns that step so it can be refused a second time.
+func VerifyTOTP(secret, code string, t time.Time) (int64, bool) {
 	code = strings.ReplaceAll(strings.TrimSpace(code), " ", "")
 	if len(code) != 6 {
-		return false
+		return 0, false
 	}
 	key, err := totpEncoding.DecodeString(strings.ToUpper(strings.TrimSpace(secret)))
 	if err != nil {
-		return false
+		return 0, false
 	}
 	now := t.Unix() / totpStep
-	ok := 0
+	var step int64
 	for d := int64(-1); d <= 1; d++ {
-		ok |= subtle.ConstantTimeCompare([]byte(totpCode(key, uint64(now+d))), []byte(code))
+		if subtle.ConstantTimeCompare([]byte(totpCode(key, uint64(now+d))), []byte(code)) == 1 {
+			step = now + d
+		}
 	}
-	return ok == 1
+	return step, step != 0
 }
