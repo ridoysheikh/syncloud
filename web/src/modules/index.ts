@@ -110,6 +110,10 @@ import { LookupPage } from "./domains/LookupPage";
 import { ChallengeServerPage } from "./domains/ChallengeServerPage";
 import { GlobalDNSPage } from "./domains/GlobalDNSPage";
 
+import { AgentsPage } from "./agents/AgentsPage";
+import { ApproveAgentPage } from "./agents/ApproveAgentPage";
+import { ConnectAgentPage } from "./agents/ConnectAgentPage";
+
 /** The module registry. The side nav and routes are built from this list. */
 export const modules: DashboardModule[] = [
   {
@@ -560,6 +564,9 @@ export const modules: DashboardModule[] = [
     order: 90,
     pages: [
       { path: "/developers", label: "API & CLI", component: ApiPage },
+      { path: "/developers/agents", label: "Connected agents", component: AgentsPage },
+      { path: "/connect", label: "Connect an agent", component: ConnectAgentPage, hidden: true },
+      { path: "/approve/$id", label: "Approve a change", component: ApproveAgentPage, hidden: true },
       {
         path: "/device",
         label: "Sign in synctl",

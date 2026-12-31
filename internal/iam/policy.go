@@ -52,7 +52,7 @@ func (l *StringList) UnmarshalJSON(b []byte) error {
 const (
 	KeyMFAPresent     = "syn:MFAPresent"     // "true" | "false"
 	KeySourceIP       = "syn:SourceIp"       // the caller's address
-	KeyCredentialType = "syn:CredentialType" // session | token | access_key | role_session
+	KeyCredentialType = "syn:CredentialType" // session | token | access_key | role_session | temporary | mcp
 	KeyDnsRecordType  = "syn:DnsRecordType"  // A | AAAA | CNAME | TXT | MX | SRV | CAA | NS
 )
 

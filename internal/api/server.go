@@ -155,6 +155,13 @@ type Server struct {
 	pullOnly    bool
 	moveLimiter *attemptLimiter
 	mover       Mover
+
+	// Agents over MCP.
+	handler         http.Handler // the whole chain, for calls made for them
+	clientDocs      *http.Client
+	mcpLimiter      *attemptLimiter
+	tokenLimiter    *attemptLimiter
+	registerLimiter *attemptLimiter
 }
 
 type Options struct {
@@ -273,6 +280,9 @@ type Options struct {
 	Web       fs.FS
 	// Branding is the workspace name, title and logo; may be nil.
 	Branding *branding.Manager
+	// MCPClientDocs fetches MCP clients' metadata documents (nil: from the
+	// internet only).
+	MCPClientDocs *http.Client
 	// Now is overridable for tests.
 	Now func() time.Time
 }
@@ -359,6 +369,10 @@ func New(o Options) *Server {
 		joinLimiter:           newAttemptLimiter(20, 5*time.Minute),
 		registryLimiter:       newAttemptLimiter(100, 5*time.Minute),
 		moveLimiter:           newAttemptLimiter(20, 5*time.Minute),
+		clientDocs:            cmp.Or(o.MCPClientDocs, publicHTTPClient()),
+		mcpLimiter:            newAttemptLimiter(300, time.Minute),
+		tokenLimiter:          newAttemptLimiter(20, 5*time.Minute),
+		registerLimiter:       newAttemptLimiter(20, time.Hour),
 	}
 	if o.Store != nil {
 		v, _, _ := o.Store.GetSetting(context.Background(), SettingRequireMFA)
@@ -413,6 +427,15 @@ func (s *Server) Routes() []Route {
 		{Method: "POST", Path: "/api/v1/auth/logout", h: s.handleLogout},
 		{Method: "GET", Path: "/api/v1/auth/me", h: s.handleMe},
 		{Method: "GET", Path: "/api/v1/stream", h: s.handleStream},
+		{Method: "GET", Path: "/api/v1/mcp/authorize", h: s.handleGetMCPAuthorization},
+		{Method: "POST", Path: "/api/v1/mcp/authorize", h: s.handleApproveMCPAuthorization},
+		{Method: "GET", Path: "/api/v1/mcp/connections", h: s.handleListMCPConnections},
+		{Method: "DELETE", Path: "/api/v1/mcp/connections/{id}", h: s.handleRevokeMCPConnection},
+		{Method: "DELETE", Path: "/api/v1/mcp/connections/{id}/window", h: s.handleEndMCPWindow},
+		{Method: "GET", Path: "/api/v1/mcp/requests", h: s.handleListMCPRequests},
+		{Method: "GET", Path: "/api/v1/mcp/requests/{id}", h: s.handleGetMCPRequest},
+		{Method: "POST", Path: "/api/v1/mcp/requests/{id}/approve", h: s.handleApproveMCPRequest},
+		{Method: "POST", Path: "/api/v1/mcp/requests/{id}/deny", h: s.handleDenyMCPRequest},
 		{Method: "GET", Path: "/api/v1/iam/access-keys", h: s.handleListAccessKeys},
 		{Method: "POST", Path: "/api/v1/iam/access-keys", h: s.handleCreateAccessKey},
 		{Method: "DELETE", Path: "/api/v1/iam/access-keys/{id}", h: s.handleDeleteAccessKey},
@@ -826,6 +849,12 @@ func (s *Server) Handler() http.Handler {
 		}
 		mux.HandleFunc(rt.Method+" "+rt.Path, h)
 	}
+	mux.Handle("/mcp", s.mcpHandler())
+	mux.HandleFunc("GET /.well-known/oauth-protected-resource", s.handleResourceMetadata)
+	mux.HandleFunc("GET /.well-known/oauth-protected-resource/mcp", s.handleResourceMetadata)
+	mux.HandleFunc("GET /.well-known/oauth-authorization-server", s.handleAuthServerMetadata)
+	mux.HandleFunc("POST /oauth/token", s.handleOAuthToken)
+	mux.HandleFunc("POST /oauth/register", s.handleRegisterClient)
 	mux.HandleFunc("GET /join.sh", s.handleJoinScript)
 	mux.HandleFunc("GET /downloads/{file}", s.handleDownload)
 	for pattern, h := range s.internal {
@@ -837,7 +866,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /branding/{file}", s.handleBrandingFile)
 	mux.Handle("/", spaHandler(s.web, s.brandIndex))
 
-	return s.recoverPanics(s.logRequests(checkOrigin(securityHeaders(s.blockChanges(s.confirmed(mux))))))
+	s.handler = s.recoverPanics(s.logRequests(checkOrigin(securityHeaders(s.blockChanges(s.confirmed(mux))))))
+	return s.handler
 }
 
 func handleOpenAPI(w http.ResponseWriter, _ *http.Request) {

@@ -24,7 +24,8 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 // it: what was reported as done must not vanish with this server.
 func (s *Server) confirmed(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s.confirm == nil || r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
+		// /mcp is all POSTs; what it changes is confirmed by the call that changes it.
+		if s.confirm == nil || r.URL.Path == "/mcp" || r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -97,8 +98,10 @@ func (s *Server) recoverPanics(next http.Handler) http.Handler {
 // can't carry the session cookie from a browser on another site.
 func checkOrigin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.Method {
-		case http.MethodGet, http.MethodHead, http.MethodOptions:
+		switch {
+		case r.Method == http.MethodGet, r.Method == http.MethodHead, r.Method == http.MethodOptions:
+		// These take no cookies, so another site gains nothing by calling them.
+		case r.URL.Path == "/mcp", r.URL.Path == "/oauth/token", r.URL.Path == "/oauth/register":
 		default:
 			if o := r.Header.Get("Origin"); o != "" {
 				u, err := url.Parse(o)
@@ -153,6 +156,12 @@ func (s *Server) audit(r *http.Request, actorID, action, resource string, detail
 		detail["credType"] = p.CredType
 		if p.CredID != "" {
 			detail["credId"] = p.CredID
+		}
+		if p.CredType == CredMCP {
+			detail["via"], detail["client"] = "mcp", p.Agent
+			if p.Approval != "" {
+				detail["approval"] = p.Approval
+			}
 		}
 	}
 	err := s.store.WriteAudit(r.Context(), store.AuditEvent{

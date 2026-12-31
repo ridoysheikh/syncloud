@@ -12,6 +12,7 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ### Added
 
+- **AI agents over MCP.** Connect Claude Code or another MCP client to `https://<your domain>/mcp` and allow it in the browser. It can read status, metrics and logs, never variable values, credentials or data; every change is approved by you, as with `npm publish`. See [AI agents](docs/guides/agents.md).
 - **Account recovery on the controller host:** `syncloud-controller user list|unlock|reset-mfa|reset-password`.
 - A QR code when setting up MFA.
 - `ExceptAction` in policy statements, which takes actions out of `Action` without denying what other policies allow.

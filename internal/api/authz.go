@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 
 	"github.com/ridoysheikh/syncloud/internal/iam"
+	"github.com/ridoysheikh/syncloud/internal/mcp"
 	"github.com/ridoysheikh/syncloud/internal/store"
 )
 
@@ -26,7 +28,7 @@ var tagPrefix = map[string]string{
 	"docs": "docs", "nodepools": "nodepool", "storage": "s3",
 	"integrations": "integration", "gitserver": "gitserver", "databases": "database",
 	"domains": "domain", "dns": "dns", "certificates": "certificate", "controllers": "controller",
-	"globaldns": "globaldns",
+	"globaldns": "globaldns", "mcp": "mcp",
 }
 
 type opInfo struct{ id, tag string }
@@ -83,6 +85,10 @@ var selfService = map[string]bool{
 	"database:ListDatabaseEngines": true,
 	// Each finding is checked on its own resource by the handler.
 	"readiness:GetReadiness": true,
+	// Every person connects, approves and revokes their own agents only.
+	"mcp:GetMcpAuthorization": true, "mcp:ApproveMcpAuthorization": true,
+	"mcp:ListMcpConnections": true, "mcp:RevokeMcpConnection": true, "mcp:EndMcpWindow": true,
+	"mcp:ListMcpRequests": true, "mcp:GetMcpRequest": true, "mcp:ApproveMcpRequest": true, "mcp:DenyMcpRequest": true,
 }
 
 // What a session may do while it still has to enroll in MFA.
@@ -347,11 +353,30 @@ func (p Principal) iamContext(r *http.Request) iam.Context {
 // isRoot is the root account using its own credentials (not a role).
 func (p Principal) isRoot() bool { return p.User.IsRoot && p.RoleID == "" }
 
+// allAccess is root with no agent limit: nothing needs filtering.
+func (p Principal) allAccess() bool { return p.isRoot() && len(p.Projects) == 0 }
+
+// within reports whether a resource is inside an agent's project limit. It is
+// checked before anything else, root included.
+func (p Principal) within(resource string) bool {
+	return len(p.Projects) == 0 || slices.ContainsFunc(p.Projects, func(name string) bool {
+		return slices.ContainsFunc(append(iam.ProjectResources(name), "srn:syncloud:registry/"+name+"/*"),
+			func(pattern string) bool { return iam.Match(pattern, resource) })
+	})
+}
+
+func outsideLimit(p Principal) iam.Decision {
+	return iam.Decision{Reason: "this agent is limited to the projects " + strings.Join(p.Projects, ", ")}
+}
+
 // decide evaluates one action on one resource for the request's principal.
 func (s *Server) decide(r *http.Request, action, resource string) iam.Decision {
 	p, ok := principal(r.Context())
 	if !ok {
 		return iam.Decision{Reason: "not signed in"}
+	}
+	if !p.within(resource) {
+		return outsideLimit(p)
 	}
 	if p.isRoot() {
 		return iam.Decision{Allowed: true, Reason: "root account"}
@@ -409,6 +434,9 @@ func (s *Server) decideRecord(r *http.Request, action, resource, recordType stri
 	if !ok {
 		return iam.Decision{Reason: "not signed in"}
 	}
+	if !p.within(resource) {
+		return outsideLimit(p)
+	}
 	if p.isRoot() {
 		return iam.Decision{Allowed: true, Reason: "root account"}
 	}
@@ -434,8 +462,14 @@ const authzActionKey actionKey = iota
 // authorize checks the route's action before the handler runs.
 func (s *Server) authorize(method, path string, next http.HandlerFunc) http.HandlerFunc {
 	action := ActionFor(method, path)
+	class := mcp.ClassOf(ops[method+" "+path].id)
 	return func(w http.ResponseWriter, r *http.Request) {
 		p, _ := principal(r.Context())
+		// The tools never ask for these; this holds if one ever did.
+		if p.CredType == CredMCP && class != mcp.Read && class != mcp.Change && class != mcp.Confirm {
+			s.denied(w, r, action, "srn:syncloud:*", "agents cannot use it")
+			return
+		}
 		// Before the self-service actions: tokens, shells and device logins
 		// would otherwise get round the second step.
 		if s.requireMFAEnrollment(r, p) && !beforeEnrollment[action] {
@@ -483,7 +517,7 @@ const SettingRequireMFA = "iam.require_mfa"
 // requireMFAEnrollment blocks people without MFA when it is mandatory; they
 // can still set it up (self-service actions are not checked).
 func (s *Server) requireMFAEnrollment(r *http.Request, p Principal) bool {
-	return s.requireMFA.Load() && p.Kind != store.UserService && p.CredType == CredSession && !p.MFAEnabled
+	return s.requireMFA.Load() && p.Kind != store.UserService && (p.CredType == CredSession || p.CredType == CredMCP) && !p.MFAEnabled
 }
 
 // Kinds of list item, for filterItems.
@@ -504,7 +538,7 @@ const (
 func (s *Server) filterItems(r *http.Request, items any, kind string) any {
 	action, _ := r.Context().Value(authzActionKey).(string)
 	p, _ := principal(r.Context())
-	if action == "" || p.isRoot() || s.can(r, action, "srn:syncloud:*") {
+	if action == "" || p.allAccess() || s.can(r, action, "srn:syncloud:*") {
 		return items
 	}
 	raw, _ := json.Marshal(items)
@@ -561,7 +595,7 @@ func (s *Server) filterItems(r *http.Request, items any, kind string) any {
 func (s *Server) requireEverywhere(w http.ResponseWriter, r *http.Request) bool {
 	action, _ := r.Context().Value(authzActionKey).(string)
 	p, _ := principal(r.Context())
-	if action == "" || p.isRoot() || s.can(r, action, "srn:syncloud:*") {
+	if action == "" || p.allAccess() || s.can(r, action, "srn:syncloud:*") {
 		return true
 	}
 	s.denied(w, r, action, "srn:syncloud:*", "this view spans every project; use a project's or service's page")

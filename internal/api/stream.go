@@ -77,7 +77,7 @@ func writeEvent(ctx context.Context, c *websocket.Conn, e events.Event) error {
 // mayReceive decides whether the stream's principal sees an event.
 func (s *Server) mayReceive(r *http.Request, e events.Event) bool {
 	p, _ := principal(r.Context())
-	if p.isRoot() || s.can(r, "system:Stream", "srn:syncloud:*") || s.can(r, "service:GetService", "srn:syncloud:*") {
+	if p.allAccess() || s.can(r, "system:Stream", "srn:syncloud:*") || s.can(r, "service:GetService", "srn:syncloud:*") {
 		return true
 	}
 	b, err := json.Marshal(e.Data)

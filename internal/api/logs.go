@@ -150,7 +150,7 @@ func (s *Server) handleTailLogs(w http.ResponseWriter, r *http.Request) {
 func (s *Server) logScope(w http.ResponseWriter, r *http.Request, f logs.Filter, dbRes string) bool {
 	action, _ := r.Context().Value(authzActionKey).(string)
 	p, _ := principal(r.Context())
-	if action == "" || p.isRoot() || s.can(r, action, "srn:syncloud:*") {
+	if action == "" || p.allAccess() || s.can(r, action, "srn:syncloud:*") {
 		return true
 	}
 	if dbRes != "" {

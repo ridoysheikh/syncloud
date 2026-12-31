@@ -61,6 +61,8 @@ On **IAM → My security**:
 - **access keys** (at most two, so you can rotate them);
 - personal access tokens.
 
+AI agents connect separately, without a token: see [AI agents (MCP)](agents.md).
+
 ## Signing in
 
 **MFA is required** by default. Until a person has set it up, the dashboard only lets them do that and change their password. An administrator can make it optional under **IAM → My security → Account settings**, or with `synctl`. Access keys, tokens and service accounts are not affected.

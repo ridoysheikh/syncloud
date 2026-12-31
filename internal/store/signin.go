@@ -89,10 +89,15 @@ func (s *Store) UseTOTPStep(ctx context.Context, userID string, step int64) (boo
 	return n == 1, err
 }
 
-// DeleteUserSessions signs a user out of the dashboard.
+// DeleteUserSessions signs a user out of the dashboard and disconnects their
+// agents.
 func (s *Store) DeleteUserSessions(ctx context.Context, userID string) error {
-	_, err := s.W.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, userID)
-	return err
+	for _, table := range []string{"sessions", "mcp_codes", "mcp_connections"} {
+		if _, err := s.W.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id = ?`, userID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // DeleteUserTempCredentials revokes device logins and assumed roles.

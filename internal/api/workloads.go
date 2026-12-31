@@ -689,7 +689,7 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	action, _ := r.Context().Value(authzActionKey).(string)
 	p, _ := principal(r.Context())
-	all := action == "" || p.isRoot() || s.can(r, action, "srn:syncloud:*")
+	all := action == "" || p.allAccess() || s.can(r, action, "srn:syncloud:*")
 	out := []workload.TaskView{}
 	for _, t := range items {
 		res := serviceSRN(t.Project, t.Environment, t.Service)

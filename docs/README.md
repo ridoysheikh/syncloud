@@ -53,6 +53,7 @@ Each page answers one question and stays short. Find what you want to do below, 
 | --- | --- |
 | see metrics and logs, and get alerted | [Monitoring and alerts](guides/monitoring.md) |
 | give teammates or CI limited access | [Access control](guides/access-control.md) |
+| let an AI agent look after the cluster | [AI agents (MCP)](guides/agents.md) |
 | control which containers may talk to each other | [Network security](guides/network-security.md) |
 | add rate limits, passwords or CORS to a route | [Network security › Middlewares](guides/network-security.md#middlewares) |
 | connect GitHub, GitLab, Gitea or the built-in Git server | [Integrations](guides/integrations.md) |

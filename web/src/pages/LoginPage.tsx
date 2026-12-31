@@ -23,7 +23,11 @@ export function LoginPage() {
       const user = await api<User>("POST", "/auth/login", { email, password, otp });
       qc.setQueryData(["auth", "me"], user);
       const back = new URLSearchParams(window.location.search).get("next");
-      await navigate({ to: (back && back.startsWith("/") ? back : "/") as string });
+      // Only this site: "//host" is another one.
+      const next = back && /^\/(?![/\\])/.test(back) ? back : "/";
+      // The router would take a query string as part of the path.
+      if (next.includes("?")) window.location.assign(next);
+      else await navigate({ to: next as string });
     } catch (err) {
       if (err instanceof ApiError && err.code === "mfa_required") {
         setNeedOtp(true);

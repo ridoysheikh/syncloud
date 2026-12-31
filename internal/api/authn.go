@@ -25,6 +25,8 @@ const (
 	// Cloud Shell credential acting as the user.
 	CredRole      = "role_session"
 	CredTemporary = "temporary"
+	// CredMCP is an agent acting through /mcp.
+	CredMCP = "mcp"
 )
 
 // HeaderSessionToken carries the session token of temporary credentials.
@@ -39,6 +41,11 @@ type Principal struct {
 	MFA        bool   // the credential was obtained with a TOTP code
 	MFAEnabled bool   // the user has MFA set up
 	Kind       string // user | service
+	// Set for agents: the client, the projects it is limited to and the
+	// approval a change runs under.
+	Agent    string
+	Projects []string
+	Approval string
 }
 
 type ctxKey int
@@ -71,6 +78,10 @@ func (e authFailure) Error() string { return e.msg }
 // personal access token, or the dashboard session cookie.
 func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if p, ok := r.Context().Value(invokeKey).(Principal); ok {
+			next(w, r.WithContext(context.WithValue(r.Context(), principalKey, p)))
+			return
+		}
 		var (
 			p   Principal
 			err error
