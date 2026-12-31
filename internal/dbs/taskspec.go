@@ -94,6 +94,32 @@ fi
 exec valkey-server /tmp/valkey.conf
 `
 
+// aofRepairScript cuts a half-written end off the append-only file, which a
+// crash leaves and Valkey refuses to load. Only damage this small is cut, and
+// the bytes are kept beside the data.
+const aofRepairScript = `set -eu
+manifest=/data/appendonlydir/appendonly.aof.manifest
+if [ -f "$manifest" ]; then
+  set -- $(valkey-check-aof "$manifest" 2>/dev/null | sed -n 's/.*filename=\([^,]*\), .* diff=\([0-9]*\).*/\1 \2/p' | tail -1)
+  if [ $# = 2 ] && [ "$2" -gt 0 ] && [ "$2" -le 1048576 ]; then
+    echo "cutting $2 damaged bytes from the end of $1"
+    tail -c "$2" "/data/appendonlydir/$1" > /data/aof-cut.tmp
+    # Named only once the file is cut, so a failing start does not pile up copies.
+    echo y | valkey-check-aof --fix "$manifest" >/dev/null && mv /data/aof-cut.tmp "/data/aof-cut-$(date +%s)"
+  fi
+fi
+`
+
+// memberCommand is what a data member's container runs.
+func memberCommand(persistence string) []string {
+	script := memberScript
+	// Only for AOF, so that other databases are not restarted for it.
+	if persistence == "aof" {
+		script = aofRepairScript + script
+	}
+	return []string{"sh", "-c", script}
+}
+
 // sentinelScript starts a sentinel monitoring the current primary (from its
 // peers), keeping its state in its volume across restarts.
 const sentinelScript = `set -eu
@@ -158,7 +184,7 @@ func taskSpec(d store.Database, spec Spec, st State, sec Secrets, m store.Databa
 		// Start at the size the container was made for; the operator sets the
 		// current size within seconds. Policies are re-applied the same way.
 		env["PERSISTENCE"], env["POLICY"], env["MAXMEMORY"] = spec.Persistence, spec.EvictionPolicy, fmt.Sprint(st.LimitMiB)
-		ts.Command = []string{"sh", "-c", memberScript}
+		ts.Command = memberCommand(spec.Persistence)
 		ts.MemoryLimitBytes = int64(containerLimit(st.LimitMiB)) << 20
 		memberWeights(ts, spec, st)
 	} else {

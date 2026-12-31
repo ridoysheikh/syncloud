@@ -94,6 +94,8 @@ By default a database whose servers are all lost waits for them. With `synctl db
 | `rdb`: snapshots every 1–60 minutes | writes since the last snapshot |
 | `none`: memory only, a pure cache | everything on that member |
 
+After a crash or power cut, a half-written end of the append-only file (at most 1 MiB) is cut before the member starts, and the cut bytes are kept in its volume as `aof-cut-<time>`. Larger damage keeps the member stopped: its logs name the file.
+
 Data lives in node-local volumes, and deleting the database deletes them.
 
 ## Snapshots
