@@ -92,7 +92,7 @@ const types: { id: string; title: string; text: string }[] = [
   {
     id: "node",
     title: "Node down",
-    text: "A node stops reporting for a minute",
+    text: "A node stops reporting or its network fails",
   },
   { id: "build", title: "Failed build", text: "A Git build fails" },
   { id: "job", title: "Failed job", text: "A job run fails or times out" },

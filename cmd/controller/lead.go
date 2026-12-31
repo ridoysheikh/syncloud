@@ -1125,6 +1125,7 @@ func lead(ctx context.Context, stop context.CancelFunc, cfg config.Controller, l
 			}
 			return h.standbyProblem(ctx, st, leaderNode)
 		},
+		NodeNetwork: meshMgr.Problem,
 		Outage: func() (alerts.OutageState, bool) {
 			o, ok := registry.Outage()
 			return alerts.OutageState{Since: o.Since, Reason: o.Reason, Nodes: o.Nodes}, ok

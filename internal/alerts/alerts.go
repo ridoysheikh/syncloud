@@ -70,7 +70,7 @@ type Rule struct {
 var (
 	RuleTypes = map[string]string{
 		"metric": "a service metric crosses a threshold", "promql": "a PromQL expression crosses a threshold",
-		"log": "log lines matching a pattern", "health": "a service is degraded or down", "node": "a node stops reporting",
+		"log": "log lines matching a pattern", "health": "a service is degraded or down", "node": "a node stops reporting or its network fails",
 		"deployment": "a deployment fails", "build": "a build fails", "job": "a job run fails",
 		"node_overload": "a node's CPU, memory or disk is above a threshold", "database_failover": "a managed database gets a new primary",
 		"database_health": "a managed database is degraded or down", "system_component": "a system component (Traefik, registry, …) is not running",
@@ -1049,6 +1049,11 @@ func (m *Manager) observeNodes(ctx context.Context) ([]observation, error) {
 		}
 	}
 	for _, n := range nodes {
+		if n.Status == store.NodeReady && m.Sources.NodeNetwork != nil {
+			if problem := m.Sources.NodeNetwork(n.ID); problem != "" {
+				out = append(out, observation{key: n.ID, label: "node " + n.Name, message: "private network: " + problem})
+			}
+		}
 		if n.Status != store.NodeNotReady || held[n.Name] {
 			continue
 		}

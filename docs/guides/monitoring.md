@@ -42,7 +42,7 @@ A new install starts with a set of **System** rules that email the root user, th
 
 | Rule | Fires when |
 | --- | --- |
-| Node offline | a node stops reporting for 2 minutes (the message says how many tasks moved to other nodes) |
+| Node offline | a node stops reporting, or its private network fails, for 2 minutes (the message says how many tasks moved to other nodes) |
 | Node CPU / memory overload | above 90 % for 10 / 5 minutes |
 | Node disk almost full | above 85 % |
 | Database failover | a managed Valkey or PostgreSQL database gets a new primary |
@@ -93,7 +93,7 @@ Choose what to watch:
 | **Log pattern** | too many lines contain a text, or have a level |
 | **Service health** | a service turns degraded or down |
 | **Failed deployment**, **build** or **job** | it fails or is rolled back |
-| **Node down** | a node stops reporting for a minute |
+| **Node down** | a node stops reporting, or its private network fails, for a minute |
 | **PromQL** | any query crosses a threshold |
 | **Node overload** | a node's CPU, memory or disk is above a percentage |
 | **Database failover** / **health** | a managed database gets a new primary / is degraded or down |

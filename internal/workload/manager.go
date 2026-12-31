@@ -39,8 +39,8 @@ const (
 	failuresBackoff = 3 // failures within the window before backing off
 )
 
-// NetworkReady reports whether tasks can be placed on a node.
-type NetworkReady func(nodeID string) bool
+// NetworkReady returns why tasks cannot be placed on a node (nil: they can).
+type NetworkReady func(nodeID string) error
 
 // Manager owns the reconciler and scheduler.
 type Manager struct {
@@ -134,7 +134,7 @@ type Manager struct {
 
 func NewManager(st *store.Store, gw *agentgw.Gateway, reg *nodes.Registry, netReady NetworkReady, bus *events.Bus, log *slog.Logger) *Manager {
 	if netReady == nil {
-		netReady = func(string) bool { return true }
+		netReady = func(string) error { return nil }
 	}
 	return &Manager{
 		st: st, gw: gw, nodes: reg, netReady: netReady, bus: bus, log: log, now: time.Now,
@@ -829,6 +829,7 @@ func (m *Manager) candidates(ctx context.Context, spec Spec, serviceID string, r
 		} else {
 			c.UsedMemory = u.expected // no report yet: assume tasks use what they expect
 		}
+		network := m.netReady(n.ID)
 		switch {
 		case n.Status != store.NodeReady || !n.Connected:
 			c.Eligible, c.Why = false, "not ready"
@@ -836,8 +837,8 @@ func (m *Manager) candidates(ctx context.Context, spec Spec, serviceID string, r
 			c.Eligible, c.Why = false, "not schedulable"
 		case n.Info.DockerVersion == "":
 			c.Eligible, c.Why = false, "without Docker"
-		case !m.netReady(n.ID):
-			c.Eligible, c.Why = false, "network not ready"
+		case network != nil:
+			c.Eligible, c.Why = false, network.Error()
 		case !spec.Placement.Allows(n.Name):
 			c.Eligible, c.Why = false, "not an allowed node"
 		case !m.poolAllows(n.ID, spec.Placement.Pools):

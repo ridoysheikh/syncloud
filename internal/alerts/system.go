@@ -37,6 +37,8 @@ type Sources struct {
 	Failover func() []FailoverProblem
 	// Standby says what is wrong with the standbys' copies ("": nothing).
 	Standby func(ctx context.Context) string
+	// NodeNetwork is what a node's private network last failed at ("": nothing).
+	NodeNetwork func(nodeID string) string
 	// Availability lists what would cause an outage.
 	Availability func(ctx context.Context) ([]Risk, error)
 }

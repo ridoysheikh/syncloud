@@ -427,7 +427,7 @@ func (m *Manager) prePull(ctx context.Context, serviceID string, fromRev, toRev 
 		if len(targets) >= sv.DesiredCount {
 			break
 		}
-		if n.Status == store.NodeReady && n.Connected && n.Schedulable && n.Info.DockerVersion != "" && m.netReady(n.ID) &&
+		if n.Status == store.NodeReady && n.Connected && n.Schedulable && n.Info.DockerVersion != "" && m.netReady(n.ID) == nil &&
 			(to.Placement.Node == "" || n.Name == to.Placement.Node) {
 			targets[n.ID] = true
 		}

@@ -494,16 +494,33 @@ func (m *Manager) IsMember(nodeID string) bool {
 	return m.members[nodeID]
 }
 
-// NetworkReady reports whether tasks can be placed on the node: either it is
-// not a mesh member (single-node development), or its network is applied.
-func (m *Manager) NetworkReady(nodeID string) bool {
+// NetworkReady returns why tasks cannot be placed on the node (nil: they can):
+// either it is not a mesh member (single-node development), or its network has
+// been applied.
+func (m *Manager) NetworkReady(nodeID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !m.members[nodeID] {
-		return true
+		return nil
 	}
 	st := m.status[nodeID]
-	return st != nil && st.GetGeneration() > 0
+	if st.GetGeneration() > 0 {
+		return nil
+	}
+	if st.GetError() != "" {
+		return fmt.Errorf("network not ready: %s", st.GetError())
+	}
+	return errors.New("network not ready")
+}
+
+// Problem is what the node's agent last failed at ("" nothing).
+func (m *Manager) Problem(nodeID string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.members[nodeID] {
+		return ""
+	}
+	return m.status[nodeID].GetError()
 }
 
 // List returns every member's mesh state.
