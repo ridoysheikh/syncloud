@@ -4,9 +4,23 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-31
+
+### Upgrading
+
+- Upgrade the controller **and the agents**.
+- **Valkey databases with AOF restart once,** one member at a time.
+
 ### Changed
 
 - **Authenticator entries carry your workspace name,** not “SynCloud”, and you can give your own title when setting up MFA. Entries you already added keep their old name until you set MFA up again.
+
+### Fixed
+
+- **A reboot no longer leaves a server without its private network.** When the controller started before the agent, the challenge server could take the address the agent's DNS needs; the server then took no tasks, and every service on it stayed down. It now keeps off Docker's and SynCloud's interfaces.
+- **A DNS failure on a server no longer stops its firewall and tasks.** The error is reported and retried.
+- **A Valkey database starts again after a crash or power cut** left a half-written end on its append-only file. Up to 1 MiB is cut, and the cut bytes are kept in the volume.
+- **The node alert fires for a server whose private network is failing,** and a service that cannot be placed says why.
 
 ## [1.6.1] - 2026-12-31
 
