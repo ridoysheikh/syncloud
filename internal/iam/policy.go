@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -21,11 +22,13 @@ type Document struct {
 
 // Statement is one rule. Action and Resource accept a string or a list.
 type Statement struct {
-	Sid       string                           `json:"Sid,omitempty"`
-	Effect    string                           `json:"Effect"` // Allow | Deny
-	Action    StringList                       `json:"Action"`
-	Resource  StringList                       `json:"Resource"`
-	Condition map[string]map[string]StringList `json:"Condition,omitempty"`
+	Sid    string     `json:"Sid,omitempty"`
+	Effect string     `json:"Effect"` // Allow | Deny
+	Action StringList `json:"Action"`
+	// ExceptAction subtracts from Action without denying what others allow.
+	ExceptAction StringList                       `json:"ExceptAction,omitempty"`
+	Resource     StringList                       `json:"Resource"`
+	Condition    map[string]map[string]StringList `json:"Condition,omitempty"`
 }
 
 // StringList unmarshals from a string or a list of strings.
@@ -92,7 +95,7 @@ func (d Document) Validate() error {
 		if len(s.Action) == 0 {
 			return fmt.Errorf("%s: needs an Action", where)
 		}
-		for _, a := range s.Action {
+		for _, a := range slices.Concat(s.Action, s.ExceptAction) {
 			if !actionRE.MatchString(a) {
 				return fmt.Errorf("%s: action %q: use service:Operation, wildcards allowed (service:Get*, *)", where, a)
 			}
@@ -240,20 +243,15 @@ func (s Statement) conditionsHold(c Context) bool {
 }
 
 func (s Statement) matches(action, resource string) bool {
-	am, rm := false, false
-	for _, a := range s.Action {
-		if Match(a, action) {
-			am = true
-			break
-		}
+	matching := func(value string) func(string) bool {
+		return func(pattern string) bool { return Match(pattern, value) }
 	}
-	for _, r := range s.Resource {
-		if Match(r, resource) {
-			rm = true
-			break
-		}
-	}
-	return am && rm
+	return s.covers(action) && slices.ContainsFunc(s.Resource, matching(resource))
+}
+
+func (s Statement) covers(action string) bool {
+	matches := func(pattern string) bool { return Match(pattern, action) }
+	return slices.ContainsFunc(s.Action, matches) && !slices.ContainsFunc(s.ExceptAction, matches)
 }
 
 // Attached is a statement with where it came from, for explanations.
@@ -308,10 +306,8 @@ func AllowsAny(stmts []Attached, action string, c Context) bool {
 		if a.Statement.Effect != "Allow" || !a.Statement.conditionsHold(c) {
 			continue
 		}
-		for _, p := range a.Statement.Action {
-			if Match(p, action) {
-				return true
-			}
+		if a.Statement.covers(action) {
+			return true
 		}
 	}
 	return false

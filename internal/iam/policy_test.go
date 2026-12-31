@@ -70,3 +70,33 @@ func TestEvaluate(t *testing.T) {
 		}
 	}
 }
+
+func TestExceptAction(t *testing.T) {
+	d, err := Parse([]byte(`{"Version":"2026-01","Statement":[{"Effect":"Allow","Action":"database:Get*","ExceptAction":"database:GetDatabaseCredentials","Resource":"*"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stmts := []Attached{{Statement: d.Statement[0]}}
+	if !Evaluate(stmts, "database:GetDatabase", "*", Context{}).Allowed {
+		t.Error("GetDatabase refused")
+	}
+	if Evaluate(stmts, "database:GetDatabaseCredentials", "*", Context{}).Allowed || AllowsAny(stmts, "database:GetDatabaseCredentials", Context{}) {
+		t.Error("the excepted action is allowed")
+	}
+}
+
+func TestReadOnlyReadsNoCredentials(t *testing.T) {
+	d, _ := ManagedDocument("ReadOnly")
+	stmts := []Attached{}
+	for _, s := range d.Statement {
+		stmts = append(stmts, Attached{Statement: s})
+	}
+	for _, a := range []string{"database:GetDatabaseCredentials", "gitserver:GetGitServerCredentials"} {
+		if Evaluate(stmts, a, "*", Context{}).Allowed {
+			t.Errorf("ReadOnly allows %s", a)
+		}
+	}
+	if !Evaluate(stmts, "database:GetDatabase", "*", Context{}).Allowed {
+		t.Error("ReadOnly cannot read a database")
+	}
+}

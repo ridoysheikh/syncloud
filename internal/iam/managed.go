@@ -58,8 +58,10 @@ var managed = []Managed{
 	{Name: "AdministratorAccess", Description: "Everything, everywhere", doc: func(string) Document {
 		return Document{Version: Version, Statement: []Statement{allow([]string{"*"}, "*")}}
 	}},
-	{Name: "ReadOnly", Description: "Read everything; change nothing", doc: func(string) Document {
-		return Document{Version: Version, Statement: []Statement{allow(readActions, "*")}}
+	{Name: "ReadOnly", Description: "Read everything but passwords; change nothing", doc: func(string) Document {
+		read := allow(readActions, "*")
+		read.ExceptAction = []string{"database:GetDatabaseCredentials", "gitserver:GetGitServerCredentials"}
+		return Document{Version: Version, Statement: []Statement{read}}
 	}},
 	{Name: "DomainAdministrator", Description: "Domains, DNS providers, DNS records and certificates (not private-key export)", doc: func(string) Document {
 		return Document{Version: Version, Statement: []Statement{
