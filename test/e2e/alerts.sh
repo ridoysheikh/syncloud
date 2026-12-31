@@ -87,7 +87,9 @@ echo "== synctl"
 key=$(api localhost:7070/api/v1/iam/access-keys -d '{"description":"e2e"}')
 KID=$(echo "$key" | grep -o '"id":"SYNAK[A-Z0-9]*"' | cut -d'"' -f4); KSEC=$(echo "$key" | grep -o '"secretAccessKey":"[^"]*"' | cut -d'"' -f4)
 synctl() { x -i -e SYNCLOUD_ENDPOINT=http://127.0.0.1:7070 -e SYNCLOUD_ACCESS_KEY_ID="$KID" -e SYNCLOUD_SECRET_ACCESS_KEY="$KSEC" $E2E-ctl /opt/sc/synctl "$@"; }
-synctl alerts events </dev/null | grep -q 'RESOLVED.*flaky 5xx' || fail "synctl alerts events"
+# Read it all first: grep -q leaving early breaks the pipe, which pipefail fails.
+events=$(synctl alerts events </dev/null)
+grep -q 'RESOLVED.*flaky 5xx' <<<"$events" || fail "synctl alerts events: $events"
 synctl alerts rules list </dev/null | grep -q 'error_rate > 50' || fail "synctl alerts rules list"
 echo '{"name":"slow web","type":"metric","metric":"latency","threshold":500,"project":"shop","service":"web","channels":["slack"]}' | synctl alerts rules apply -f - | grep -q 'Created rule slow web' || fail "synctl rules apply"
 synctl alerts channels delete slack </dev/null >/dev/null 2>&1 && fail "deleted a channel in use"
